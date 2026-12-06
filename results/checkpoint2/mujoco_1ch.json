@@ -1,0 +1,93 @@
+{
+ "params": {
+  "f": 15.0,
+  "J_ring": 0.0001,
+  "K": 0.6954305599262879,
+  "C": 0.0004169623963639551,
+  "J_shaft": 0.0003512626689193308,
+  "Omega": 43.02483957321627,
+  "dt": 0.0001
+ },
+ "sweep_max_abs_err_w_mj_vs_lin_pct": 0.05986658098001696,
+ "sweep_max_abs_err_phi_mj_vs_lin_pct": 0.06800697681145218,
+ "sweep_max_abs_err_w_mj_vs_np_pct": 0.055715876885120696,
+ "sweep_max_abs_err_phi_mj_vs_np_pct": 0.0633114916359645,
+ "escapement": {
+  "numpy": {
+   "beats": 41,
+   "failed": 1,
+   "late": 0,
+   "beats_after_off": 1,
+   "first_beat": 0.1977,
+   "t_hold": 0.2045,
+   "ring_amp_hold_deg": 4.338648189646944,
+   "w_mean": 42.885377695570156,
+   "w_ripple": 3.086160527004978,
+   "w_min": 41.23529874962775,
+   "E_drop_mJ": 85.89579306063051
+  },
+  "mujoco": {
+   "beats": 41,
+   "failed": 1,
+   "late": 0,
+   "beats_after_off": 1,
+   "first_beat": 0.1977,
+   "t_hold": 0.2045,
+   "ring_amp_hold_deg": 4.289677174292979,
+   "w_mean": 43.12851475787015,
+   "w_ripple": 3.0685475323268534,
+   "w_min": 41.48962090558405,
+   "E_drop_mJ": 86.61182130143527
+  },
+  "mujoco_half_dt": {
+   "beats": 41,
+   "failed": 1,
+   "late": 0,
+   "beats_after_off": 1,
+   "first_beat": 0.19770000000000001,
+   "t_hold": 0.20445,
+   "ring_amp_hold_deg": 4.29285889939249,
+   "w_mean": 43.12018852240924,
+   "w_ripple": 3.0686523406151593,
+   "w_min": 41.48119055005155,
+   "E_drop_mJ": 86.51866686537191
+  },
+  "mujoco_stiff_lock": {
+   "beats": 41,
+   "failed": 1,
+   "late": 0,
+   "beats_after_off": 1,
+   "first_beat": 0.1977,
+   "t_hold": 0.2045,
+   "ring_amp_hold_deg": 4.289663833853349,
+   "w_mean": 43.12844955517832,
+   "w_ripple": 3.068538358687114,
+   "w_min": 41.489565626045916,
+   "E_drop_mJ": 86.61152654606276
+  },
+  "max_beat_time_diff_ms": 1.0999999999999899,
+  "max_beat_time_diff_half_dt_ms": 0.09999999999998899
+ },
+ "L0_general_actuator": [
+  {
+   "f": 8.0,
+   "err_w_pct": -0.048469628352099114,
+   "err_phi_pct": -0.04856362109912915
+  },
+  {
+   "f": 15.0,
+   "err_w_pct": -0.012533108391055148,
+   "err_phi_pct": -0.012795071716975581
+  },
+  {
+   "f": 40.0,
+   "err_w_pct": -0.07468384534430328,
+   "err_phi_pct": -0.07469121958124658
+  },
+  {
+   "f": 120.0,
+   "err_w_pct": -0.07244501186951524,
+   "err_phi_pct": -0.07236075563736843
+  }
+ ]
+}

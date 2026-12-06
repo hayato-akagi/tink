@@ -1,5 +1,15 @@
-base_speed_rpm: 430         # 共通軸の定常回転
-ramp_time: 0.1              # 揺れの入り切りの窓 [s]
-amp_override: null          # 各チャンネルの電圧振幅 [V] を上書きする場合はリストで
-drive_at: peak              # design: f_k で駆動 / peak: 連成系での共振器のピーク周波数で駆動
-drive_margin: 1.3           # 脱進機の損失込みの線形推定に掛ける余裕（拍を打つ状態に入るための最低駆動を超えるため）
+# 軸の回転：auto = 1.5倍 × 下限（最高周波数の半周期の中でスリーブが1拍ぶん遅れられる回転数）
+base_speed_rpm: auto
+speed_margin: 1.5
+ramp_time: 0.1              # 揺れの立ち上がりの窓 [s]
+ramp_off_time: 0.1          # 揺れを切る窓 [s]（brake_cycles > 0 のときは使わない）
+brake_cycles: 1             # 切るときに逆位相で入れる周期数（0 = ブレーキなし）。1周期で余計な送りが1歯以内（区切り2）
+brake_gain: 1.0             # ブレーキの振幅（保持振幅に対する比）
+# チャンネルごとの駆動周波数の表 [Hz]。null = 目標ピーク f_k。較正（周波数掃引）でこの表を更新する
+drive_freqs: null
+amp_override: null          # 基準の電圧振幅 [V] を上書きする場合はリストで
+# 「最初に強く入れて、拍が始まったら弱める」
+kick_factor: 1.3            # 立ち上げ：基準振幅（線形見積もり、損失込み）× kick_factor
+hold_factor: 0.9            # 保持：基準振幅 × hold_factor（関節が動き始めたら切り替え）。拍が止まる下限は約0.75（区切り2の報告）
+hold_switch_time: 0.05      # 切り替えの遷移時間 [s]
+detect_deg: 0.5             # 関節がこの角度だけ担当の向きに動いたら「拍が始まった」と判断

@@ -1,0 +1,33 @@
+<mujoco model="freq_mux_1ch">
+  <compiler angle="radian"/>
+  <option timestep="0.000333333" integrator="RK4" gravity="0 0 0">
+    <flag contact="disable"/>
+  </option>
+  <worldbody>
+    <light pos="0.2 -0.3 0.4" dir="0 0.6 -0.8"/>
+    <body name="shaft" pos="0 0 0">
+      <joint name="shaft" type="hinge" axis="1 0 0" armature="0.00015"/>
+      <inertial pos="0 0 0" mass="0.5" diaginertia="0.000199263 0.000199263 0.000199263"/>
+      <geom type="cylinder" size="0.004 0.0450" pos="0.0450 0 0" euler="0 90 0" rgba="0.5 0.5 0.55 1" contype="0" conaffinity="0" mass="0"/>
+      <geom type="cylinder" size="0.035 0.005" pos="-0.01 0 0" euler="0 90 0" rgba="0.3 0.3 0.3 1" contype="0" conaffinity="0" mass="0"/>
+      <body name="ring_0" pos="0.030 0 0">
+        <joint name="ring_0" type="hinge" axis="1 0 0" stiffness="0.695431" damping="0.000416962"/>
+        <inertial pos="0 0 0" mass="0.05" diaginertia="0.0001 0.0001 0.0001"/>
+        <geom type="cylinder" size="0.025 0.004" euler="0 90 0" rgba="0.9 0.3 0.3 1" contype="0" conaffinity="0" mass="0"/>
+        <geom type="box" size="0.003 0.003 0.006" pos="0 0 0.028" rgba="0.1 0.1 0.1 1" contype="0" conaffinity="0" mass="0"/>
+      </body>
+      <body name="sleeve_0" pos="0.042 0 0">
+        <joint name="sleeve_0" type="hinge" axis="1 0 0"/>
+        <inertial pos="0 0 0" mass="0.01" diaginertia="2.25e-06 0.0001 0.0001"/>
+        <geom type="cylinder" size="0.015 0.003" euler="0 90 0" rgba="0.7 0.7 0.7 1" contype="0" conaffinity="0" mass="0"/>
+        <geom type="box" size="0.002 0.002 0.004" pos="0 0 0.017" rgba="0.2 0.2 0.2 1" contype="0" conaffinity="0" mass="0"/>
+      </body>
+    </body>
+  </worldbody>
+  <equality>
+    <joint name="lock_0" joint1="sleeve_0" polycoef="0 0 0 0 0" solref="0.00133333 1"/>
+  </equality>
+  <actuator>
+    <motor name="motor" joint="shaft" gear="1" ctrllimited="false"/>
+  </actuator>
+</mujoco>

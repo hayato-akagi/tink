@@ -1,18 +1,29 @@
-# 脱進機・引きずり・差動（回答第1回 1.3節の機構）
+# 脱進機・引きずり・差動（回答第1回 1.3節の機構、区切り1への回答 2.2・2.3 の修正）
 teeth: 15                 # ガンギ車の歯数。1周期で1歯（2拍、1拍=半歯）
 wheel_radius: 0.015       # ガンギ車の歯先半径 [m]
 lock_depth: 0.0003        # ロック深さ [m]
-mu_pallet: 0.15           # アンクル爪とガンギ歯の摩擦係数（樹脂同士/鋼ピン、仮）
-draw_deg: 12.0            # 引き込み角（ロック面の傾き）。0 で純デッドビート
-design_tension: 10.0      # 設計の腱張力 [N]
-drag_margin: 2.0          # 引きずりトルク = margin × (腱張力ぶんのスリーブトルク)
-diff_gain: 0.5            # ナット相対角 = g*(θA − θB)
+mu_pallet: 0.15           # アンクル爪とガンギ歯の摩擦係数（仮）
+draw_deg: 12.0            # 引き込み角（ロック面の傾き）
+unlock_zone_deg: 1.0      # リングのピンがアンクル（てこ）を押してロックを外す角度幅。しきい値の手前 (th-zone .. th)
+# 設計の腱張力 [N]：auto = 指の静力学（指先の力+重力、可動範囲内の最悪）から関節ごとに求める。数値のリストも可
+design_tension: auto
+design_tension_round: 0.5
+drag_margin: 2.0          # 引きずりトルク = margin × g × (設計張力でナットを送るトルク)。関節ごと
+diff_gain: 0.5            # ナット相対角 = g*(θA − θB)。B 側に逆転段（ハブに支点のアイドラー）
 J_sleeve: 2.0e-6          # スリーブ+ガンギ車+差動サイドギアの慣性（推定）
 J_nut: 1.0e-6             # ナット+差動ピニオン類の慣性（推定）
-E_impulse: 0.0            # 1拍でガンギ車から共振器に渡るエネルギー [J]（正なら自励振動の原因）
+# アンクルの形（区切り1への回答 2.2）：ハブ支点のてこ、デッドビートのロック面、バンキング付き。
+# 落下の衝撃はロック面の法線が支点を通るので、てこには伝わらない。製作誤差で法線が beta だけずれると、
+# 落下の瞬間にリングのピンがてこに触れている（解除区間にいる）ときだけ、次のエネルギーがリングに漏れる：
+#   E_leak = E_drop * (m_wheel / m_lever) * sin(beta)^2
+# m_wheel = J_eff/R_e^2、m_lever = J_ring / r_eff^2、r_eff = lock_depth / unlock_zone（てこ比込みの等価半径）
+face_error_deg: 10.0
+E_impulse: null           # 数値を入れると、上の式の代わりに「毎拍この値を渡す」最悪ケースで計算（自励の確認用）
 # ガタ（関節の分解能との比較用）
 diff_backlash: 0.0002     # 差動歯車のガタ（歯面の円周方向）[m]
-diff_pitch_radius: 0.010  # 差動歯車のピッチ半径 [m]
-spline_backlash: 0.0002   # スプラインのガタ [m]
-spline_radius: 0.006      # スプラインの半径 [m]
-unlock_zone_deg: 1.0      # リングがアンクルを押してロックを外すのに要る角度。しきい値の手前 (th-zone .. th) で接触
+diff_pitch_radius: 0.010
+reverse_backlash: 0.0002  # 逆転段のガタ（1かみ合いあたり）[m]
+reverse_pitch_radius: 0.006
+reverse_meshes: 2         # 逆転段のかみ合い数（スリーブB→アイドラー→サイドギア）
+spline_backlash: 0.0002
+spline_radius: 0.006

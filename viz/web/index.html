@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>周波数多重駆動の指 3D再生</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Noto+Sans+JP:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 計測器の操作盤。静かで正確、数値が主役
+   IDEA: 実験台の上の機構を、記録計と並べて見る（MuJoCoの記録をそのまま再生）
+   PICTURE: 共振器バンク・送りねじ・指の3D。リングは振れ幅で明るさが変わる
+   COLOUR and TYPE: 白／黒、信号赤は「しきい値・送り」だけ。Archivo の数字
+   LAYOUT: 上に3D（広く）、右（狭い画面では下）にチャンネル表と関節角 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#dcdcdc,#2b2b2b);--panel:light-dark(#f5f5f5,#161616);--red:#e4002b;--scene:light-dark(#eceeef,#151719)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(3vw,16px) 12px;border-top:6px solid var(--ink)}
+h1{font:800 clamp(24px,3.4vw,36px)/1.08 Archivo,"Noto Sans JP",sans-serif;font-stretch:112%;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:14px;max-width:70ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0;border-top:1px solid var(--line)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;min-height:min(70vh,640px);background:var(--scene)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:absolute;left:12px;top:10px;font:600 13px/1.4 Archivo,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;color:var(--ink)}
+.hud b{font-size:22px;font-weight:800}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(3vw,16px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+button,select{font:600 14px "Noto Sans JP",sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input[type=range]{flex:1 1 220px;accent-color:var(--red);min-height:44px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.side{padding:14px 16px 20px;border-left:1px solid var(--line);font-variant-numeric:tabular-nums}
+@media(max-width:900px){.side{border-left:0}}
+h2{font:800 15px/1.2 Archivo,"Noto Sans JP",sans-serif;margin:14px 0 8px}
+h2:first-child{margin-top:0}
+.ch{display:grid;grid-template-columns:14px 4.6em minmax(0,1fr) 3.2em 2.6em;gap:6px;align-items:center;font-size:13px;padding:4px 0;border-bottom:1px solid var(--line)}
+.dot{width:12px;height:12px;border-radius:50%;border:2px solid currentColor}
+.dot.on{background:currentColor}
+.meter{position:relative;height:10px;background:var(--panel);border-radius:2px;overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--ink);opacity:.75}
+.meter u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--red)}
+.ch .n{text-align:right}
+.feed{color:var(--red);font-weight:700}
+.jt{display:grid;grid-template-columns:3.2em minmax(0,1fr) 4em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.jt .n{text-align:right;font:700 16px Archivo,sans-serif}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:4px}
+.read div{background:var(--panel);padding:8px;border-radius:6px;font-size:12px;color:var(--mute)}
+.read b{display:block;color:var(--ink);font:800 20px Archivo,sans-serif;white-space:nowrap}
+.note{font-size:13px;color:var(--mute);margin:12px 0 0}
+.sc{font-size:13px;margin:0;padding-left:1.2em}
+.sc li.now{color:var(--red);font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <h1>1つのモーターで指の3関節を動かす：共振器バンクの3D再生</h1>
+  <p>MuJoCoで計算した5.4秒の運転をそのまま再生しています（角度の誇張なし、速さだけ変えられます）。電圧に重ねた揺れの周波数で共振器を選び、脱進機が1拍ごとに半歯ずつ送ります。</p>
+</header>
+<main>
+  <section>
+    <div class="stage" id="stage"><canvas id="cv"></canvas>
+      <div class="hud" id="hud"></div><div class="load" id="load">記録を読み込み中…</div></div>
+    <div class="bar">
+      <button id="play" aria-pressed="false">一時停止</button>
+      <div class="seg" id="speeds"></div>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
+    </div>
+    <div class="bar">
+      <button id="cofr" aria-pressed="false">軸と一緒に回る視点</button>
+      <div class="seg" id="views"></div>
+    </div>
+  </section>
+  <aside class="side">
+    <div class="read"><div>軸の回転<b id="rpm">–</b></div><div>電圧<b id="volt">–</b></div><div>電流<b id="amp">–</b></div></div>
+    <h2>関節角</h2><div id="joints"></div>
+    <h2>共振器（振れ幅、赤線＝しきい値3°）</h2><div id="chs"></div>
+    <h2>動作の流れ</h2><ol class="sc" id="sc"></ol>
+    <p class="note">リングは振れ幅に応じて明るくなります。ロックが外れて送りが起きた拍は、チャンネル表に「送り」と出ます。「軸と一緒に回る視点」にすると、411rpmの回転を差し引いて、リングの振れとガンギ車の遅れだけが見えます。</p>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const COLORS = ['#d1495b', '#edae49', '#66a182', '#00798c', '#30638e', '#8d6a9f'];
+const JN = {MCP: 'MCP', PIP: 'PIP', DIP: 'DIP'};
+let meta = null, rows = null, t = 0, speed = 1 / 16, playing = true, shaftFrame = false;
+
+async function load() {
+  const res = await fetch('data.json');
+  const reader = res.body.getReader();
+  const chunks = []; let got = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    $('load').textContent = `記録を読み込み中… ${(got / 1048576).toFixed(2)} MB`;
+  }
+  const all = JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
+  meta = all[0]; rows = all.slice(1);
+}
+
+function buildUI() {
+  const sp = [[1, '実時間'], [1 / 4, '1/4'], [1 / 16, '1/16'], [1 / 64, '1/64']];
+  $('speeds').innerHTML = sp.map(([v, l]) => `<button data-s="${v}" aria-pressed="${v === speed}">${l}</button>`).join('');
+  $('speeds').onclick = e => { const b = e.target.closest('button'); if (!b) return; speed = +b.dataset.s;
+    for (const x of $('speeds').children) x.setAttribute('aria-pressed', x === b); };
+  const vw = [['all', '全体'], ['bank', '共振器'], ['finger', '指']];
+  $('views').innerHTML = vw.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('');
+  $('views').onclick = e => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); };
+  $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '一時停止' : '再生'; };
+  $('cofr').onclick = () => { shaftFrame = !shaftFrame; $('cofr').setAttribute('aria-pressed', shaftFrame); };
+  $('seek').oninput = () => { t = $('seek').value / 1000 * (rows.length - 1) * meta.dt; };
+  const dirJ = d => d > 0 ? '閉' : '開';
+  $('chs').innerHTML = meta.freqs.map((f, k) => `<div class="ch" style="color:${COLORS[k]}">
+    <span class="dot" id="d${k}"></span><span style="color:var(--ink)">${meta.joints[meta.ch_joint[k]]}${dirJ(meta.ch_dir[k])}<br><small style="color:var(--mute)">${f.toFixed(1)} Hz</small></span>
+    <span class="meter"><i id="m${k}" style="background:${COLORS[k]}"></i><u style="left:${meta.th_deg / 9 * 100}%"></u></span>
+    <span class="n" id="a${k}" style="color:var(--ink)">0.0°</span><span id="f${k}" class="feed"></span></div>`).join('');
+  $('joints').innerHTML = meta.joints.map((j, i) => `<div class="jt"><span>${j}</span>
+    <span class="meter"><i id="jb${i}"></i></span><span class="n" id="jv${i}">0°</span></div>`).join('');
+  $('sc').innerHTML = meta.scenario.map(s => `<li>${s.t_on.toFixed(1)}–${s.t_off.toFixed(1)} s　` +
+    s.ch.map(k => meta.joints[meta.ch_joint[k]] + dirJ(meta.ch_dir[k])).join('＋') + '</li>').join('');
+}
+
+// ------------------------------------------------------------------ 3D
+const cv = $('cv'), stage = $('stage');
+const renderer = new THREE.WebGLRenderer({canvas: cv, antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+const controls = new THREE.OrbitControls(camera, cv);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.8));
+const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(200, 300, 400); scene.add(sun);
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({color: c, metalness: 0.3, roughness: 0.55}, o));
+const alongX = g => { g.rotateZ(Math.PI / 2); return g; };          // cylinder axis y -> x
+const disc = (r, h, m, seg = 48) => new THREE.Mesh(alongX(new THREE.CylinderGeometry(r, r, h, seg)), m);
+const steel = mat(0x9aa0a6, {metalness: 0.7, roughness: 0.35}), dark = mat(0x3a3d42), plastic = mat(0xd8d8d8);
+
+const X0 = 20, PITCH = 48;
+const stationX = k => X0 + PITCH * k;
+let shaftGrp, flyGrp, hubGrps = [], ringGrps = [], ringMats = [], wheelGrps = [], collars = [], finger = [], tendons = [];
+
+function wheelGeom(Z) {
+  const s = new THREE.Shape(), r0 = 12.5, r1 = 15;
+  for (let i = 0; i <= Z; i++) {
+    const a = i / Z * Math.PI * 2, b = (i + 0.75) / Z * Math.PI * 2;
+    if (i === 0) s.moveTo(r0 * Math.cos(a), r0 * Math.sin(a)); else s.lineTo(r0 * Math.cos(a), r0 * Math.sin(a));
+    if (i < Z) s.lineTo(r1 * Math.cos(b), r1 * Math.sin(b));
+  }
+  const hole = new THREE.Path(); hole.absarc(0, 0, 5, 0, Math.PI * 2, true); s.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(s, {depth: 3, bevelEnabled: false}); g.rotateY(Math.PI / 2); return g;
+}
+
+function build() {
+  const n = meta.freqs.length, end = stationX(n) + 150;
+  shaftGrp = new THREE.Group(); scene.add(shaftGrp);
+  const rod = disc(4, end + 60, steel, 20); rod.position.x = (end - 60) / 2; scene.add(rod);
+  const motor = new THREE.Mesh(new THREE.BoxGeometry(40, 30, 30), dark); motor.position.set(-90, -26, 0); scene.add(motor);
+  const pin = disc(1.5, 14, steel); pin.position.set(-63, -26, 0); scene.add(pin);
+  const g1 = disc(5, 6, plastic, 24); g1.position.set(-56, -26, 0); scene.add(g1);
+  const g2 = disc(26, 6, plastic, 64); g2.position.set(-56, 0, 0); shaftGrp.add(g2);
+  flyGrp = new THREE.Group(); flyGrp.position.x = -28; scene.add(flyGrp);
+  flyGrp.add(disc(35, 10, steel, 64));
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4, 30), mat(0xe4002b)); stripe.position.z = 18; flyGrp.add(stripe);
+  for (let k = 0; k < n; k++) {
+    const x = stationX(k), col = new THREE.Color(COLORS[k]);
+    const hub = new THREE.Group(); hub.position.x = x; scene.add(hub); hubGrps.push(hub);
+    hub.add(disc(12, 8, plastic, 32));
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(2, 9, 2), dark); spoke.position.set(-5, 16, 0); hub.add(spoke);
+    const ring = new THREE.Group(); ring.position.x = x; scene.add(ring); ringGrps.push(ring);
+    const m = mat(col, {emissive: col, emissiveIntensity: 0}); ringMats.push(m);
+    const tor = new THREE.Mesh(new THREE.TorusGeometry(25, 3.2, 16, 64), m); tor.rotateY(Math.PI / 2); ring.add(tor);
+    const nw = Math.round(meta.J_ring[k] / 1e-5);   // weights shown in proportion to ring inertia
+    for (let i = 0; i < nw; i++) { const a = i / nw * Math.PI * 2;
+      const w = new THREE.Mesh(new THREE.BoxGeometry(5, 4, 4), steel); w.position.set(0, 25 * Math.cos(a), 25 * Math.sin(a)); ring.add(w); }
+    const ptr = new THREE.Mesh(new THREE.BoxGeometry(2, 14, 2), mat(0x111111)); ptr.position.set(-5, 16, 0); ring.add(ptr);
+    const wg = new THREE.Group(); wg.position.x = x + 10; scene.add(wg); wheelGrps.push(wg);
+    const wm = new THREE.Mesh(wheelGeom(meta.Z), mat(0xb08d57, {metalness: 0.6})); wg.add(wm);
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(3.5, 3, 3), mat(0xe4002b)); tick.position.set(1.5, 0, 16); wg.add(tick);
+  }
+  const cx = stationX(n) + 10;
+  for (let j = 0; j < 3; j++) {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 8, 6).rotateZ(Math.PI / 2), mat(0x555a60));
+    c.userData.base = cx + 36 * j; scene.add(c); collars.push(c);
+  }
+  // finger: chain of groups, flexion = rotation about z (toward +y)
+  let parent = new THREE.Group(); parent.position.set(cx + 150, 0, 0); scene.add(parent);
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(30, 14, 18), plastic); palm.position.x = -15; parent.add(palm);
+  for (let j = 0; j < 3; j++) {
+    const L = meta.lengths[j] * 1000, g = new THREE.Group();
+    if (j > 0) g.position.x = meta.lengths[j - 1] * 1000;
+    parent.add(g);
+    const seg = new THREE.Mesh(alongX(new THREE.CylinderGeometry(6.5 - j, 7.5 - j, L - 2, 20)), plastic); seg.position.x = L / 2; g.add(seg);
+    const jo = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 15 - 2 * j, 24).rotateX(Math.PI / 2), mat(0x777777)); g.add(jo);
+    finger.push(g); parent = g;
+  }
+  const tm = new THREE.LineBasicMaterial({color: 0xe4002b});
+  for (let j = 0; j < 3; j++) {
+    const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+    const ln = new THREE.Line(geo, tm); scene.add(ln); tendons.push(ln);
+  }
+  setView('all');
+}
+
+const VIEWS = {all: [[230, 260, 560], [250, 0, 0]], bank: [[90, 90, 170], [110, 0, 0]], finger: [[560, 90, 170], [520, 20, 0]]};
+function setView(v) { const [p, tg] = VIEWS[v]; camera.position.set(...p); controls.target.set(...tg); controls.update(); }
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setClearColor(new THREE.Color(getComputedStyle(stage).backgroundColor || '#eceeef'));
+}
+const ro = new ResizeObserver(resize); ro.observe(stage);
+const themeObs = new MutationObserver(resize); themeObs.observe(document.documentElement, {attributes: true});
+
+// ------------------------------------------------------------------ frame
+const lastFeed = new Array(6).fill(-1);
+function apply(i) {
+  const r = rows[i], n = meta.freqs.length, tt = i * meta.dt;
+  const sh = r[0], base = shaftFrame ? 0 : sh;
+  shaftGrp.rotation.x = base; flyGrp.rotation.x = base;
+  const amp = r.slice(4 + n, 4 + 2 * n), lag = r.slice(4 + 2 * n, 4 + 3 * n);
+  const q = r.slice(4 + 3 * n, 7 + 3 * n), x = r.slice(7 + 3 * n, 10 + 3 * n), bits = r[10 + 3 * n];
+  for (let k = 0; k < n; k++) {
+    hubGrps[k].rotation.x = base;
+    ringGrps[k].rotation.x = base + r[4 + k];
+    wheelGrps[k].rotation.x = base - lag[k];
+    ringMats[k].emissiveIntensity = Math.min(amp[k] / 6, 1) * 0.9;
+    $('d' + k).className = 'dot' + ((bits >> k) & 1 ? ' on' : '');
+    $('m' + k).style.width = Math.min(amp[k] / 9 * 100, 100) + '%';
+    $('a' + k).textContent = amp[k].toFixed(1) + '°';
+  }
+  for (const [bt, k] of meta.beat_times) if (bt <= tt && bt > tt - 0.12) lastFeed[k] = bt;
+  for (let k = 0; k < n; k++) $('f' + k).textContent = lastFeed[k] > tt - 0.12 && lastFeed[k] <= tt ? '送り' : '';
+  for (let j = 0; j < 3; j++) {
+    finger[j].rotation.z = q[j] * Math.PI / 180;
+    collars[j].position.x = collars[j].userData.base + x[j];
+    $('jv' + j).textContent = q[j].toFixed(1) + '°';
+    $('jb' + j).style.width = Math.max(0, q[j]) / 100 * 100 + '%';
+    const p = new THREE.Vector3(); finger[j].getWorldPosition(p);
+    const a = tendons[j].geometry.attributes.position;
+    a.setXYZ(0, collars[j].position.x, 11, 0); a.setXYZ(1, p.x, p.y + 8, p.z); a.needsUpdate = true;
+  }
+  $('rpm').textContent = (r[1] * 60 / (2 * Math.PI)).toFixed(0);
+  $('volt').textContent = r[2].toFixed(2) + ' V';
+  $('amp').textContent = r[3].toFixed(2) + ' A';
+  $('hud').innerHTML = `<b>${tt.toFixed(3)} s</b><br>再生 ${speed === 1 ? '実時間' : '1/' + Math.round(1 / speed)}${shaftFrame ? '　軸と一緒に回る視点' : ''}`;
+  const lis = $('sc').children;
+  meta.scenario.forEach((s, m) => lis[m].className = tt >= s.t_on && tt <= s.t_off ? 'now' : '');
+  $('seek').value = Math.round(i / (rows.length - 1) * 1000);
+}
+
+let prev = performance.now();
+function loop(now) {
+  const dtw = Math.min((now - prev) / 1000, 0.1); prev = now;
+  if (rows) {
+    const T = (rows.length - 1) * meta.dt;
+    if (playing) { t += dtw * speed; if (t > T) { t = 0; lastFeed.fill(-1); } }
+    apply(Math.min(Math.round(t / meta.dt), rows.length - 1));
+  }
+  controls.update(); renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+load().then(() => { $('load').remove(); buildUI(); build(); resize(); requestAnimationFrame(loop); })
+  .catch(e => { $('load').textContent = '記録を読み込めませんでした: ' + e.message; });
+}
+</script>
+</body>
+</html>

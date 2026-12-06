@@ -1,9 +1,18 @@
-# ねじり共振器（てんぷ）。チャンネル k：関節 k//2、k偶数=閉じる(A)、奇数=開く(B)
+# ねじり共振器（てんぷ）
 n_channels: 6
 f0: 15.0              # [Hz]
-ratio: 1.3            # f_k = f0 * ratio**k
-J_ring: 3.0e-5        # リング慣性 [kg·m²]（約50g、半径25mm）
+ratio: 1.3            # 目標ピーク f_k = f0 * ratio**k（連成系でのピークがこの値になるよう、ばねを逆算する）
+retune_springs: true  # true: 連成と脱進機の損失を含めたピークが f_k になるよう K を反復で決める
+# チャンネル→関節と向き。[関節番号(0=MCP,1=PIP,2=DIP), close|open]
+# 既定は「軽いDIPを低い周波数、重いMCPを高い周波数」（区切り1への回答 2.1 の検討）。仕様書の元の割り当ては
+# [[0,close],[0,open],[1,close],[1,open],[2,close],[2,open]]
+channel_map: [[2, close], [2, open], [1, close], [1, open], [0, close], [0, open]]
+J_ring: 3.0e-5        # リング慣性の基準 [kg·m²]（約50g、半径25mm）
+wall_ratio_max: 0.15  # 解除区間の壁トルク / しきい値でのばねトルク の上限。超えるチャンネルはリング慣性を増やす
+J_ring_round: 5.0e-6  # 増やすときの刻み（おもり1組ぶん程度）
 zeta: 0.025           # 減衰比（Q=20）
-target_amp_deg: 5.0   # 駆動時の目標振れ幅
+target_amp_deg: 5.0   # 線形見積もりの基準振れ幅
+max_amp_deg: 9.0      # 機構が壊れずに許す最大振れ幅（ばね・ストッパーの設計値）
 threshold_deg: 3.0    # 脱進機のロックが外れるリング相対角
 spring_radius: 0.015  # 押しばね2本の取付半径 [m]（ねじり剛性→ばね定数の換算用）
+spring_error: null    # 実機のばらつき。チャンネルごとの K の倍率のリスト（例 [1.05, 0.95, ...]）
