@@ -1,0 +1,4 @@
+option,name,parts_printed,parts_bought,parts_total,size_mm,volume_cm3,largest_gear_mm,eta_fwd,eta_rev,backlash_joint_deg,dial_torque,servo_torque,servo_margin,p_block,shift_motions,tooth_stress_MPa,stress_ok
+G1,G1：ノートン式（段付き歯車の列＋振り子歯車）,11,11,22,50x62x58,179.8,52.8,0.8574,0.8145,0.4286,0.05187,0.1186,1.489,0.35,3,3.684,True
+G2,G2：常時かみ合い＋爪付きスリーブ（バイクの変速機に近い）,23,14,37,66x44x40,116.2,24.0,0.9025,0.8574,0.5368,0.0414,0.09464,1.865,0.3,1,2.807,True
+G3,G3：すべり歯車（2段の掛け算、止まっているときだけ切り替え）,11,12,23,58x44x38,96.98,24.0,0.9025,0.8574,0.2177,0.0257,0.05875,3.004,0.4,1,2.807,True

@@ -1,7 +1,7 @@
 [project]
-name = "freq-mux-finger"
+name = "stepped-gear-finger"
 version = "0.1.0"
-description = "Frequency-multiplexed escapement finger: analysis, MuJoCo simulation, CAD"
+description = "Finger driven by one motor through per-joint stepped gearboxes: analysis, MuJoCo simulation, CAD"
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=1.26",
@@ -20,3 +20,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["fmf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

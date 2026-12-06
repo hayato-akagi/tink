@@ -1,0 +1,659 @@
+{
+ "motor": {
+  "name": "Mabuchi RS-540SH-5045",
+  "R": 0.3243,
+  "Kt": 0.00638,
+  "Ke": 0.00638,
+  "J": 5.4e-06,
+  "I_cont": 5.93,
+  "general_actuator": [
+   0.2479,
+   -0.02214
+  ]
+ },
+ "reduction_N": 14,
+ "speeds": [
+  {
+   "option": "A1",
+   "name": "案A1：ドラム直結＋固定減速",
+   "g": 0.1596,
+   "shaft_rpm": 430.0,
+   "joint_deg_s": 411.7,
+   "t90_s": 0.2186,
+   "reduction_after_gearbox": 3.917
+  },
+  {
+   "option": "A2",
+   "name": "案A2：ドラム直結、共通軸を遅くする",
+   "g": 0.625,
+   "shaft_rpm": 106.7,
+   "joint_deg_s": 400.0,
+   "t90_s": 0.225,
+   "reduction_after_gearbox": 1.0
+  },
+  {
+   "option": "B",
+   "name": "案B：リードスクリュー（リード8 mm）とナット・カラー",
+   "g": 0.1592,
+   "shaft_rpm": 430.0,
+   "joint_deg_s": 410.6,
+   "t90_s": 0.2192,
+   "reduction_after_gearbox": 1.0
+  }
+ ],
+ "finger": {
+  "joints": [
+   "ABD",
+   "MCP",
+   "PIP",
+   "DIP"
+  ],
+  "max_tension_tip2N": [
+   24.0,
+   19.64,
+   10.24,
+   5.049
+  ],
+  "max_tension_gravity": [
+   0.0,
+   0.8944,
+   0.2361,
+   0.04905
+  ],
+  "drive_travel_mm": [
+   [
+    -2.793,
+    2.793
+   ],
+   [
+    0.0,
+    12.57
+   ],
+   [
+    0.0,
+    17.1
+   ],
+   [
+    0.0,
+    17.8
+   ]
+  ],
+  "stroke_mm": [
+   5.585,
+   12.57,
+   17.1,
+   17.8
+  ],
+  "coupling_flex": 0.25,
+  "coupling_abd_worst": 0.0625,
+  "abd_loop_length_change_mm": 0.3458,
+  "abd_strand_length_change_mm": 0.1729
+ },
+ "torque_power": [
+  {
+   "option": "A1",
+   "case": "finger",
+   "joints": 4,
+   "shaft_torque": 0.1437,
+   "shaft_rpm": 430.0,
+   "shaft_power": 6.47,
+   "tendon_power": 4.599,
+   "motor_current": 2.737,
+   "motor_voltage": 4.91,
+   "motor_power_in": 13.44,
+   "within_voltage": true,
+   "within_I_cont": true,
+   "burst_s": "inf"
+  },
+  {
+   "option": "A1",
+   "case": "hand_15",
+   "joints": 15,
+   "shaft_torque": 0.5251,
+   "shaft_rpm": 430.0,
+   "shaft_power": 23.64,
+   "tendon_power": 17.25,
+   "motor_current": 7.482,
+   "motor_voltage": 6.448,
+   "motor_power_in": 48.24,
+   "within_voltage": true,
+   "within_I_cont": false,
+   "burst_s": 156.2
+  },
+  {
+   "option": "A1",
+   "case": "hand",
+   "joints": 20,
+   "shaft_torque": 0.6984,
+   "shaft_rpm": 430.0,
+   "shaft_power": 31.45,
+   "tendon_power": 22.99,
+   "motor_current": 9.638,
+   "motor_voltage": 7.148,
+   "motor_power_in": 68.89,
+   "within_voltage": true,
+   "within_I_cont": false,
+   "burst_s": 75.08
+  },
+  {
+   "option": "A1",
+   "case": "hand_thumb5",
+   "joints": 21,
+   "shaft_torque": 0.7331,
+   "shaft_rpm": 430.0,
+   "shaft_power": 33.01,
+   "tendon_power": 24.14,
+   "motor_current": 10.07,
+   "motor_voltage": 7.288,
+   "motor_power_in": 73.38,
+   "within_voltage": true,
+   "within_I_cont": false,
+   "burst_s": 67.22
+  },
+  {
+   "option": "A2",
+   "case": "finger",
+   "joints": 4,
+   "shaft_torque": 0.4848,
+   "shaft_rpm": 106.7,
+   "shaft_power": 5.416,
+   "tendon_power": 4.468,
+   "motor_current": 2.446,
+   "motor_voltage": 4.815,
+   "motor_power_in": 11.78,
+   "within_voltage": true,
+   "within_I_cont": true,
+   "burst_s": "inf"
+  },
+  {
+   "option": "A2",
+   "case": "hand_15",
+   "joints": 15,
+   "shaft_torque": 1.804,
+   "shaft_rpm": 106.7,
+   "shaft_power": 20.16,
+   "tendon_power": 16.76,
+   "motor_current": 6.518,
+   "motor_voltage": 6.136,
+   "motor_power_in": 39.99,
+   "within_voltage": true,
+   "within_I_cont": false,
+   "burst_s": 277.6
+  },
+  {
+   "option": "A2",
+   "case": "hand",
+   "joints": 20,
+   "shaft_torque": 2.404,
+   "shaft_rpm": 106.7,
+   "shaft_power": 26.85,
+   "tendon_power": 22.34,
+   "motor_current": 8.369,
+   "motor_voltage": 6.736,
+   "motor_power_in": 56.37,
+   "within_voltage": true,
+   "within_I_cont": false,
+   "burst_s": 110.1
+  },
+  {
+   "option": "A2",
+   "case": "hand_thumb5",
+   "joints": 21,
+   "shaft_torque": 2.524,
+   "shaft_rpm": 106.7,
+   "shaft_power": 28.19,
+   "tendon_power": 23.46,
+   "motor_current": 8.739,
+   "motor_voltage": 6.856,
+   "motor_power_in": 59.92,
+   "within_voltage": true,
+   "within_I_cont": false,
+   "burst_s": 97.38
+  },
+  {
+   "option": "B",
+   "case": "finger",
+   "joints": 4,
+   "shaft_torque": 0.189,
+   "shaft_rpm": 430.0,
+   "shaft_power": 8.51,
+   "tendon_power": 4.587,
+   "motor_current": 3.301,
+   "motor_voltage": 5.093,
+   "motor_power_in": 16.81,
+   "within_voltage": true,
+   "within_I_cont": true,
+   "burst_s": "inf"
+  },
+  {
+   "option": "B",
+   "case": "hand_15",
+   "joints": 15,
+   "shaft_torque": 0.6949,
+   "shaft_rpm": 430.0,
+   "shaft_power": 31.29,
+   "tendon_power": 17.2,
+   "motor_current": 9.595,
+   "motor_voltage": 7.134,
+   "motor_power_in": 68.45,
+   "within_voltage": true,
+   "within_I_cont": false,
+   "burst_s": 75.95
+  },
+  {
+   "option": "B",
+   "case": "hand",
+   "joints": 20,
+   "shaft_torque": 0.9249,
+   "shaft_rpm": 430.0,
+   "shaft_power": 41.65,
+   "tendon_power": 22.93,
+   "motor_current": 12.46,
+   "motor_voltage": 8.062,
+   "motor_power_in": 100.4,
+   "within_voltage": true,
+   "within_I_cont": false,
+   "burst_s": 40.57
+  },
+  {
+   "option": "B",
+   "case": "hand_thumb5",
+   "joints": 21,
+   "shaft_torque": 0.9709,
+   "shaft_rpm": 430.0,
+   "shaft_power": 43.72,
+   "tendon_power": 24.08,
+   "motor_current": 13.03,
+   "motor_voltage": 8.247,
+   "motor_power_in": 107.4,
+   "within_voltage": true,
+   "within_I_cont": false,
+   "burst_s": 36.64
+  }
+ ],
+ "reciprocation_targets": [
+  {
+   "case": "finger",
+   "amp_deg": 30,
+   "f_target": 3.0,
+   "reachable": true,
+   "I_limit_needed": 6.007,
+   "I_rms": 6.007,
+   "continuous": false,
+   "burst_s": 579.6
+  },
+  {
+   "case": "hand",
+   "amp_deg": 30,
+   "f_target": 3.0,
+   "reachable": true,
+   "I_limit_needed": 6.594,
+   "I_rms": 6.594,
+   "continuous": false,
+   "burst_s": 261.2
+  },
+  {
+   "case": "finger",
+   "amp_deg": 60,
+   "f_target": 2.0,
+   "reachable": true,
+   "I_limit_needed": 5.528,
+   "I_rms": 5.076,
+   "continuous": true,
+   "burst_s": "inf"
+  },
+  {
+   "case": "hand",
+   "amp_deg": 60,
+   "f_target": 2.0,
+   "reachable": true,
+   "I_limit_needed": 6.127,
+   "I_rms": 5.654,
+   "continuous": true,
+   "burst_s": "inf"
+  },
+  {
+   "case": "finger",
+   "amp_deg": 90,
+   "f_target": 1.5,
+   "reachable": true,
+   "I_limit_needed": 5.072,
+   "I_rms": 4.263,
+   "continuous": true,
+   "burst_s": "inf"
+  },
+  {
+   "case": "hand",
+   "amp_deg": 90,
+   "f_target": 1.5,
+   "reachable": true,
+   "I_limit_needed": 5.674,
+   "I_rms": 4.833,
+   "continuous": true,
+   "burst_s": "inf"
+  }
+ ],
+ "sensitivity_J": [
+  {
+   "J_rotor_factor": 0.5,
+   "f30_peak": 5.663,
+   "f30_cont": 3.98,
+   "f60_peak": 3.102,
+   "f60_cont": 2.768,
+   "f90_peak": 2.136,
+   "f90_cont": 2.05
+  },
+  {
+   "J_rotor_factor": 1.0,
+   "f30_peak": 4.914,
+   "f30_cont": 2.812,
+   "f60_peak": 2.863,
+   "f60_cont": 2.073,
+   "f90_peak": 2.02,
+   "f90_cont": 1.698
+  },
+  {
+   "J_rotor_factor": 1.5,
+   "f30_peak": 4.337,
+   "f30_cont": 2.323,
+   "f60_peak": 2.658,
+   "f60_cont": 1.642,
+   "f90_peak": 1.916,
+   "f90_cont": 1.401
+  }
+ ],
+ "gearbox": [
+  {
+   "option": "G1",
+   "name": "G1：ノートン式（段付き歯車の列＋振り子歯車）",
+   "parts_printed": 11,
+   "parts_bought": 11,
+   "parts_total": 22,
+   "size_mm": "50x62x58",
+   "volume_cm3": 179.8,
+   "largest_gear_mm": 52.8,
+   "eta_fwd": 0.8574,
+   "eta_rev": 0.8145,
+   "backlash_joint_deg": 0.4286,
+   "dial_torque": 0.05187,
+   "servo_torque": 0.1186,
+   "servo_margin": 1.489,
+   "p_block": 0.35,
+   "shift_motions": 3,
+   "tooth_stress_MPa": 3.684,
+   "stress_ok": true
+  },
+  {
+   "option": "G2",
+   "name": "G2：常時かみ合い＋爪付きスリーブ（バイクの変速機に近い）",
+   "parts_printed": 23,
+   "parts_bought": 14,
+   "parts_total": 37,
+   "size_mm": "66x44x40",
+   "volume_cm3": 116.2,
+   "largest_gear_mm": 24.0,
+   "eta_fwd": 0.9025,
+   "eta_rev": 0.8574,
+   "backlash_joint_deg": 0.5368,
+   "dial_torque": 0.0414,
+   "servo_torque": 0.09464,
+   "servo_margin": 1.865,
+   "p_block": 0.3,
+   "shift_motions": 1,
+   "tooth_stress_MPa": 2.807,
+   "stress_ok": true
+  },
+  {
+   "option": "G3",
+   "name": "G3：すべり歯車（2段の掛け算、止まっているときだけ切り替え）",
+   "parts_printed": 11,
+   "parts_bought": 12,
+   "parts_total": 23,
+   "size_mm": "58x44x38",
+   "volume_cm3": 96.98,
+   "largest_gear_mm": 24.0,
+   "eta_fwd": 0.9025,
+   "eta_rev": 0.8574,
+   "backlash_joint_deg": 0.2177,
+   "dial_torque": 0.0257,
+   "servo_torque": 0.05875,
+   "servo_margin": 3.004,
+   "p_block": 0.4,
+   "shift_motions": 1,
+   "tooth_stress_MPa": 2.807,
+   "stress_ok": true
+  }
+ ],
+ "output": [
+  {
+   "option": "A1",
+   "name": "案A1：ドラム直結＋固定減速",
+   "eta_output": 0.9025,
+   "joint_deg_s": 411.7,
+   "shaft_rpm": 430.0,
+   "hand_shaft_torque": 0.6984,
+   "hand_motor_power_in": 68.89,
+   "motor_reduction": 14.0,
+   "tooth_stress_MPa": 2.807,
+   "module_needed": 0.8,
+   "joint_res_deg": 0.05493,
+   "lost_motion_joint_deg": 0.1905,
+   "parts_per_joint": 6,
+   "length_mm": 22
+  },
+  {
+   "option": "A2",
+   "name": "案A2：ドラム直結、共通軸を遅くする",
+   "eta_output": 0.95,
+   "joint_deg_s": 400.0,
+   "shaft_rpm": 106.7,
+   "hand_shaft_torque": 2.404,
+   "hand_motor_power_in": 56.37,
+   "motor_reduction": 56.44,
+   "tooth_stress_MPa": 10.44,
+   "module_needed": 0.8175,
+   "joint_res_deg": 0.05493,
+   "lost_motion_joint_deg": 0.0,
+   "parts_per_joint": 1,
+   "length_mm": 12
+  },
+  {
+   "option": "B",
+   "name": "案B：リードスクリュー（リード8 mm）とナット・カラー",
+   "eta_output": 0.6612,
+   "joint_deg_s": 410.6,
+   "shaft_rpm": 430.0,
+   "hand_shaft_torque": 0.9249,
+   "hand_motor_power_in": 100.4,
+   "motor_reduction": 14.0,
+   "tooth_stress_MPa": 3.821,
+   "module_needed": 0.8,
+   "joint_res_deg": 0.01399,
+   "lost_motion_joint_deg": 0.3581,
+   "parts_per_joint": 8,
+   "length_mm": 75
+  }
+ ],
+ "fall": [
+  {
+   "option": "S0",
+   "name": "対策なし",
+   "parts": 0,
+   "write_extra_s": 0.0,
+   "drop_gravity_deg": 3.464,
+   "drop_tip2N_deg": 77.46,
+   "loss_per_joint_W": 0.0,
+   "note": "output free for 40 ms"
+  },
+  {
+   "option": "S1",
+   "name": "出力に常時ブレーキ（ばねで押す摩擦）",
+   "parts": 3,
+   "write_extra_s": 0.0,
+   "drop_gravity_deg": 0.0,
+   "drop_tip2N_deg": 0.0,
+   "loss_per_joint_W": 1.556,
+   "note": "brake 34.6 mN·m; hand at 1x loses 31.1 W"
+  },
+  {
+   "option": "S2",
+   "name": "セルフロックするねじ（リード2 mm）",
+   "parts": 0,
+   "write_extra_s": 0.0,
+   "drop_gravity_deg": 0.0,
+   "drop_tip2N_deg": 0.0,
+   "loss_per_joint_W": 1.419,
+   "note": "self-locking=True, eta 0.36 vs 0.66; shaft x4 faster"
+  },
+  {
+   "option": "S3",
+   "name": "先にロックしてから切り替える（ばね付きの爪と細かい歯の歯車）",
+   "parts": 4,
+   "write_extra_s": 0.2,
+   "drop_gravity_deg": 1.596,
+   "drop_tip2N_deg": 1.596,
+   "loss_per_joint_W": 0.0,
+   "note": "worst drop = one lock tooth (unless jogged to seat first)"
+  },
+  {
+   "option": "S4",
+   "name": "逆入力遮断クラッチ（くさびころ、出力側からの力ではフレームに固定）",
+   "parts": 9,
+   "write_extra_s": 0.0,
+   "drop_gravity_deg": 0.0,
+   "drop_tip2N_deg": 0.0,
+   "loss_per_joint_W": 0.1351,
+   "note": "lost motion 0.48 deg at the joint per reversal"
+  }
+ ],
+ "writer": {
+  "servo_deg_s": 384.6,
+  "turn_1step_s": 0.3355,
+  "turn_3steps_s": 0.4525,
+  "turn_6steps_s": 0.628,
+  "max_steps_one_way": 6,
+  "layouts": {
+   "finger": {
+    "W2_travel_mm": 27.0,
+    "W2_pinion_radius_mm": 4.55,
+    "W2_pos_error_mm": 0.1588,
+    "W1_ring_radius_mm": 18.96,
+    "W1_ring_diameter_mm": 77.93,
+    "W1_all_s": 2.882,
+    "W1_all_worst_s": 3.584,
+    "W1_one_s": 0.9298,
+    "W2_all_s": 2.882,
+    "W2_all_worst_s": 3.584,
+    "W2_one_s": 0.9298
+   },
+   "hand": {
+    "W2_travel_mm": 171.0,
+    "W2_pinion_radius_mm": 28.82,
+    "W2_pos_error_mm": 1.006,
+    "W1_ring_radius_mm": 115.4,
+    "W1_ring_diameter_mm": 270.8,
+    "W1_all_s": 11.72,
+    "W1_all_worst_s": 15.23,
+    "W1_one_s": 0.9453,
+    "W1_five_s": 3.434,
+    "W2_all_s": 11.72,
+    "W2_all_worst_s": 15.23,
+    "W2_one_s": 0.9453,
+    "W2_five_s": 3.434
+   }
+  }
+ },
+ "resolution": {
+  "shaft_encoder_joint_deg": {
+   "x1.0": 0.01403,
+   "x0.5": 0.007013,
+   "x0.25": 0.003506
+  },
+  "motor_reduction": 14,
+  "joint_encoder_joint_deg": 0.05493,
+  "lost_motion_joint_deg": {
+   "gear_mesh": 0.2177,
+   "clutch": 0.0,
+   "fall_prevention": 0.4787,
+   "fixed_reduction": 0.1905,
+   "nut": 0.0,
+   "total": 0.8869
+  },
+  "tendon_k_per_side": 14730.0,
+  "stretch_joint_deg": {
+   "pretensioned_20N": 4.863,
+   "slack_20N": 9.727,
+   "pretensioned_gravity": 0.2175
+  }
+ },
+ "bom": [
+  {
+   "system": "stepped_gear",
+   "case": "finger",
+   "joints": 4,
+   "actuators": "1 motor + 2 servos",
+   "electrical_parts": 10,
+   "mech_parts": 172,
+   "cost_jpy": 11700.0,
+   "mass_kg": 0.516
+  },
+  {
+   "system": "servo_per_joint",
+   "case": "finger",
+   "joints": 4,
+   "actuators": "4 servos (TowerPro MG996R)",
+   "electrical_parts": 5,
+   "mech_parts": 12,
+   "cost_jpy": 5200,
+   "mass_kg": 0.25,
+   "volume_L": 0.1376
+  },
+  {
+   "system": "stepped_gear",
+   "case": "hand",
+   "joints": 20,
+   "actuators": "1 motor + 2 servos",
+   "electrical_parts": 28,
+   "mech_parts": 780,
+   "cost_jpy": 42100.0,
+   "mass_kg": 1.508
+  },
+  {
+   "system": "servo_per_joint",
+   "case": "hand",
+   "joints": 20,
+   "actuators": "20 servos (TowerPro MG996R)",
+   "electrical_parts": 21,
+   "mech_parts": 60,
+   "cost_jpy": 22800,
+   "mass_kg": 1.21,
+   "volume_L": 0.6879
+  }
+ ],
+ "hand_layout": [
+  {
+   "gearbox": "G1",
+   "length_mm": 350,
+   "width_mm": 186,
+   "height_mm": 200,
+   "volume_L": 13.02,
+   "forearm_volume_L": 1.2
+  },
+  {
+   "gearbox": "G2",
+   "length_mm": 414,
+   "width_mm": 132,
+   "height_mm": 164,
+   "volume_L": 8.962,
+   "forearm_volume_L": 1.2
+  },
+  {
+   "gearbox": "G3",
+   "length_mm": 382,
+   "width_mm": 132,
+   "height_mm": 160,
+   "volume_L": 8.068,
+   "forearm_volume_L": 1.2
+  }
+ ]
+}

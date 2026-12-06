@@ -1,0 +1,4 @@
+gearbox,length_mm,width_mm,height_mm,volume_L,forearm_volume_L
+G1,350,186,200,13.02,1.2
+G2,414,132,164,8.962,1.2
+G3,382,132,160,8.068,1.2

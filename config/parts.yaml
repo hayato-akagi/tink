@@ -1,0 +1,85 @@
+# 実在部品の値。単位はSI（長さ m、角度 rad、*_deg は度、*_mm は mm）。
+# source: 出典。「推定」は自分で見積もった値（実測か、データシートで置き換える）。
+# 価格は区切り1では概算（未確認）。区切り3の部品表で出典つきの値に置き換える。
+
+motor:
+  model: Mabuchi RS-540SH-5045            # 540クラス、12V品（同シリーズで12V定格はこれだけ）
+  source: "Mabuchi RS-540RH/SH データシート（https://www.mikrocontroller.net/attachment/228490/rs_540rhsh.pdf）"
+  V_nominal: 12.0
+  no_load_rpm: 17500        # データシート：無負荷 17500 r/min, 0.95 A
+  I_noload: 0.95
+  maxeff_rpm: 15080         # データシート：最高効率点 15080 r/min, 5.93 A, 31.8 mN·m, 50.1 W
+  maxeff_current: 5.93
+  maxeff_torque: 0.0318
+  maxeff_output: 50.1
+  stall_torque: 0.230       # データシート：拘束 230 mN·m, 37.0 A
+  stall_current: 37.0
+  mass: 0.160               # データシート：約160 g
+  body_diameter_mm: 35.8    # データシート
+  body_length_mm: 50.0
+  # 以下はデータシートにない。推定
+  J_rotor: 5.4e-6           # 推定：電機子 φ24×25 mm、鉄と銅の充填率0.8で 5.1e-6、整流子と軸で +0.3e-6。要実測（±50%で感度を見る）
+  L: 0.10e-3                # 推定（540クラスの典型 0.05〜0.15 mH）。インダクタンスあり版のオプション用
+  # 熱：連続で流してよい電流（RMS）を最高効率点の電流とする（仮定）。
+  I_cont: 5.93
+  thermal_C: 30.0           # 推定：電機子の熱容量 [J/K]（約70 g、比熱 420 J/kg/K）
+  dT_allow: 60.0            # 許容温度上昇 [K]（仮定）
+  price_jpy: 900            # 概算（未確認）
+
+driver:
+  model: "BTS7960 Hブリッジモジュール（43 A 級）"
+  source: "推定（区切り3で型番とデータシートを確定）"
+  I_peak_allowed: 20.0      # 制御で使う電流の上限 [A]（ブラシの寿命を考えて拘束電流の約半分。仮定）
+  price_jpy: 1200
+
+supply:
+  V_max: 12.0
+
+encoder:
+  model: ams AS5600
+  source: "AS5600 データシート（https://www.infineon.com/assets/row/public/documents/24/49/infineon-as5600-datasheet-en.pdf）"
+  bits: 12                  # 4096 カウント/回転
+  i2c_address: 0x36         # 固定。複数使うには I2C マルチプレクサが要る
+  price_jpy: 400            # 磁石つきモジュール、概算
+
+i2c_mux:
+  model: TI TCA9548A        # 8チャンネル
+  channels: 8
+  price_jpy: 400
+
+servo:
+  model: TowerPro SG90
+  source: "SG90 データシート（https://www.brain.rcast.u-tokyo.ac.jp/aad/wp-content/uploads/2024/12/SG90_a.pdf）"
+  speed_s_per_60deg: 0.12   # データシート（無負荷）
+  stall_torque: 0.1765      # 1.8 kgf·cm
+  range_deg: 180
+  deadband_us: 1            # データシート。実際の位置決めのばらつきは約±1°とみる（推定）
+  mass: 0.009
+  price_jpy: 400
+
+lead_screw:                 # 案B
+  model: "T8 台形ねじ 4条 リード8 mm + 黄銅ナット"
+  source: "一般的な3Dプリンタ用部品。値は推定"
+  lead: 0.008
+  d_mean: 0.007
+  thread_half_angle_deg: 15
+  mu: 0.15                  # 推定（黄銅ナット、グリース）
+  nut_backlash: 0.05e-3     # 推定（予圧なしのナットで 0.03〜0.1 mm）
+  price_jpy: 700
+
+tendon:
+  model: "PE編み糸（ダイニーマ）0.5 mm"
+  source: "推定"
+  diameter: 0.5e-3
+  E_eff: 3.0e+10            # 編み糸の見かけのヤング率（推定。繊維単体は約100 GPa）
+  length_per_side: 0.40     # 前腕の駆動部から関節までの片側の長さ [m]（推定）
+  price_jpy: 100
+
+conventional_servo:         # 比較用：関節ごとにサーボを置く普通の構成
+  model: TowerPro MG996R
+  source: "MG996R データシート（値は推定、区切り3で確認）"
+  stall_torque: 0.92        # 9.4 kgf·cm @4.8 V
+  speed_s_per_60deg: 0.17
+  mass: 0.055
+  size_mm: [40.7, 19.7, 42.9]
+  price_jpy: 1000

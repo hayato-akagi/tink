@@ -1,0 +1,13 @@
+option,case,joints,shaft_torque,shaft_rpm,shaft_power,tendon_power,motor_current,motor_voltage,motor_power_in,within_voltage,within_I_cont,burst_s
+A1,finger,4,0.1437,430.0,6.47,4.599,2.737,4.91,13.44,True,True,inf
+A1,hand_15,15,0.5251,430.0,23.64,17.25,7.482,6.448,48.24,True,False,156.2
+A1,hand,20,0.6984,430.0,31.45,22.99,9.638,7.148,68.89,True,False,75.08
+A1,hand_thumb5,21,0.7331,430.0,33.01,24.14,10.07,7.288,73.38,True,False,67.22
+A2,finger,4,0.4848,106.7,5.416,4.468,2.446,4.815,11.78,True,True,inf
+A2,hand_15,15,1.804,106.7,20.16,16.76,6.518,6.136,39.99,True,False,277.6
+A2,hand,20,2.404,106.7,26.85,22.34,8.369,6.736,56.37,True,False,110.1
+A2,hand_thumb5,21,2.524,106.7,28.19,23.46,8.739,6.856,59.92,True,False,97.38
+B,finger,4,0.189,430.0,8.51,4.587,3.301,5.093,16.81,True,True,inf
+B,hand_15,15,0.6949,430.0,31.29,17.2,9.595,7.134,68.45,True,False,75.95
+B,hand,20,0.9249,430.0,41.65,22.93,12.46,8.062,100.4,True,False,40.57
+B,hand_thumb5,21,0.9709,430.0,43.72,24.08,13.03,8.247,107.4,True,False,36.64

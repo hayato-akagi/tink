@@ -1,0 +1,5 @@
+system,case,joints,actuators,electrical_parts,mech_parts,cost_jpy,mass_kg,volume_L
+stepped_gear,finger,4,1 motor + 2 servos,10,172,11700.0,0.516,
+servo_per_joint,finger,4,4 servos (TowerPro MG996R),5,12,5200,0.25,0.1376
+stepped_gear,hand,20,1 motor + 2 servos,28,780,42100.0,1.508,
+servo_per_joint,hand,20,20 servos (TowerPro MG996R),21,60,22800,1.21,0.6879

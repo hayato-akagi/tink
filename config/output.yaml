@@ -1,0 +1,36 @@
+# 変速機の出力から腱のループまで。仕様4.3の案Aと案B。
+# g = (1倍の段での関節の角速度) / (共通軸の角速度)
+selected: A1
+options:
+  A1:
+    name: "案A1：ドラム直結＋固定減速"
+    kind: drum
+    drum_radius: 0.005          # ドラム半径 [m]（直径10 mm。腱0.5 mm の曲げ半径の目安 D/d = 20）
+    fixed_reduction: [12, 47]   # 変速機の後ろの固定減速（歯数 小:大）。モジュール0.8
+    eta_drum: 0.95              # 腱がドラムで曲がるときの損失（推定）
+    eta_mesh: 0.95              # 平歯車1段（推定）
+    backlash_mm: 0.0            # ドラムにはねじのガタがない
+    parts_printed: 3            # 減速の小歯車・大歯車、ドラム
+    parts_bought: 3             # 軸1、軸受2
+    length_mm: 22               # 共通軸方向の長さ（推定）
+    extra_section_mm: [42, 42]  # 変速機の断面に加わる大きさ（減速の大歯車 φ37.6）
+  A2:
+    name: "案A2：ドラム直結、共通軸を遅くする"
+    kind: drum
+    drum_radius: 0.005
+    fixed_reduction: [1, 1]
+    eta_drum: 0.95
+    eta_mesh: 1.0
+    backlash_mm: 0.0
+    parts_printed: 1
+    parts_bought: 0
+    length_mm: 12
+    extra_section_mm: [16, 16]
+  B:
+    name: "案B：リードスクリュー（リード8 mm）とナット・カラー"
+    kind: screw
+    eta_mesh: 1.0
+    parts_printed: 3            # カラー、ガイド、腱の固定具
+    parts_bought: 5             # ねじ、ナット、軸受2、ガイド棒
+    length_mm: 75               # ねじの長さ（行程18 mm + ナット15 mm + 軸受と余裕）。共通軸と平行に置く
+    extra_section_mm: [24, 20]

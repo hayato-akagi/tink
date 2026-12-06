@@ -1,0 +1,7 @@
+case,amp_deg,f_target,reachable,I_limit_needed,I_rms,continuous,burst_s
+finger,30,3.0,True,6.007,6.007,False,579.6
+hand,30,3.0,True,6.594,6.594,False,261.2
+finger,60,2.0,True,5.528,5.076,True,inf
+hand,60,2.0,True,6.127,5.654,True,inf
+finger,90,1.5,True,5.072,4.263,True,inf
+hand,90,1.5,True,5.674,4.833,True,inf

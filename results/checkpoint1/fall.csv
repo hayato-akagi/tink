@@ -1,0 +1,6 @@
+option,name,parts,write_extra_s,drop_gravity_deg,drop_tip2N_deg,loss_per_joint_W,note
+S0,対策なし,0,0.0,3.464,77.46,0.0,output free for 40 ms
+S1,出力に常時ブレーキ（ばねで押す摩擦）,3,0.0,0.0,0.0,1.556,brake 34.6 mN·m; hand at 1x loses 31.1 W
+S2,セルフロックするねじ（リード2 mm）,0,0.0,0.0,0.0,1.419,"self-locking=True, eta 0.36 vs 0.66; shaft x4 faster"
+S3,先にロックしてから切り替える（ばね付きの爪と細かい歯の歯車）,4,0.2,1.596,1.596,0.0,worst drop = one lock tooth (unless jogged to seat first)
+S4,逆入力遮断クラッチ（くさびころ、出力側からの力ではフレームに固定）,9,0.0,0.0,0.0,0.1351,lost motion 0.48 deg at the joint per reversal

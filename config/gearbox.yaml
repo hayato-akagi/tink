@@ -1,0 +1,75 @@
+# 関節ごとの変速機。仕様4.2。寸法 *_mm と部品数は区切り1の設計見積もり（CADで確定する）。
+ratios: [1.0, 0.5, 0.25]          # 正転・逆転の3段の比（速・中・遅）。停止を挟んで7段
+dial_order: [F1, F2, F4, S, R4, R2, R1]   # ダイヤルの並び（F=正転、R=逆転、数字は 1/比、S=停止）
+module: 0.8                       # 3Dプリント（ノズル0.4 mm）で作れる目安の下限
+face_width_mm: 5.0
+mesh_backlash_mm: 0.10            # 1か所のかみ合いのガタ（円周方向、印刷公差を見込んだ設計値）
+mesh_efficiency: 0.95             # 印刷平歯車1段（グリース、推定）
+pinion_min_teeth_on_shaft: 14     # 6 mm 六角軸に付けられる最小歯数（m0.8 で歯底の肉厚 1 mm 以上）
+sigma_allow: 1.0e+7               # 印刷歯車（PETG）の歯元の許容曲げ応力 [Pa]（繰り返し、推定）
+lewis_Y: 0.30                     # Lewis の歯形係数（20°、z≈20、概算）
+
+selected: G3
+options:
+  G1:
+    name: "G1：ノートン式（段付き歯車の列＋振り子歯車）"
+    stages: "共通軸の小歯車（z16）を振り子腕の遊び歯車でかませ、出力軸の段付き歯車列 z16/32/64 から1つを選ぶ。逆転は振り子を2枚にした逆転機構。停止は爪でロック"
+    largest_teeth: 64
+    meshes_fwd: 3
+    meshes_rev: 4
+    clutch_play_deg: 0.0          # かみ合いだけでつなぐ（爪のガタなし）
+    engage: radial                # 止まった歯車を半径方向から入れる（面取りが効きにくい）
+    p_block: 0.35                 # 歯先どうしがぶつかって入らない確率（推定）
+    shift_motions: 3              # 振り子を外す・すべらせる・入れる
+    parts_printed: 11
+    parts_bought: 11
+    last_mesh_min_teeth: 16       # 出力側の最後のかみ合いで一番小さい歯車（歯の力が最大）
+    size_mm: [50, 62, 58]         # [共通軸方向の長さ, 幅, 高さ]
+    shift_force: 4.0              # 振り子のばねに逆らう力 [N]（推定）
+  G2:
+    name: "G2：常時かみ合い＋爪付きスリーブ（バイクの変速機に近い）"
+    stages: "2段の掛け算：1段目 {1, 1/2}（z21:21, z14:28）、2段目 {1, 1/2, -1, -1/2}（逆転は遊び歯車）。爪付きスリーブ3個を、溝付きドラム（=ダイヤル）で動かす"
+    largest_teeth: 28
+    meshes_fwd: 2
+    meshes_rev: 3
+    clutch_play_deg: 2.0          # 爪の面のすきま（半径6 mmで約0.2 mm）
+    engage: dog                   # 面取りした爪（3枚）
+    p_block: 0.30
+    shift_motions: 1
+    parts_printed: 23
+    parts_bought: 14
+    last_mesh_min_teeth: 21
+    size_mm: [66, 44, 40]
+    shift_force: 3.0              # 爪を押し込むばね（推定）
+  G3:
+    name: "G3：すべり歯車（2段の掛け算、止まっているときだけ切り替え）"
+    stages: "G2と同じ比の組み方。かみ合わせ自体を軸方向にすべらせて切り替える（爪もスリーブも使わない）。歯の端を山形に面取り。溝付きドラム（=ダイヤル）で2本のフォークを動かす"
+    largest_teeth: 28
+    meshes_fwd: 2
+    meshes_rev: 3
+    clutch_play_deg: 0.0
+    engage: axial_gear            # 歯の端を山形にした歯車を軸方向に入れる
+    p_block: 0.40
+    shift_motions: 1
+    parts_printed: 11
+    parts_bought: 12
+    last_mesh_min_teeth: 21
+    size_mm: [58, 44, 38]
+    shift_force: 1.5              # スプライン上のすべり摩擦（止まっていて歯に力がない状態）
+shift_drum:
+  radius_mm: 10.0
+  groove_angle_deg: 35            # 溝のねじれ角（大きいほどダイヤルの回転が少なくて済むが力が要る）
+  mu: 0.2
+  detent_torque: 0.01             # ダイヤルのクリックの保持トルク [N·m]（推定）
+  step_deg: 25.714                # 1段あたりのダイヤルの角度（360/14。ダイヤル歯車14歯の1歯ぶん）
+
+# 切り替え中に出力が自由になる問題（必須：指が落ちないこと）の対策案
+fall_prevention:
+  selected: S4
+  gap_time: 0.04                  # 切り替えでどの経路もつながっていない時間 [s]（フォーク行程 ÷ サーボ速度、推定）
+  options:
+    S0: {name: "対策なし", parts: 0, write_extra_s: 0.0, drag_torque: 0.0, play_deg: 0.0}
+    S1: {name: "出力に常時ブレーキ（ばねで押す摩擦）", parts: 3, write_extra_s: 0.0, drag_factor: 1.5, play_deg: 0.0}
+    S2: {name: "セルフロックするねじ（リード2 mm）", parts: 0, write_extra_s: 0.0, lead: 0.002, play_deg: 0.0}
+    S3: {name: "先にロックしてから切り替える（ばね付きの爪と細かい歯の歯車）", parts: 4, write_extra_s: 0.20, lock_teeth: 36, play_deg: 0.0}
+    S4: {name: "逆入力遮断クラッチ（くさびころ、出力側からの力ではフレームに固定）", parts: 9, write_extra_s: 0.0, drag_torque: 0.003, play_deg: 3.0, lock_margin: 3.0}

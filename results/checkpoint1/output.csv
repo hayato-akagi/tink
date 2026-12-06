@@ -1,0 +1,4 @@
+option,name,eta_output,joint_deg_s,shaft_rpm,hand_shaft_torque,hand_motor_power_in,motor_reduction,tooth_stress_MPa,module_needed,joint_res_deg,lost_motion_joint_deg,parts_per_joint,length_mm
+A1,案A1：ドラム直結＋固定減速,0.9025,411.7,430.0,0.6984,68.89,14.0,2.807,0.8,0.05493,0.1905,6,22
+A2,案A2：ドラム直結、共通軸を遅くする,0.95,400.0,106.7,2.404,56.37,56.44,10.44,0.8175,0.05493,0.0,1,12
+B,案B：リードスクリュー（リード8 mm）とナット・カラー,0.6612,410.6,430.0,0.9249,100.4,14.0,3.821,0.8,0.01399,0.3581,8,75

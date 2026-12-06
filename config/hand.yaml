@@ -1,0 +1,14 @@
+# 5本指への拡張（仕様5章、回答第1回の3章）。動力モーター1個、書き込み係1組のまま。
+fingers:
+  - {name: index,  joints: 4}
+  - {name: middle, joints: 4}
+  - {name: ring,   joints: 4}
+  - {name: little, joints: 4}
+  - {name: thumb,  joints: 4}     # 親指は付け根に2方向を含めて4〜5関節。見積もりは4（5の場合も併記）
+thumb_joints_alt: 5
+layout:
+  per_finger_branch: true         # 共通軸を指ごとの枝軸5本に分ける（1本に20個並べると長すぎるため）
+  layers: 2                       # 枝軸を2段に積む（3本 + 2本）
+  writer_length_mm: 60
+  motor_block_mm: [90, 60, 60]    # モーター＋減速の大きさ（推定）
+forearm_reference_mm: [250, 80, 60]   # 成人の前腕の大きさの目安（長さ、幅、厚さ。推定）
