@@ -1,0 +1,2 @@
+points_per_period: 200      # 最高周波数の1周期あたりの刻み数
+min_tau_ratio: 0.5          # dt <= min_tau_ratio * 電気時定数

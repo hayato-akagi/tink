@@ -1,0 +1,5 @@
+base_speed_rpm: 430         # 共通軸の定常回転
+ramp_time: 0.1              # 揺れの入り切りの窓 [s]
+amp_override: null          # 各チャンネルの電圧振幅 [V] を上書きする場合はリストで
+drive_at: peak              # design: f_k で駆動 / peak: 連成系での共振器のピーク周波数で駆動
+drive_margin: 1.3           # 脱進機の損失込みの線形推定に掛ける余裕（拍を打つ状態に入るための最低駆動を超えるため）

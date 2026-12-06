@@ -1,0 +1,117 @@
+"""Linear frequency response: voltage ripple -> shaft speed, ring angles, current.
+
+Model (small-signal around the steady rotation; Coulomb drag is constant and
+drops out as long as no sleeve stops in the world frame):
+  L di/dt = V - R i - Ke N w
+  J_s dw/dt = eta N Kt i + sum_k (K_k phi_k + C_k dphi_k)
+  J_r (dw/dt + ddphi_k) = -K_k phi_k - C_k dphi_k
+"""
+from __future__ import annotations
+
+import numpy as np
+
+
+def frf(d, freqs, C=None):
+    """Return (omega/V, phi/V [nf, nch], i/V) as complex arrays.
+
+    C: optional ring damping per channel (to include escapement losses).
+    """
+    C = d.C if C is None else np.asarray(C)
+    s = 2j * np.pi * np.atleast_1d(np.asarray(freqs, dtype=float))
+    Zm = d.R + s * d.L
+    S = s[:, None]
+    D = d.J_r * S**2 + C * S + d.K
+    absorber = ((d.K + C * S) * d.J_r * S**2 / D).sum(axis=1)
+    A = d.J_shaft * s**2 + d.eta_gear * d.N**2 * d.Kt * d.Ke * s / Zm + absorber
+    theta = d.eta_gear * d.N * d.Kt / Zm / A
+    omega = s * theta
+    phi = -d.J_r * S**2 * theta[:, None] / D
+    cur = (1 - d.Ke * d.N * s * theta) / Zm
+    return omega, phi, cur
+
+
+def ring_peaks(d, C=None, span=(0.7, 1.6), n=40001):
+    """Frequency of the ring-amplitude peak for each channel (others idle)."""
+    out = []
+    for k in range(d.n_ch):
+        fr = np.linspace(d.f[k] * span[0], d.f[k] * span[1], n)
+        _, phi, _ = frf(d, fr, C)
+        out.append(fr[np.argmax(np.abs(phi[:, k]))])
+    return np.array(out)
+
+
+def escapement_damping(d, E_unlock):
+    """Equivalent viscous damping that dissipates 2*E_unlock per cycle at target amplitude.
+
+    Energy lost per cycle by C at amplitude A and angular freq w: pi*C*w*A^2.
+    """
+    w = 2 * np.pi * d.f
+    return d.C + 2 * np.asarray(E_unlock) / (np.pi * w * d.amp_target**2)
+
+
+def required_amplitudes(d, C=None, freqs=None):
+    """Voltage amplitude per channel to reach the target ring amplitude, driving
+    channel k alone at freqs[k]. Also returns current amplitude and shaft-speed ripple."""
+    freqs = d.f if freqs is None else np.asarray(freqs)
+    V, I, W = [], [], []
+    for k in range(d.n_ch):
+        om, phi, cur = frf(d, [freqs[k]], C)
+        a = d.amp_target / abs(phi[0, k])
+        V.append(a)
+        I.append(abs(cur[0]) * a)
+        W.append(abs(om[0]) * a)
+    return np.array(V), np.array(I), np.array(W)
+
+
+def state_matrix(d, C=None):
+    """Linear state matrix for x = [i, w, phi_0..n-1, dphi_0..n-1] (requires L > 0)."""
+    C = d.C if C is None else np.asarray(C)
+    n = d.n_ch
+    A = np.zeros((2 + 2 * n, 2 + 2 * n))
+    A[0, 0] = -d.R / d.L
+    A[0, 1] = -d.Ke * d.N / d.L
+    # w_dot row
+    A[1, 0] = d.eta_gear * d.N * d.Kt / d.J_shaft
+    A[1, 2:2 + n] = d.K / d.J_shaft
+    A[1, 2 + n:] = C / d.J_shaft
+    for k in range(n):
+        A[2 + k, 2 + n + k] = 1.0
+        row = 2 + n + k
+        A[row, :] = -A[1, :]
+        A[row, 2 + k] -= d.K[k] / d.J_r
+        A[row, 2 + n + k] -= C[k] / d.J_r
+    return A
+
+
+def modal_damping(d, C=None):
+    """For each channel, (frequency [Hz], damping ratio) of the mode dominated by that ring."""
+    A = state_matrix(d, C)
+    ev, V = np.linalg.eig(A)
+    n = d.n_ch
+    out = []
+    for k in range(n):
+        # mode with the largest participation of ring k's angle, among oscillatory modes
+        part = np.abs(V[2 + k, :]) / (np.abs(V[2:2 + n, :]).sum(axis=0) + 1e-30)
+        part[np.abs(ev.imag) < 1e-6] = 0
+        m = np.argmax(part)
+        lam = ev[m]
+        out.append((abs(lam.imag) / (2 * np.pi), -lam.real / abs(lam)))
+    return np.array(out)
+
+
+def drive_plan(d):
+    """Frequencies and voltage amplitudes per channel from the linear model.
+
+    Escapement loss (light load) is included as equivalent damping at the
+    target amplitude; control.drive_margin covers the saddle-node minimum of
+    the beating state; control.amp_override replaces the result if given.
+    """
+    ct = d.cfg["control"]
+    E_un = d.unlock_work(d.T_drag)
+    C_eq = escapement_damping(d, np.full(d.n_ch, E_un))
+    freqs = ring_peaks(d, C=C_eq) if ct.get("drive_at", "design") == "peak" else d.f.copy()
+    a, _, _ = required_amplitudes(d, C=C_eq, freqs=freqs)
+    a = a * np.broadcast_to(np.asarray(ct.get("drive_margin", 1.0), dtype=float), a.shape)
+    if ct.get("amp_override"):
+        a = np.asarray(ct["amp_override"], dtype=float)
+    return freqs, a
