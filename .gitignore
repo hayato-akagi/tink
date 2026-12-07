@@ -3,3 +3,4 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 cad/out/
+viz/web/data_preselect_direct.json

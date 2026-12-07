@@ -75,6 +75,41 @@ def program(s: RevolverSim):
     return P
 
 
+def program_preselect(s: RevolverSim, sp: float = 0.35):
+    """Demo for the preselect mechanism: the writer stages the next state while the
+    finger moves (or goes back and forth), and one commit switches the clutches when the
+    motion ends. Moves at sp of the normal speed so that a staging fits in one move."""
+    P = []
+
+    def step(label, fn):
+        P.append(label)
+        s.phase = label
+        t0 = s.t
+        fn()
+        s.phase_log = getattr(s, "phase_log", []) + [(label, s.t - t0, np.degrees(s.q()).round(1).tolist())]
+
+    def wait_staging(T, on):
+        s.prestage(on)
+        s.run_for(T)
+
+    Z = {"MCP": 0, "PIP": 0, "DIP": 0}
+    step("待機：止まっている間に、次（MCP・PIP・DIP を ON）を予約", lambda: wait_staging(1.4, {"MCP", "PIP", "DIP"}))
+    step("反映：MCP・PIP・DIP が一度に ON", lambda: s.write({"MCP", "PIP", "DIP"}))
+    step("グー：曲げながら、着く関節の OFF と次の ON を予約", lambda: s.move_to({"MCP": 75, "PIP": 75, "DIP": 56.25}, speed=sp, then={"MCP", "PIP", "DIP"}))
+    step("グー", lambda: s.run_for(0.4))
+    step("パー：伸ばしながら、次（ABD）を予約", lambda: s.move_to(Z, speed=sp, then={"ABD"}))
+    step("パー：広げながら、次（PIP・DIP）を予約", lambda: s.move_to({"ABD": 18.75}, speed=sp, then={"PIP", "DIP"}))
+    step("手招き：往復の間に、次（MCP）を予約", lambda: s.reciprocate(["PIP", "DIP"], {"PIP": 0, "DIP": 0}, {"PIP": 75, "DIP": 56.25}, cycles=3, lead="PIP", then={"MCP"}))
+    step("トントン：往復の間に、次（ABD）を予約", lambda: s.reciprocate(["MCP"], {"MCP": 0}, {"MCP": 37.5}, cycles=4, then={"ABD"}))
+    step("左右に振る：往復の間に、次（4関節すべて ON）を予約", lambda: s.reciprocate(["ABD"], {"ABD": -18.75}, {"ABD": 18.75}, cycles=3, then={"ABD", "MCP", "PIP", "DIP"}))
+    step("まっすぐに戻しながら軽く曲げる（4関節いっしょ）", lambda: s.move_to({"ABD": 0, "MCP": 37.5, "PIP": 37.5, "DIP": 18.75}, speed=sp))
+    F = s.cfg["sim"]["fingertip_load"]
+    step(f"保持：全部OFF、指先に {F:g} N。その間に次（MCP・PIP・DIP）を予約", lambda: s.hold_with_load(F, then={"MCP", "PIP", "DIP"}))
+    step("おわり：まっすぐに戻す", lambda: s.move_to(Z, speed=sp))
+    step("おわり", lambda: s.run_for(0.5))
+    return P
+
+
 def r(a, n):
     return np.round(np.asarray(a, dtype=float), n).ravel().tolist()
 
@@ -84,7 +119,8 @@ def qi(a, scale=1e4):
     return np.round(np.asarray(a, dtype=float) * scale).astype(int).ravel().tolist()
 
 
-def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json", mechanism: str | None = None):
+def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json", mechanism: str | None = None,
+         prog=None):
     t0 = time.time()
     cfg = copy.deepcopy(load_config())
     if mechanism:
@@ -92,7 +128,7 @@ def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json", me
     s = RevolverSim(cfg, record_fps=fps)
     if pipeline is not None:                              # 案1・案2 を切り替える（None は config の既定）
         s.set_pipeline(index_ahead=pipeline, press_hold=pipeline, stage_ahead=pipeline)
-    phases = program(s)
+    phases = (prog or program)(s)
     t_sim = time.time() - t0
     m, meta = s.m, s.meta
     geoms = []
@@ -137,7 +173,9 @@ def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json", me
                                                    stage_ahead=s.stage_ahead if s.pre else None),
         knocks=s.n_rev, index_turns=s.n_fwd, mechanism="preselect" if s.pre else "direct",
         stations=s.S, commits=s.n_commit, early_commits=s.early_commit, g12=s.g12,
-        wait_writer_s=round(sum(s.record_dt for f in s.frames if abs(f.info["rpm"]) < 20 and f.info["wdir"] != 0), 2))
+        wait_writer_s=round(sum(s.record_dt for f in s.frames if abs(f.info["rpm"]) < 20 and f.info["wdir"] != 0), 2),
+        write_while_moving_s=round(sum(s.record_dt for f in s.frames if abs(f.info["rpm"]) >= 20 and f.info["wdir"] != 0), 2),
+        program="preselect" if prog is program_preselect else "spec")
     OUT.mkdir(parents=True, exist_ok=True)
     txt = json.dumps(dict(meta=m_out, geoms=geoms, shapes=shapes, frames=frames), ensure_ascii=False,
                      separators=(",", ":"))
@@ -153,11 +191,13 @@ if __name__ == "__main__":
     import sys
     if "--plain" in sys.argv:                             # 案1・案2 なし（仕様6.2の手順どおり）
         main(pipeline=False, out="data_plain.json", mechanism="direct")
-    elif "--preselect" in sys.argv:
-        main(pipeline=True, out="data_preselect.json", mechanism="preselect")
+    elif "--preselect" in sys.argv:                       # the preselect demo (writes while the finger moves)
+        main(pipeline=True, out="data_preselect.json", mechanism="preselect", prog=program_preselect)
+    elif "--preselect-program-direct" in sys.argv:        # the same demo on the spec's latch, for comparison
+        main(pipeline=True, out="data_preselect_direct.json", mechanism="direct", prog=program_preselect)
     elif "--all" in sys.argv:
         main(pipeline=True, out="data.json", mechanism="direct")
         main(pipeline=False, out="data_plain.json", mechanism="direct")
-        main(pipeline=True, out="data_preselect.json", mechanism="preselect")
+        main(pipeline=True, out="data_preselect.json", mechanism="preselect", prog=program_preselect)
     else:
         main()

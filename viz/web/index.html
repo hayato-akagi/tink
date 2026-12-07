@@ -23,6 +23,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;border-top:1px solid
 .hud .ph{font-size:15px;margin-top:2px;max-width:60ch}
 .hud .pw{color:var(--pw)}
 .hud .wr{color:var(--wr)}
+.hud .mv{color:#b0279a;font-size:15px}
 .tag{position:absolute;transform:translate(-50%,-50%);font:700 11px/1.2 system-ui,sans-serif;padding:2px 6px;border-radius:4px;color:#fff;background:#6d7075;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tag.on{background:var(--on)}
 .tag.stuck{background:#c0392b}
@@ -391,12 +392,14 @@ function fillMeta() {
   document.getElementById('dsinfo').textContent =
     `この記録：全体 ${m.duration.toFixed(1)} 秒、ノック ${m.knocks ?? '–'} 回、割り出し ${m.index_turns ?? '–'} 回` +
     (m.mechanism === 'preselect' ? `、反映 ${m.commits} 回` : '') +
-    (m.wait_writer_s !== undefined ? `（動力モーターが書き込みを待った時間 ${m.wait_writer_s} 秒）` : '');
+    (m.wait_writer_s !== undefined ? `（動力モーターが書き込みを待った時間 ${m.wait_writer_s} 秒` +
+      (m.write_while_moving_s !== undefined ? `、指が動いている間に書き込んだ時間 ${m.write_while_moving_s} 秒` : '') + '）' : '');
   document.getElementById('meta').textContent =
     `動力：${m.motor}、モーター／リング ${m.G_mr}（減速 ${m.N}）、クラッチの後の減速 N2 = ${m.N2}。` +
     `書き込みモーターの減速比 ${m.writer_ratio ?? '–'}:1、案1 ${pl.index_ahead ? 'あり' : 'なし'}・案2 ${pl.press_hold ? 'あり' : 'なし'}。` +
     (m.mechanism === 'preselect' ? `予約・一斉反映の機構（提案）：ゼネバ8溝、G1:G2 = ${m.g12}:1 の増速で1駅 約0.07秒。モジュールの間の4か所が反映の位置（ピンク：反映プランジャと反映リング）。` +
-      `ノックはハートカムを切り替えるだけ（予約）で、反映リングが回ったときに全部のクラッチが予約どおりに動きます。前の動作中に次の状態を予約${pl.stage_ahead ? 'します' : 'しません'}。` : '') +
+      `ノックはハートカムを切り替えるだけ（予約）で、反映リングが回ったときに全部のクラッチが予約どおりに動きます。前の動作中に次の状態を予約${pl.stage_ahead ? 'します' : 'しません'}。` +
+      (m.program === 'preselect' ? `この記録は予約方式用の動作の流れです（動作を通常の0.35倍の速さにし、往復や保持の間にも予約）。同じ流れを仕様の機構で動かすと 36.7 秒です。` : '') : '') +
     `ケースの爪は12本のピンなので、OFFのときの関節の止まり位置は ${m.step_deg}° おきです（制御はクラッチの出力の角度を見て、この位置で止めます）。` +
     `腱は直列のばね（${(m.k_tendon/1000).toFixed(1)} kN/m）、予張力3 N。保持の場面では、全部OFFで指先に ${m.load} N をかけます。` +
     `形は区切り1の寸法の仮のもの（CADは区切り2）。ドラムの巻き取りは、ドラムの回転に比例して動くすべり子で表しています。`;
@@ -460,6 +463,7 @@ function apply(i) {
     `<b>${f.t.toFixed(2)} s</b><div class="ph">${f.ph}</div>` +
     `<div class="pw">動力モーター：${pdir}　${Math.abs(f.rpm).toFixed(0)} rpm　${f.V.toFixed(1)} V　${f.I.toFixed(1)} A</div>` +
     `<div class="wr">書き込みモーター：${wdir}　押し棒→${tur}${f.wr ? '　' + f.wr : ''}</div>` +
+    (f.st && f.wd !== 0 && Math.abs(f.rpm) >= 30 ? `<div class="mv">● 指が動いている間に、次の状態を予約しています</div>` : '') +
     (f.F ? `<div>指先の荷重 ${f.F.toFixed(1)} N</div>` : '');
   for (const t of tags) {
     if (t.j !== undefined) {

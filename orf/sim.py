@@ -891,18 +891,29 @@ class RevolverSim:
                 self._run_group(dirn, grp, tg, speed)
         self.write(nxt)
 
-    def reciprocate(self, joints, lo: dict, hi: dict, cycles=3, speed=1.0, lead=None):
-        """Spec 6.3: ON once, then only the motor reverses."""
+    def reciprocate(self, joints, lo: dict, hi: dict, cycles=3, speed=1.0, lead=None, then=None):
+        """Spec 6.3: ON once, then only the motor reverses. `then` (preselect): the joints
+        the next move starts with; they are staged while the finger goes back and forth,
+        and one commit at the end switches these joints OFF and the next ones ON."""
         js = [self.J(k) for k in joints]
         self.write(set(js))
         lead = self.J(lead) if lead is not None else js[0]
-        self.prepare(set())                                   # turret toward the first module to switch OFF
+        nxt = {self.J(k) for k in then} if (then is not None and self.pre) else None
+        if nxt is None or not self.prestage(nxt):
+            self.prepare(set())                               # turret toward the first module to switch OFF
         for _ in range(cycles):
             self.run_until(+1, {lead: hi[self.names[lead]]}, speed, approach=False)
             self.run_until(-1, {lead: lo[self.names[lead]]}, speed, approach=False)
+        if nxt is not None:
+            self.stop_motor()
+            win = self.cap * self.pitch / 2
+            if all(abs(self.goal_out(j, lo[self.names[j]]) - self.out(j)) <= win for j in js):
+                self._write_pre(nxt)                          # every joint is on its case-dog position: one commit
+                return
+            self.recip_fallback = getattr(self, "recip_fallback", 0) + 1
         # the other joints follow the lead only roughly (their dogs engaged at other
         # phases): put each on its own case-dog position before they go OFF
-        self.move_to({self.names[j]: lo[self.names[j]] for j in js}, speed)
+        self.move_to({self.names[j]: lo[self.names[j]] for j in js}, speed, then=then)
 
     def hold_with_load(self, F, t_ramp=0.4, t_hold=0.8, then=None):
         self.write(set())

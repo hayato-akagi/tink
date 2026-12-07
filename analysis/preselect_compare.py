@@ -14,19 +14,22 @@ from orf.params import RESULTS_DIR, load_config
 from orf.writer_speed import analyse
 
 WEB = pathlib.Path(__file__).resolve().parents[1] / "viz" / "web"
-RUNS = [("direct + ideas 1,2", "data.json"), ("direct, spec 6.2", "data_plain.json"), ("preselect + stage ahead", "data_preselect.json")]
+RUNS = [("direct + ideas 1,2", "data.json"), ("direct, spec 6.2", "data_plain.json")]
+# the preselect demo (python -m viz.record_web --preselect) and the same program on the spec's latch
+# (--preselect-program-direct): phases differ from the spec demo, so they get their own table
+RUNS_PRE = [("preselect, its demo", "data_preselect.json"), ("direct + ideas 1,2, same demo", "data_preselect_direct.json")]
 
 
 def main():
     out = RESULTS_DIR / "checkpoint2"
     out.mkdir(parents=True, exist_ok=True)
     rows, phases = [], {}
-    for label, fn in RUNS:
+    for label, fn in RUNS + RUNS_PRE:
         d = json.loads((WEB / fn).read_text())
         m, F = d["meta"], d["frames"]
         rows.append(dict(kind="demo", variant=label, total_s=round(m["duration"], 2), wait_writer_s=m.get("wait_writer_s"),
                          knocks=m["knocks"], index_turns=m["index_turns"], commits=m.get("commits", 0),
-                         early_commits=m.get("early_commits", 0)))
+                         early_commits=m.get("early_commits", 0), write_while_moving_s=m.get("write_while_moving_s")))
         ph = {}
         for a, b in zip(F, F[1:]):
             ph[a["ph"]] = ph.get(a["ph"], 0.0) + b["t"] - a["t"]
@@ -46,9 +49,10 @@ def main():
         w.writerows(rows)
     with open(out / "preselect_phases.csv", "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["phase"] + [l for l, _ in RUNS])
-        for p in phases[RUNS[0][0]]:
-            w.writerow([p] + [round(phases[l].get(p, 0.0), 2) for l, _ in RUNS])
+        for runs in (RUNS, RUNS_PRE):
+            w.writerow(["phase"] + [l for l, _ in runs])
+            for p in phases[runs[0][0]]:
+                w.writerow([p] + [round(phases[l].get(p, 0.0), 2) for l, _ in runs])
     for r in rows:
         print(r)
 
