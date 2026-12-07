@@ -1,0 +1,4 @@
+N2,F_input_max_N,F_pinion_N,sigma_input_MPa,sigma_pinion_MPa,sigma_ring_MPa,allowable_MPa,printed_ok
+1,16.66667,40.92326,11.23697,27.5912,15.50124,15.0,False
+2,8.77193,21.53856,5.91419,14.52168,8.15855,15.0,True
+4,4.38596,10.76928,2.9571,7.26084,4.07927,15.0,True

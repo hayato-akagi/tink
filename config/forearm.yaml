@@ -1,0 +1,30 @@
+# 前腕と配置（仕様 3.1）。長さは mm。角度は度。
+# 角度は前腕の断面で測る：0°, 90°, 180°, 270° にモジュール、45° 方向に駆動車、225° 方向に動力のピニオン。
+outer_diameter: 80.0
+inner_diameter: 74.0
+clearance_min: 0.3          # 動く部品どうし・壁とのすきまの下限（3Dプリントのすきま 0.2〜0.3 の上側）
+clearance_tight: 0.5        # これ未満は「きつい」と表示する
+print:
+  nozzle: 0.4
+  wall_min: 1.2
+  gap: [0.2, 0.3]
+
+angles:
+  modules: [0, 90, 180, 270]
+  driver: 45                # 駆動車（面1）
+  pinion: 225               # 動力のピニオン（リングギアの面）と、そこへ動力を送る中間軸
+
+# 軸方向の並び（肘 = 0 から手首へ）。区切り1での見込みの長さ。区切り2のCADで確定する。
+# 仕様の 1〜6 の前に、動力モーターと減速（仕様に置き場所がないため追加。REPORT 2.1）を置く。
+axial:
+  - {name: "動力モーター（540）", length: 50, r_max: 17.9, where: center}
+  - {name: "動力の遊星ギアヘッド（φ36）", length: 30, r_max: 18.0, where: center}
+  - {name: "中間軸への受け渡し歯車", length: 8, r_max: 36.0, where: center}
+  - {name: "1. 書き込みモーター（エンコーダつき）", length: 32, r_max: 7.8, where: center}
+  - {name: "2. G1・G2、ワンウェイA、逆転止め", length: 12, r_max: 31.0, where: center}
+  - {name: "3. 面1：駆動車と十字車", length: 9, r_max: 35.6, where: center}
+  - {name: "4. ピニオン、リングギア、入力歯車", length: 8, r_max: 36.7, where: ring}
+  - {name: "5. 面2：モジュール（クラッチ・ラッチ）、押し棒とカム", length: 30, r_max: 36.0, where: modules}
+  - {name: "6. 巻き取りドラム、ガイド滑車、手首の板", length: 22, r_max: 36.0, where: modules}
+gap_between_layers: 2.0
+forearm_length_reference: 250   # 成人の前腕の長さの目安（推定）

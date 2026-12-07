@@ -1,0 +1,6 @@
+m,ok,why,z_ring,z_small,r_ring,r_small,cd,undercut
+0.7,False,中心距離が歯数の整数で作れない,,,,,,
+0.75,False,中心距離が歯数の整数で作れない,,,,,,
+0.8,True,,83,18,33.2,7.2,26.0,False
+0.9,False,中心距離が歯数の整数で作れない,,,,,,
+1.0,True,,66,14,33.0,7.0,26.0,True

@@ -1,0 +1,83 @@
+{
+ "fit": {
+  "ring": {
+   "m": 0.8,
+   "z_ring": 83,
+   "z_small": 18,
+   "r_ring": 33.2,
+   "r_small": 7.2
+  },
+  "ng": [
+   "駆動車の腕の先（φ3ピンを圧入、仕様どおり）と 内壁",
+   "カムの基礎円 と ワンウェイB（仕様：基礎円4.0）"
+  ],
+  "tight": [
+   "ロック円盤 と 十字車の凹み（ロックのすきま）"
+  ],
+  "length_total_mm": 217.0,
+  "length_revolver_mm": 123.0
+ },
+ "writer": {
+  "bellcrank_ratio": 1.4666666666666668,
+  "sleeve_travel": 2.2,
+  "return_margin_N": 0.17999999999999994,
+  "F_rod_max_N": 7.700000000000003,
+  "T_knock_peak_mNm": 22.001024081029552,
+  "T_forward_peak_mNm": 7.363543915651254,
+  "motor_stall_mNm": 392.0,
+  "motor_T_at_limit_mNm": 39.2,
+  "current_limit_A": 0.25,
+  "oneway_Md_mNm": 60.0,
+  "margin_knock_vs_limit": 1.7817352435789715,
+  "margin_knock_vs_oneway": 2.727145780988221,
+  "detent_T_mNm": 6.6,
+  "detent_window_mNm": [
+   2.0,
+   25.133333333333336
+  ],
+  "detent_ok": true,
+  "detent_overlaps_rise": false,
+  "t_forward_rev_s": 0.6045995404945184,
+  "t_knock_rev_s": 0.6067769709723615,
+  "spec_design_switch_rate": 0.3333333333333333,
+  "spec_design_stalls": 4,
+  "proposed_switch_rate": 1.0,
+  "max_pressure_angle_deg": 22.98976768629116,
+  "guide_jam": false,
+  "min_guide_eta": 0.38739717932097095
+ },
+ "geneva": {
+  "a": 14.14213562373095,
+  "b": 14.142135623730951,
+  "slot_inner": 5.857864376269051,
+  "slot_bottom": 4.157864376269051,
+  "max_speed_ratio": 2.4142135129823146,
+  "max_accel_ratio": 5.406980471327188,
+  "index_fraction": 0.25,
+  "rows": [
+   {
+    "concave_radius": 8.4,
+    "gap": 0.40000000000000036,
+    "play_deg": 1.9733974887063355,
+    "rod_tip_error_mm": 0.413307403542158,
+    "button_error_mm": 0.4649708289849278,
+    "relief_half_deg": 37.27333124084112,
+    "locked_fraction": 0.5904259375508827,
+    "rest_tolerance_deg": 106.27666875915888
+   },
+   {
+    "concave_radius": 8.25,
+    "gap": 0.25,
+    "play_deg": 1.24531900872146,
+    "rod_tip_error_mm": 0.2608190032783375,
+    "button_error_mm": 0.2934213786881297,
+    "relief_half_deg": 37.24147885098171,
+    "locked_fraction": 0.5946028952723237,
+    "rest_tolerance_deg": 107.02852114901827
+   }
+  ],
+  "drift_per_cycle_deg": -30.0,
+  "cycles_until_unlock": 4,
+  "drift_with_overshoot_after20": 0.0
+ }
+}

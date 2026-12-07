@@ -1,0 +1,53 @@
+# 関節モジュールとリングギア（仕様 2.1.2、3.3、3.4）。長さは mm、力は N。
+count: 4
+diameter: 20.0
+center_radius: 26.0
+wall: 1.2                   # モジュールのケースの肉厚
+
+ring_gear:
+  pitch_radius_target: 33.0
+  module_candidates: [0.7, 0.75, 0.8, 0.9, 1.0]
+  module: 0.8               # 選んだ値（analysis が候補から中心距離を満たす歯数を出す）
+  face_width: 6.0
+  rim: 2.0                  # 歯底から外周までの肉厚の下限
+  pressure_angle_deg: 20
+  J: 2.0e-5                 # リングギアの慣性 [kg·m²]（推定：PETG 約15 g、半径約35 mm）
+  allowable_stress: 15.0    # 3Dプリント（PETG）の歯の曲げの許容応力 [MPa]（推定。疲労を見込んだ値）
+
+pinion_and_input:           # 動力のピニオンとモジュールの入力歯車（同じ歯数）
+  pitch_radius_target: 7.0
+  bearing_torque: 1.0e-3    # 入力軸の軸受の摩擦 [N·m]（推定）
+
+dog_clutch:
+  teeth: 12                 # 爪の数（印刷できる大きさ：平均半径6.5で歯のピッチ3.4 mm）
+  teeth_scan: [8, 12, 16]
+  mean_radius: 6.5
+  backlash_fraction: 0.25   # 歯のすきま / ピッチ（かみ合いやすさとガタのかね合い）
+  chamfer_fraction: 0.15    # 歯先の面取り（ピッチに対する割合。かみ込める範囲を広げる）
+  engage_depth: 1.0         # かみ合いの深さ h
+  gap: 1.2                  # 片側がかみ合っているとき、反対側の爪先までのすきま g（g ≥ h で、先に外れてからかみ合う）
+  mu: 0.3
+  sleeve_mass: 1.5e-3       # [kg]（推定）
+
+latch:                      # ノック式ラッチ（ハートカム）。OFF = 突き出し（ばねの戻る向き）、ON = 引っ込んで保持
+  button_off: 13.5          # 中心からの先端位置
+  button_on: 15.0
+  bottom: 16.2              # 押し込みの底（ここで止まる）
+  needed: 15.8              # ハートカムが切り替わるのに必要な押し込み（底の手前0.4）
+  return_spring_k: 0.4      # [N/mm]
+  return_spring_F0: 1.5     # OFF での力 [N]。フォークのばねに負けずに OFF まで戻れる大きさ（REPORT 1.2）
+  friction_factor: 1.2      # ハートカムのピンの摩擦などの割り増し（推定）
+  width: 4.0                # ボタンの幅
+
+bellcrank:                  # ボタンの径方向の動き -> スリーブの軸方向の動き
+  # 比は analysis が「スリーブの全行程 / ボタンの ON-OFF の差」で決める
+  fork_spring_k: 0.3        # フォークとスリーブの間のばね [N/mm]（両向き、予圧あり）
+  fork_spring_F0: 0.6       # 予圧 [N]
+
+drum:
+  radius: 5.0               # 巻き取りドラム半径（腱0.5mm、D/d = 20）
+  post_reduction: 1         # 仕様どおりは 1（クラッチの出力 = ドラム）。REPORT 1.5 で 4 を比較
+  post_reduction_scan: [1, 2, 4]
+  J: 1.0e-6                 # ドラムと出力軸 [kg·m²]（推定）
+  bearing_torque: 2.0e-3    # ドラム軸の摩擦 [N·m]（推定）
+  eta: 0.95

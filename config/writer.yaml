@@ -1,0 +1,72 @@
+# 書き込み係（仕様 2.1.3、3.2、3.4）。長さは mm、角度は度、力は N、トルクは N·m。
+geneva:                     # 面1：4溝のゼネバ機構
+  slots: 4
+  center_distance: 20.0     # 駆動車と十字車の中心距離 C
+  pin_diameter: 3.0
+  slot_width: 3.4
+  lock_radius: 8.0          # ロック円盤の半径
+  lock_concave_radius: 8.4  # 十字車の凹みの半径
+  lock_concave_radius_alt: 8.25   # 比較用：すきまを小さくした場合
+  # ピンの取り付け。仕様どおり φ3 のピンを腕に圧入すると、腕の先が壁に近すぎる（REPORT 1.1）。
+  pin_mount: screw_sleeve   # press_fit（φ3ピン圧入）か screw_sleeve（M2ねじ＋φ3のスリーブ）
+  pin_mount_options:
+    press_fit: {hole_diameter: 3.0}
+    screw_sleeve: {hole_diameter: 2.0}
+  crank_thickness: 3.0
+  star_thickness: 4.0
+  star_bore: 3.2            # 十字車の穴（中心軸 φ3 ＋ すきま）
+
+gears_G1G2:                 # 1対1、中心距離20
+  module: 0.8
+  teeth: 25                 # ピッチ半径 10
+  face_width: 5.0
+
+cam:                        # 面2のカム（ワンウェイB内蔵）
+  base_radius: 4.5          # 仕様は 4.0。ワンウェイB（外径6.5）を入れると肉厚が0.75mmになるため 4.5 を提案（REPORT 1.1）
+  base_radius_spec: 4.0
+  lift: 4.0                 # 仕様の持ち上げ量
+  lift_proposed: 4.5        # 提案：先端のばねと組にして、ノックの行程の公差を吸収する（REPORT 1.2）
+  rise_deg: 150             # 持ち上げにかける角度
+  top_dwell_deg: 20
+  fall_deg: 150
+  rest_center_deg: 0        # 戻り止めの位置（基礎円の休みの中央）
+  law: harmonic             # harmonic（単振動）か cycloidal
+  efficiency: 0.9           # カム面（すべり、グリース）の効率（推定。案内の摩擦は別に計算）
+
+push_rod:
+  tip_rest: 12.0            # 静止時の先端（中心から）
+  tip_knock: 16.0           # 仕様のノック時の先端
+  width: 3.0
+  guide_inner: 9.5          # ターレットのカップの壁で案内する範囲（中心からの半径）
+  guide_outer: 11.5
+  mu_guide: 0.3             # PETG どうし（推定）
+  return_spring: 0.5        # 押し棒を戻すばねの力（ほぼ一定とみる）[N]
+  tip_compliance: 0.6       # 先端のばねの逃げ（提案）[mm]。ノックの行程の公差を吸収する
+  tip_spring_force: 6.0     # 先端のばねの予圧 [N]。ノックに要る力より大きく
+  tip_spring_k: 2.0         # [N/mm]
+  tolerance: 0.3            # 押し棒の先端位置のばらつき（ターレットの径方向のガタと印刷誤差）±[mm]
+
+turret:
+  cup_inner: 9.5            # 面2でカムを囲むカップ（提案の行程4.5でカムの最大半径9.0）
+  cup_outer: 11.5
+  J: 2.0e-6                 # ターレット（十字車＋筒＋押し棒）の慣性 [kg·m²]（推定）
+  friction_torque: 1.0e-3   # 軸受と押し棒の戻しばねによる摩擦 [N·m]（推定）
+
+detent:                     # カムとターレットの間の戻り止め（玉とばね）
+  ball_diameter: 2.0
+  radius: 5.5               # 玉の位置（中心から）
+  spring_force: 0.8
+  notch_half_angle_deg: 45
+  mu: 0.2
+  capture_deg: 20           # 引き込める範囲（±）
+  safety_factor: 2.0
+
+ratchet:                    # 駆動軸の逆転止め
+  teeth: 12
+  pawl_drag_torque: 0.5e-3  # 爪が歯を乗り越えるときのトルク（推定）
+
+timing:
+  settle_s: 0.05            # 1回の動きのあとの止まり待ち
+  reverse_s: 0.05           # 向きを変えるときの待ち
+  current_limit_A: 0.25     # 書き込みモーターの電流制限（ワンウェイBの許容トルクを守る。REPORT 1.2）
+  safety_factor_torque: 1.5

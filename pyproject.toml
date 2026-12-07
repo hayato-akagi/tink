@@ -1,7 +1,7 @@
 [project]
-name = "stepped-gear-finger"
+name = "onoff-revolver-finger"
 version = "0.1.0"
-description = "Finger driven by one motor through per-joint stepped gearboxes: analysis, MuJoCo simulation, CAD"
+description = "Finger with on/off dog-clutch modules in a revolver layout, written by one motor: analysis, MuJoCo simulation, CAD"
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=1.26",
@@ -19,7 +19,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["fmf"]
+packages = ["orf"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

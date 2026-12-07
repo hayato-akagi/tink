@@ -1,0 +1,136 @@
+# 実在部品の値。単位はSI（長さ m、角度 rad、*_deg は度、*_mm は mm）。
+# source: 出典。「推定」は自分で見積もった値（実測か、データシートで置き換える）。
+# 価格は区切り1では概算（未確認）。区切り3の部品表で出典つきの値に置き換える。
+
+power_motor:                # 動力モーター（前の方式と同じ540クラス。選定の検討は analysis の drive を参照）
+  model: Mabuchi RS-540SH-5045
+  source: "Mabuchi RS-540RH/SH データシート（https://www.mikrocontroller.net/attachment/228490/rs_540rhsh.pdf）"
+  V_nominal: 12.0
+  no_load_rpm: 17500
+  I_noload: 0.95
+  maxeff_rpm: 15080
+  maxeff_current: 5.93
+  maxeff_torque: 0.0318
+  stall_torque: 0.230
+  stall_current: 37.0
+  mass: 0.160
+  body_diameter_mm: 35.8
+  body_length_mm: 50.0
+  shaft_diameter_mm: 3.17
+  J_rotor: 5.4e-6           # 推定（データシートにない。前の方式の区切り1と同じ）
+  L: 0.10e-3                # 推定
+  I_cont: 5.93              # 連続で流してよい電流 = 最高効率点の電流（仮定）
+  thermal_C: 30.0           # 推定
+  dT_allow: 60.0            # 仮定
+  price_jpy: 900
+
+power_gearhead:             # 区切り1で追加（REPORT 2.1）
+  model: "540用 遊星ギアヘッド φ36（減速比は N_total × 42/23 に近いもの、約1:100）"
+  source: "推定（型番は区切り2で選ぶ）"
+  length_mm: 30
+  mass: 0.15                # 推定
+  efficiency: 0.73          # 遊星3段（推定）。drive.yaml の efficiency と合わせて見直す
+  price_jpy: 3000
+
+power_driver:
+  model: "BTS7960 Hブリッジモジュール（43 A 級）"
+  source: "推定（区切り3で型番とデータシートを確定）"
+  I_peak_allowed: 20.0      # 制御で使う電流の上限 [A]（前の方式と同じ仮定）
+  price_jpy: 1200
+
+supply:
+  V_max: 12.0
+
+writer_motor:               # 書き込みモーター（N20クラス、100 rpm）
+  model: "Pololu 298:1 Micro Metal Gearmotor HP 6V with 12 CPR Encoder（#5172）"
+  source: "Pololu #994/#5172 仕様ページ（https://www.pololu.com/product/994/specs, https://www.pololu.com/product/5172/specs）"
+  V_nominal: 6.0
+  no_load_rpm: 100          # 仕様：100 rpm, 0.10 A @6 V
+  I_noload: 0.10
+  stall_torque: 0.392       # 仕様：4.0 kg·cm, 1.6 A @6 V（Pololu の外挿値。拘束は避けるよう注意書きあり）
+  stall_current: 1.6
+  gear_ratio: 297.92
+  encoder_cpr_motor: 12     # モーター軸で12カウント/回転 -> 出力軸で 12 × 297.92 = 3575 カウント/回転
+  body_mm: [12.0, 10.0, 24.0]   # 断面12×10、長さ（ギアボックス＋モーター）。推定（外形図で確認）
+  encoder_length_mm: 8.0        # 背面のエンコーダ基板と端子（推定）
+  shaft_diameter_mm: 3.0        # D形状の軸
+  mass: 0.0105
+  price_jpy: 4500           # 概算（約 $28）
+
+writer_driver:
+  model: "TI DRV8833 モジュール（電流制限つき）"
+  source: "推定"
+  price_jpy: 500
+
+one_way:                    # ワンウェイベアリング（A：G1の中、B：カムの中）
+  model: "Schaeffler INA HF0306-KF-R"
+  source: "Schaeffler 製品ページ（https://medias-at.schaeffler.com/en/product/rotary/rolling-and-plain-bearings/roller-clutches/drawn-cup-roller-clutch-without-bearing-arrangement/hf0306-kf-r-l564/p/407359）"
+  bore_mm: 3.0
+  od_mm: 6.5
+  width_mm: 6.0
+  Md: 0.06                  # 許容トルク [N·m]（製品ページ）
+  housing_bore_mm: 6.45     # -R（外周ローレット）は樹脂のハウジングに D-0.05 で圧入（Schaeffler の取付けの指針）
+  drag_torque: 1.0e-3       # 空転の引きずりトルク [N·m]。推定（データシートで確認する。要実測）
+  lost_motion_deg: 2.0      # 逆向きから順方向にかみ合うまでの空き角。推定
+  shaft_note: "軸は焼入れ・研削したφ3（例：ミスミ PSFJ3 相当、SUJ2 焼入れ）。モーターのD軸に直接は使えない"
+  price_jpy: 900
+  alternatives:
+    - {model: "INA HF0406-KF", bore_mm: 4, od_mm: 8, width_mm: 6, Md: 0.35, source: "Traceparts の一覧（3.1 in·lb）。許容トルクかどうか未確認"}
+    - {model: "INA HF0612-KF", bore_mm: 6, od_mm: 10, width_mm: 12, Md: null, source: "寸法のみ確認。トルクは未確認"}
+
+shaft_center:               # 書き込み係の中心軸（モーターからカムまで）
+  model: "焼入れ軸 φ3（SUJ2）"
+  source: "推定"
+  diameter_mm: 3.0
+  price_jpy: 300
+
+bearing_small:
+  model: "MR63ZZ（3×6×2.5）"
+  source: "一般的な寸法（推定）"
+  price_jpy: 150
+
+encoder:                    # ドラム軸の磁気エンコーダ（4個）
+  model: ams AS5600
+  source: "AS5600 データシート（https://www.infineon.com/assets/row/public/documents/24/49/infineon-as5600-datasheet-en.pdf）"
+  bits: 12
+  price_jpy: 400
+
+i2c_mux:
+  model: TI TCA9548A
+  channels: 8
+  price_jpy: 400
+
+index_sensor:               # 駆動車の1回転の基準（区切り1で追加を提案。理由は REPORT）
+  model: "ホールスイッチ DRV5032 ＋ φ2 磁石"
+  source: "推定"
+  price_jpy: 200
+
+ring_sensor:                # リングギアの回転センサー（仕様 3.6）
+  model: "ams AS5600（リングを駆動するピニオン軸）"
+  source: "上の encoder と同じ"
+  price_jpy: 400
+
+tendon:
+  model: "PE編み糸（ダイニーマ）0.5 mm"
+  source: "推定"
+  diameter: 0.5e-3
+  E_eff: 3.0e+10
+  length_per_side: 0.25     # 前腕の中の巻き取りドラムから関節までの片側の長さ [m]（推定。前の方式より短い）
+  price_jpy: 100
+
+controller:
+  model: "マイコンボード（RP2040 など）"
+  source: "推定"
+  price_jpy: 800
+
+filament:
+  price_jpy_per_g: 3.0      # PETG（推定）
+
+conventional_servo:         # 比較用：関節ごとにサーボを置く普通の構成（前の方式と同じ）
+  model: TowerPro MG996R
+  source: "MG996R データシート（値は推定、区切り3で確認）"
+  stall_torque: 0.92
+  speed_s_per_60deg: 0.17
+  mass: 0.055
+  size_mm: [40.7, 19.7, 42.9]
+  price_jpy: 1000
