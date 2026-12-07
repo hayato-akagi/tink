@@ -1,0 +1,25 @@
+[project]
+name = "stepped-gear-finger"
+version = "0.1.0"
+description = "Finger driven by one motor through per-joint stepped gearboxes: analysis, MuJoCo simulation, CAD"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "matplotlib>=3.8",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+sim = ["mujoco>=3.1"]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["fmf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
