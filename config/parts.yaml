@@ -57,6 +57,19 @@ writer_motor:               # 書き込みモーター（N20クラス、100 rpm�
   mass: 0.0105
   price_jpy: 4500           # 概算（約 $28）
 
+writer_motor_options:       # 同じ系列（HP 6V）の別の減速比。速さとトルクの比較用（区切り2の検討）
+  source: "Pololu Micro Metal Gearmotors の一覧表 HP 6V（https://www.pololu.com/category/60/micro-metal-gearmotors、2026-12 閲覧）"
+  note: "減速比は公称（正確な値は一覧の画像の表）。無負荷電流は系列の代表値 0.10 A、拘束電流は系列の値 1.6 A。寸法は同じ"
+  common: {V_nominal: 6.0, I_noload: 0.10, stall_current: 1.6}
+  list:
+    - {ratio: 50,  no_load_rpm: 590, stall_kgcm: 0.86, product: "#5160（12 CPR エンコーダ付き）"}
+    - {ratio: 75,  no_load_rpm: 410, stall_kgcm: 1.3,  product: "#5162"}
+    - {ratio: 100, no_load_rpm: 310, stall_kgcm: 1.7,  product: "#5164"}
+    - {ratio: 150, no_load_rpm: 210, stall_kgcm: 2.4,  product: "#5166"}
+    - {ratio: 210, no_load_rpm: 150, stall_kgcm: 3.0,  product: "#5168"}
+    - {ratio: 250, no_load_rpm: 120, stall_kgcm: 3.4,  product: "#5170"}
+    - {ratio: 298, no_load_rpm: 100, stall_kgcm: 4.0,  product: "#5172（今の選定）"}
+
 writer_driver:
   model: "TI DRV8833 モジュール（電流制限つき）"
   source: "推定"

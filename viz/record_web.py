@@ -29,7 +29,9 @@ def program(s: RevolverSim):
     def step(label, fn):
         P.append(label)
         s.phase = label
+        t0 = s.t
         fn()
+        s.phase_log = getattr(s, "phase_log", []) + [(label, s.t - t0, np.degrees(s.q()).round(1).tolist())]
 
     step("待機（全部OFF）", lambda: s.run_for(0.5))
     step("書き込みの例：MCP を ON（逆転でノック）", lambda: s.write({"MCP"}))

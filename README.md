@@ -59,3 +59,16 @@ uv venv .venv && uv pip install -p .venv -e ".[sim,dev]"
 - 設定は `config/sim.yaml`。区切り1の判断がまだなので、クラッチの後の減速は仕様どおり N2 = 1（`config/module.yaml` の `drum.post_reduction`）、寸法は区切り1の案（カムの持ち上げ4.5、基礎円4.5 など）です。
 - N2 = 1 では、OFFのときの関節の止まり位置はケースの爪のピッチで決まり、18.75°おきです。制御はドラム（クラッチの出力）の角度を見て、この位置で止めます。
 - 静止画の確認用に `?t=秒&v=oblique|face1|face2|side|finger&pause=1` を付けて開けます。
+
+## 書き込みを速くする検討（区切り2）
+
+```
+.venv/bin/python -m analysis.writer_speed       # 書き込みモーターの減速比ごとの時間と力の余裕 -> results/checkpoint2/writer_speed.csv
+.venv/bin/python -m analysis.pipeline_compare   # デモ全体の時間（工夫と減速比の組み合わせ）-> results/checkpoint2/pipeline*.csv（約2分）
+```
+
+- 工夫は `config/sim.yaml` の `writer.pipeline` で切り替えます（既定はすべて false＝仕様6.2の手順どおり）。
+  - 案1 `index_ahead`：指が動いている間にターレットを回しておく
+  - 案2 `press_hold`：ボタンを押し込んだまま待ち、止めたときに離すだけにする
+  - 案3 `off_on_the_fly`：止めずに遅くして、ケースの爪で止める（仕様6.2の手順2の変更）
+- 減速比は `writer.ratio`（`parts.writer_motor_options` の値。既定は298）。

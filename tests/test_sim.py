@@ -55,3 +55,16 @@ def test_hold_with_load_all_off(sim):
     dq = sim.hold_with_load(sim.cfg["sim"]["fingertip_load"])
     assert sim.latch == [False] * 4                        # the motor plays no part (all OFF)
     assert np.all(np.abs(dq) < 8.0)                        # tendon stretch only
+
+
+def test_pipelined_move_reaches_grid():
+    from orf.params import load_config
+    c = load_config()
+    c["sim"]["writer"]["ratio"] = 100
+    c["sim"]["writer"]["pipeline"].update(index_ahead=True, press_hold=True)
+    s = RevolverSim(c)
+    tg = {"MCP": 75, "PIP": 75, "DIP": 56.25}
+    s.move_to(tg)
+    for k, v in tg.items():
+        assert abs(math.degrees(s.q(s.J(k))) - v) < 2.0
+    assert s.latch == [False] * 4 and s.armed is None

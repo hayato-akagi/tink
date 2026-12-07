@@ -18,3 +18,11 @@ dog:
 x_wrist: -0.065             # 前腕の手首側の端（指の ABD の軸が原点、指は +x）[m]
 fingertip_load: 2.0         # 保持の場面で指先にかける力 [N]
 record_fps: 40
+writer:
+  ratio: 298                # 書き込みモーターの減速比（parts.writer_motor_options から。298 = 今の選定）
+  pipeline:                 # 書き込みを動きと重ねる工夫（区切り2の検討。false で仕様6.2の手順どおり）
+    index_ahead: false      # 案1：指が動いている間に、次にノックするモジュールへターレットを回しておく
+    press_hold: false       # 案2：ボタンを押し込んだまま待ち、止めたときに離すだけにする
+    off_on_the_fly: false   # 案3：止めずに遅くして、離す時刻を合わせてケースの爪で止める（仕様6.2の手順2の変更）
+    fly_speed: 0.15         # 案3：最後の区間のリングの速さ（通常に対する比）
+    fly_slow_deg: 12.0      # 案3：目標のこの角度（関節）手前から遅くする
