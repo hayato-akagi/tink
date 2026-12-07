@@ -1,0 +1,127 @@
+"""Run the demo program (spec 6.4) on the stage-A MuJoCo model and write it for the
+browser viewer.
+
+Usage: python -m viz.record_web            -> viz/web/data.json
+Then:  python -m http.server 8772 --bind 127.0.0.1 -d viz/web   and open http://localhost:8772
+"""
+from __future__ import annotations
+
+import json
+import math
+import pathlib
+import time
+
+import mujoco
+import numpy as np
+
+from orf.sim import RevolverSim
+
+OUT = pathlib.Path(__file__).resolve().parent / "web"
+GEOM_TYPES = {int(mujoco.mjtGeom.mjGEOM_SPHERE): "sphere", int(mujoco.mjtGeom.mjGEOM_CAPSULE): "capsule",
+              int(mujoco.mjtGeom.mjGEOM_CYLINDER): "cylinder", int(mujoco.mjtGeom.mjGEOM_BOX): "box"}
+
+
+def program(s: RevolverSim):
+    """The demo. Each entry is a label shown in the viewer. Joint goals are on the
+    case-dog grid (18.75 deg at the joint with N2 = 1); other values are rounded to it."""
+    P = []
+
+    def step(label, fn):
+        P.append(label)
+        s.phase = label
+        fn()
+
+    step("待機（全部OFF）", lambda: s.run_for(0.5))
+    step("書き込みの例：MCP を ON（逆転でノック）", lambda: s.write({"MCP"}))
+    step("MCP だけ動かす：動力モーター正転", lambda: s.run_until(+1, {"MCP": 37.5}))
+    step("MCP だけ動かす：動力モーター逆転", lambda: s.run_until(-1, {"MCP": 0}))
+    step("書き込みの例：MCP を OFF", lambda: s.write(set()))
+    step("グー：曲げる（ON → 駆動 → 着いた関節から OFF）", lambda: s.move_to({"MCP": 75, "PIP": 75, "DIP": 56.25}))
+    step("グー", lambda: s.run_for(0.4))
+    step("パー：伸ばす", lambda: s.move_to({"MCP": 0, "PIP": 0, "DIP": 0}))
+    step("パー：広げる（ABD）", lambda: s.move_to({"ABD": 18.75}))
+    step("パー", lambda: s.run_for(0.4))
+    step("指さし", lambda: s.move_to({"ABD": 0, "MCP": 18.75}))
+    step("手招き：PIP・DIP を ON", lambda: s.write({"PIP", "DIP"}))
+    step("手招き：動力モーターの正転・逆転だけで往復",
+         lambda: s.reciprocate(["PIP", "DIP"], {"PIP": 0, "DIP": 0}, {"PIP": 75, "DIP": 56.25}, cycles=3, lead="PIP"))
+    step("手招き：OFF", lambda: s.write(set()))
+    step("トントン：MCP の小さく速い往復",
+         lambda: s.reciprocate(["MCP"], {"MCP": 0}, {"MCP": 37.5}, cycles=4))
+    step("トントン：OFF", lambda: s.write(set()))
+    step("左右に振る：ABD の往復",
+         lambda: s.reciprocate(["ABD"], {"ABD": -18.75}, {"ABD": 18.75}, cycles=3))
+    step("左右に振る：まっすぐに戻す", lambda: s.move_to({"ABD": 0, "MCP": 0}))
+    step("保持の準備：軽く曲げる", lambda: s.move_to({"MCP": 37.5, "PIP": 37.5, "DIP": 18.75}))
+    F = s.cfg["sim"]["fingertip_load"]
+    step(f"保持：全部OFF、指先に {F:g} N（モーターは止まったまま）", lambda: s.hold_with_load(F))
+    step("おわり：まっすぐに戻す", lambda: s.move_to({"MCP": 0, "PIP": 0, "DIP": 0}))
+    step("おわり", lambda: s.run_for(0.5))
+    return P
+
+
+def r(a, n):
+    return np.round(np.asarray(a, dtype=float), n).ravel().tolist()
+
+
+def qi(a, scale=1e4):
+    """Integers (x 1e4: 0.1 mm, 1e-4 of a quaternion) keep the file small."""
+    return np.round(np.asarray(a, dtype=float) * scale).astype(int).ravel().tolist()
+
+
+def main(fps: int = 30):
+    t0 = time.time()
+    s = RevolverSim(record_fps=fps)
+    phases = program(s)
+    t_sim = time.time() - t0
+    m, meta = s.m, s.meta
+    geoms = []
+    for g in range(m.ngeom):
+        typ = GEOM_TYPES.get(int(m.geom_type[g]))
+        if typ is None or m.geom_rgba[g, 3] == 0:
+            continue
+        geoms.append(dict(name=m.geom(g).name, type=typ, body=int(m.geom_bodyid[g]), size=r(m.geom_size[g], 5),
+                          pos=r(m.geom_pos[g], 5), quat=r(m.geom_quat[g], 5), rgba=r(m.geom_rgba[g], 3),
+                          group=int(m.geom_group[g])))
+    shapes = []
+    for sh in meta["shapes"]:
+        shapes.append(dict(sh, body=int(m.body(sh["body"]).id)))
+    # only bodies that carry something to draw; positions only for those that move
+    used = sorted({g["body"] for g in geoms if g["body"] > 0} | {sh["body"] for sh in shapes})
+    P = np.array([f.xpos[used] for f in s.frames])
+    Q = np.array([f.xquat[used] for f in s.frames])
+    moves = [bool(np.ptp(P[:, i], axis=0).max() > 1e-6) for i in range(len(used))]
+    spins = [bool(np.ptp(Q[:, i], axis=0).max() > 1e-6) for i in range(len(used))]
+    pidx = [i for i, v in enumerate(moves) if v]
+    qidx = [i for i, v in enumerate(spins) if v]
+    frames = []
+    for k, f in enumerate(s.frames):
+        I = f.info
+        frames.append(dict(t=round(f.t, 3), p=qi(P[k, pidx]), q=qi(Q[k, qidx]),
+                           ten=[qi(w) for w in f.tendons],
+                           rpm=round(I["rpm"], 0), V=round(I["V"], 2), I=round(I["I"], 2),
+                           ja=r(I["q"], 1), T=r(I["T"], 1), la=I["latch"], md=I["mode"],
+                           wd=I["wdir"], nf=I["nf"], nr=I["nr"], tu=I["tur"], ph=I["ph"], wr=I["wr"], F=round(I["F"], 2)))
+    sim = s.cfg["sim"]
+    m_out = dict(
+        fps=fps, scale=1e4, n=s.n, joints=s.names, bodies=[m.body(b).name for b in used], body_ids=used,
+        pos0=r(P[0], 5), quat0=r(Q[0], 4), pidx=pidx, qidx=qidx,
+        tendons=[m.tendon(i).name for i in range(m.ntendon)], phases=phases, duration=s.frames[-1].t,
+        events=[(round(t, 3), j, e) for t, j, e in s.events], module_angles=meta["module_angles"],
+        x_layers={k: [round(a, 5), round(b, 5)] for k, (a, b) in meta["layers"].items()},
+        N=meta["N"], N2=meta["N2"], G_mr=round(meta["G_mr"], 1), r_drum=meta["r_drum"], r_joint=meta["r_joint"],
+        k_tendon=meta["k_tendon"], motor=s.mot.name, step_deg=round(math.degrees(s.pitch / s.out_per_joint), 2),
+        load=sim["fingertip_load"], range=s.cfg["finger"]["range_deg"])
+    OUT.mkdir(parents=True, exist_ok=True)
+    txt = json.dumps(dict(meta=m_out, geoms=geoms, shapes=shapes, frames=frames), ensure_ascii=False,
+                     separators=(",", ":"))
+    (OUT / "data.json").write_text(txt)
+    print(f"{len(frames)} frames, {s.frames[-1].t:.1f} s simulated in {t_sim:.1f} s, "
+          f"{len(txt) / 1e6:.1f} MB -> {OUT / 'data.json'}")
+    print("max tendon tension %.1f N, max |I| %.1f A, knocks %d, index turns %d" % (
+        max(max(f.info["T"]) for f in s.frames), max(abs(f.info["I"]) for f in s.frames), s.n_rev, s.n_fwd))
+    print("final q", np.round(np.degrees(s.q()), 2))
+
+
+if __name__ == "__main__":
+    main()

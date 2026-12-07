@@ -1,0 +1,20 @@
+# MuJoCo 段階Aモデルの設定（仕様 5.2）
+dt: 2.0e-4                  # 時間刻み [s]
+eq_timeconst_steps: 2       # 拘束（歯車の比・クラッチ）の solref の時定数 = この数 × dt
+eq_solimp: [0.9999, 0.9999, 0.001]  # 拘束の solimp。既定の 0.95 では腱のばねで拘束が数十 mm 伸びる
+module_armature: 1.0e-4     # 入力・出力・ドラムの軸の慣性 [kg·m²]。MuJoCo は拘束の柔らかさをこの逆数で決めるので、
+                            # 小さすぎると拘束が効かない。リングの慣性から入力の分を引いて、合計は変えない
+tendon:
+  pretension: 3.0           # 腱の予張力 [N]
+  damping: 3.0              # 腱の減衰 [N·s/m]
+power:
+  joint_speed_deg_s: 400    # 通常の関節の速さ（ドラムの回転の目標）
+  drum_accel: 200.0         # ドラムの角加速度の上限（速度の目標の傾き）[rad/s²]。20 A 以内（区切り1）
+  speed_bandwidth: 60.0     # 速度ループの帯域 [rad/s]
+dog:
+  teeth_model: true         # true：爪の位置関係でかみ合いを決める（山当たりを再現）。false：すぐにかみ合う
+  seed: 3                   # 各モジュールの爪の初期位置の乱数
+  check_load: true          # 荷重が大きいとスリーブが抜けない（爪の摩擦 > フォークのばね）
+x_wrist: -0.065             # 前腕の手首側の端（指の ABD の軸が原点、指は +x）[m]
+fingertip_load: 2.0         # 保持の場面で指先にかける力 [N]
+record_fps: 40

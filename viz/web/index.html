@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ON/OFF切り替えと回転弾倉型配置の指 3D再生</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#9a9a9a);--line:light-dark(#dcdcdc,#2b2b2b);--panel:light-dark(#f4f4f4,#171717);--accent:#d8462a;--scene:light-dark(#e9ebee,#15171a);--on:#1f9d4c;--pw:#e07a10;--wr:#2a5bd7;--ten:#1d2f7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Noto Sans JP",sans-serif}
+header{padding:16px max(3vw,16px) 10px;border-top:6px solid var(--ink)}
+h1{font-size:clamp(20px,2.6vw,28px);line-height:1.15;margin:0 0 4px;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:13px;max-width:100ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;border-top:1px solid var(--line)}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}.side{border-left:0;border-top:1px solid var(--line)}}
+.stage{position:relative;height:min(70vh,680px);background:var(--scene);overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:absolute;left:12px;top:10px;right:12px;font:600 13px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;text-shadow:0 0 3px var(--scene),0 0 3px var(--scene)}
+.hud b{font-size:20px}
+.hud .ph{font-size:15px;margin-top:2px;max-width:60ch}
+.hud .pw{color:var(--pw)}
+.hud .wr{color:var(--wr)}
+.tag{position:absolute;transform:translate(-50%,-50%);font:700 11px/1.2 system-ui,sans-serif;padding:2px 6px;border-radius:4px;color:#fff;background:#6d7075;pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag.on{background:var(--on)}
+.tag.stuck{background:#c0392b}
+.tag.w{background:var(--wr)}
+.tag.p{background:var(--pw)}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px max(3vw,16px);border-top:1px solid var(--line)}
+.bar label{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+button{font:600 13px system-ui,sans-serif;min-height:38px;padding:0 11px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{accent-color:var(--accent)}
+#seek{flex:1 1 260px}
+.side{padding:12px 14px 18px;border-left:1px solid var(--line);font-variant-numeric:tabular-nums}
+h2{font-size:14px;margin:14px 0 6px}
+h2:first-child{margin-top:0}
+.read{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.read div{background:var(--panel);padding:6px 8px;border-radius:6px;font-size:12px;color:var(--mute)}
+.read b{display:block;color:var(--ink);font-size:17px;white-space:nowrap}
+.read .pw b{color:var(--pw)}
+.read .wr b{color:var(--wr)}
+.jt{display:grid;grid-template-columns:3em 3.2em 4.6em minmax(0,1fr) 4em;gap:6px;align-items:center;font-size:13px;margin:5px 0}
+.tt{display:grid;grid-template-columns:3em minmax(0,1fr) 5.4em;gap:6px;align-items:center;font-size:13px;margin:4px 0}
+.chip{border-radius:4px;padding:1px 0;text-align:center;font-weight:700;color:#fff;background:#7a7a7a;font-size:12px}
+.chip.on{background:var(--on)}
+.md{font-size:11px;color:var(--mute);white-space:nowrap}
+.md.stuck{color:#c0392b;font-weight:700}
+.meter{position:relative;height:8px;background:var(--panel);border-radius:2px;overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--ink);opacity:.7}
+.n{text-align:right;font-weight:700}
+.note{font-size:12px;color:var(--mute);margin:10px 0 0}
+ol{font-size:12px;margin:0;padding-left:1.5em;max-height:260px;overflow:auto}
+ol li{cursor:pointer;padding:1px 0}
+ol li.now{color:var(--accent);font-weight:700}
+.key{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--mute);margin-top:6px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ON/OFF切り替えと回転弾倉型配置の指：MuJoCo 段階Aの3D再生</h1>
+  <p>動力モーター1個がリングギアを回し、ONのモジュール（緑）だけが関節を動かします。書き込みモーターは、正転でターレットを隣へ送り、逆転でカムがラッチをノックします。MuJoCo で計算した運転をそのまま再生します。ドラッグで回転、ホイールで拡大、右ドラッグで移動。</p>
+</header>
+<main>
+  <section>
+    <div class="stage" id="stage"><canvas id="cv"></canvas><div id="tags"></div><div class="hud" id="hud"></div><div class="load" id="load">記録を読み込み中…</div></div>
+    <div class="bar">
+      <button id="play" aria-pressed="false">一時停止</button>
+      <span id="speeds"></span>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
+    </div>
+    <div class="bar"><span id="views"></span></div>
+    <div class="bar">
+      <button id="tg-case" aria-pressed="true">前腕のケース</button>
+      <button id="tg-cut" aria-pressed="false">縦に半分切る</button>
+      <label>輪切り <input type="range" id="xcut" min="0" max="1000" value="0" aria-label="輪切りの位置"> <span id="xcutv">なし</span></label>
+      <button id="tg-tag" aria-pressed="true">ラベル</button>
+      <button id="tg-pul" aria-pressed="false">滑車</button>
+    </div>
+  </section>
+  <aside class="side">
+    <h2>動力モーター（オレンジ）</h2>
+    <div class="read"><div class="pw">向き<b id="pdir">–</b></div><div>回転<b id="rpm">–</b></div><div>電流<b id="amp">–</b></div></div>
+    <h2>書き込みモーター（青）</h2>
+    <div class="read"><div class="wr">向き<b id="wdir">–</b></div><div>回数 正／逆<b id="wcnt">–</b></div><div>押し棒の向き<b id="tur">–</b></div></div>
+    <h2>関節：ON/OFF、クラッチ、角度</h2><div id="joints"></div>
+    <div class="key"><span><i style="background:var(--on)"></i>ON（ラッチが入っている）</span><span>駆動＝入力の爪にかみ合う／固定＝ケースの爪／移行中＝どちらにもかみ合っていない</span></div>
+    <h2>腱の張力（曲げ側／伸ばし側）</h2><div id="tens"></div>
+    <h2>動作の流れ（クリックで移動）</h2><ol id="phases"></ol>
+    <p class="note" id="meta"></p>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const MODE = {in:'駆動', case:'固定', free:'移行中', stuck:'抜けない'};
+const GREEN = new THREE.Color(0x1f9d4c);
+let D, renderer, scene, camera, controls, groups = [], tenLines = [], tags = [], pulMeshes = [], caseMeshes = [], fingerMats = [], allMats = [];
+let modCase = {}, buttons = {}, cutMeshes = [], show = {case:true, pul:false};
+let playing = true, speed = 1, tSim = 0, last = null, frameIdx = -1, S = 1e-4;
+const cutY = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const cutX = new THREE.Plane(new THREE.Vector3(1, 0, 0), 1);
+const clip = {y:false, x:null};
+
+async function load() {
+  if (window.DATA) D = window.DATA;
+  else { const r = await fetch('data.json'); if (!r.ok) throw new Error(r.status); D = await r.json(); }
+  S = 1 / D.meta.scale;
+  document.getElementById('load').remove();
+  build(); buildUI();
+  const q = new URLSearchParams(location.search);       // ?t=秒&v=視点&pause=1（静止画の確認用）
+  if (q.has('v')) setView(q.get('v'));
+  if (q.has('t')) tSim = +q.get('t');
+  if (q.has('pause')) document.getElementById('play').click();
+  requestAnimationFrame(loop);
+}
+
+function mat(rgba, finger) {
+  const [r, g, b, a] = rgba;
+  const m = new THREE.MeshStandardMaterial({color:new THREE.Color(r, g, b), transparent:a < 1, opacity:a, roughness:.55, metalness:.08,
+    depthWrite:a >= 0.5, side:THREE.DoubleSide});
+  (finger ? fingerMats : allMats).push(m);
+  return m;
+}
+
+function geomMesh(g, finger) {
+  let mesh;
+  const m = mat(g.rgba, finger);
+  if (g.type === 'box') mesh = new THREE.Mesh(new THREE.BoxGeometry(2*g.size[0], 2*g.size[1], 2*g.size[2]), m);
+  else if (g.type === 'sphere') mesh = new THREE.Mesh(new THREE.SphereGeometry(g.size[0], 16, 12), m);
+  else if (g.type === 'cylinder') {
+    mesh = new THREE.Mesh(new THREE.CylinderGeometry(g.size[0], g.size[0], 2*g.size[1], 40), m);
+    mesh.geometry.rotateX(Math.PI/2);
+  } else if (g.type === 'capsule') {
+    mesh = new THREE.Group();
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(g.size[0], g.size[0], 2*g.size[1], 24), m);
+    c.geometry.rotateX(Math.PI/2); mesh.add(c);
+    for (const s of [-1, 1]) { const sp = new THREE.Mesh(new THREE.SphereGeometry(g.size[0], 20, 14), m); sp.position.z = s*g.size[1]; mesh.add(sp); }
+  }
+  mesh.position.set(...g.pos);
+  mesh.quaternion.set(g.quat[1], g.quat[2], g.quat[3], g.quat[0]);
+  return mesh;
+}
+
+// 2D outline in the (y, z) section, extruded along x
+function shapeMesh(sh) {
+  const v = p => new THREE.Vector2(-p[1], p[0]);
+  const shape = new THREE.Shape(sh.outer.map(v));
+  for (const h of sh.holes) shape.holes.push(new THREE.Path(h.map(v)));
+  const geo = new THREE.ExtrudeGeometry(shape, {depth:sh.depth, bevelEnabled:false, curveSegments:4});
+  geo.translate(0, 0, -sh.depth / 2);
+  geo.rotateY(Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, mat(sh.rgba, false));
+  mesh.position.x = sh.x;
+  return mesh;
+}
+
+function build() {
+  const cv = document.getElementById('cv');
+  renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.localClippingEnabled = true;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(32, 1, 0.002, 5);
+  camera.up.set(0, 0, 1);
+  controls = new THREE.OrbitControls(camera, cv);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x666677, 0.95));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.6); dl.position.set(-0.3, -0.5, 0.8); scene.add(dl);
+  const world = new THREE.Group(); scene.add(world);
+  const m = D.meta, idx = {};
+  m.body_ids.forEach((b, i) => { idx[b] = i; const g = new THREE.Group(); world.add(g); groups.push(g);
+    g.position.set(m.pos0[3*i]*1, m.pos0[3*i+1], m.pos0[3*i+2]);
+    g.quaternion.set(m.quat0[4*i+1], m.quat0[4*i+2], m.quat0[4*i+3], m.quat0[4*i]); });
+  const FINGER = new Set(['yoke', 'prox', 'mid', 'dist']);
+  const statics = new THREE.Group(); world.add(statics);
+  for (const g of D.geoms) {
+    const bname = g.body ? m.bodies[idx[g.body]] : 'world';
+    const finger = FINGER.has(bname) || g.group === 5;
+    const mesh = geomMesh(g, finger);
+    (g.body === 0 ? statics : groups[idx[g.body]]).add(mesh);
+    if (g.group === 1) caseMeshes.push(mesh);
+    if (g.group === 2) { pulMeshes.push(mesh); mesh.visible = false; }
+    let k;
+    if ((k = /^modcase_(\d)$/.exec(g.name))) modCase[+k[1]] = mesh;
+    if ((k = /^button_(\d)$/.exec(g.name))) buttons[+k[1]] = mesh;
+  }
+  for (const sh of D.shapes) groups[idx[sh.body]].add(shapeMesh(sh));
+  // x extent of every forearm part (bodies only turn about x, so it stays put): parts wholly
+  // on the elbow side of the slice are hidden, the rest is cut by the clipping plane
+  scene.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  world.traverse(o => { if (!o.isMesh) return; let p = o.parent; let fing = false;
+    while (p) { if (groups.indexOf(p) >= 0 && FINGER.has(m.bodies[groups.indexOf(p)])) fing = true; p = p.parent; }
+    if (fing || fingerMats.includes(o.material)) return;
+    box.setFromObject(o); o.userData.xmax = box.max.x; cutMeshes.push(o); });
+  for (const [j, mesh] of Object.entries(modCase)) mesh.userData.c0 = mesh.material.color.clone();
+  for (const [j, mesh] of Object.entries(buttons)) mesh.userData.c0 = mesh.material.color.clone();
+  for (let i = 0; i < m.tendons.length; i++) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3*64), 3));
+    const flex = m.tendons[i].endsWith('_t');
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({color: flex ? 0x1d2f7a : 0x4a62c4}));
+    line.frustumCulled = false; world.add(line); tenLines.push(line);
+  }
+  // labels: modules (on the module case), the two motors, the push rod
+  const name = n => m.body_ids[m.bodies.indexOf(n)];
+  const at = n => { const i = m.bodies.indexOf(n); return new THREE.Vector3(m.pos0[3*i], m.pos0[3*i+1], m.pos0[3*i+2]); };
+  const xf2 = 0.5 * (m.x_layers.f2[0] + m.x_layers.f2[1]);
+  for (let j = 0; j < m.n; j++) {
+    const p = at('inp_' + j); const r = Math.hypot(p.y, p.z) * 1.65;
+    const a = Math.atan2(p.z, p.y);
+    tags.push({el:mkTag(''), pos:new THREE.Vector3(xf2, r*Math.cos(a), r*Math.sin(a)), j});
+  }
+  tags.push({el:mkTag('動力モーター', 'p'), pos:new THREE.Vector3(0.5*(m.x_layers.pm[0]+m.x_layers.pm[1]), 0, 0.026), kind:'pm'});
+  tags.push({el:mkTag('書き込みモーター', 'w'), pos:new THREE.Vector3(0.5*(m.x_layers.wm[0]+m.x_layers.wm[1]), 0, -0.026), kind:'wm'});
+  setView('oblique'); resize(); addEventListener('resize', resize);
+}
+function mkTag(t, cls) { const el = document.createElement('div'); el.className = 'tag ' + (cls || ''); el.textContent = t;
+  document.getElementById('tags').appendChild(el); return el; }
+
+function updateVis() {
+  for (const o of cutMeshes) {
+    let v = clip.x === null || o.userData.xmax > clip.x;
+    if (caseMeshes.includes(o)) v = v && show.case;
+    if (pulMeshes.includes(o)) v = v && show.pul;
+    o.visible = v;
+  }
+  for (const o of pulMeshes) if (!cutMeshes.includes(o)) o.visible = show.pul;
+}
+function applyClip() {
+  updateVis();
+  const planes = [];
+  if (clip.y) planes.push(cutY);
+  if (clip.x !== null) { cutX.constant = -clip.x; planes.push(cutX); }
+  for (const mt of allMats) { mt.clippingPlanes = planes; mt.needsUpdate = true; }
+}
+
+let VIEWS;
+function views() {
+  const L = D.meta.x_layers;
+  const mid = (k) => 0.5 * (L[k][0] + L[k][1]);
+  return {
+    oblique:['斜め', [-0.02, -0.34, 0.2], [-0.12, 0, -0.01], null, false],
+    face1:  ['面1（ゼネバ・リング）', [L.pm[0] - 0.06, -0.012, 0.0], [L.f1[0], 0, 0], L.f1[0] + 0.0045, false],
+    face2:  ['面2（クラッチ・ラッチ）', [L.pm[0] - 0.06, -0.012, 0.0], [L.f2[0], 0, 0], mid('f2') + 0.004, false],
+    side:   ['横の断面', [-0.11, -0.42, 0.0], [-0.1, 0, 0], null, true],
+    finger: ['指のアップ', [0.06, -0.17, 0.07], [0.035, 0, -0.01], null, false],
+  };
+}
+function setView(v) {
+  if (!VIEWS) VIEWS = views();
+  const [, p, t, xc, cy] = VIEWS[v];
+  camera.position.set(...p); controls.target.set(...t); controls.update();
+  clip.y = cy; clip.x = xc; syncClipUI(); applyClip();
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+}
+function syncClipUI() {
+  document.getElementById('tg-cut').setAttribute('aria-pressed', clip.y);
+  const L = D.meta.x_layers, x0 = L.pm[0], x1 = L.drum[1];
+  const s = document.getElementById('xcut');
+  s.value = clip.x === null ? 0 : Math.round((clip.x - x0) / (x1 - x0) * 1000);
+  document.getElementById('xcutv').textContent = clip.x === null ? 'なし' : (clip.x * 1000).toFixed(0) + ' mm';
+}
+function resize() { const s = document.getElementById('stage'); const w = s.clientWidth, h = s.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+
+function toggle(id, fn) { const b = document.getElementById(id);
+  b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); fn(on); }; }
+
+function buildUI() {
+  VIEWS = views();
+  const sp = document.getElementById('speeds');
+  for (const v of [0.1, 0.25, 0.5, 1]) {
+    const b = document.createElement('button'); b.textContent = v + '×'; b.dataset.v = v;
+    b.setAttribute('aria-pressed', v === speed);
+    b.onclick = () => { speed = v; sp.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.v === v)); };
+    sp.appendChild(b);
+  }
+  const vw = document.getElementById('views');
+  for (const [k, [label]] of Object.entries(VIEWS)) { const b = document.createElement('button'); b.textContent = label; b.dataset.v = k; b.onclick = () => setView(k); vw.appendChild(b); }
+  const play = document.getElementById('play');
+  play.onclick = () => { playing = !playing; play.textContent = playing ? '一時停止' : '再生'; play.setAttribute('aria-pressed', !playing); };
+  document.getElementById('seek').oninput = e => { tSim = e.target.value / 1000 * D.meta.duration; };
+  toggle('tg-case', on => { show.case = on; updateVis(); });
+  toggle('tg-pul', on => { show.pul = on; updateVis(); });
+  toggle('tg-tag', on => document.getElementById('tags').style.display = on ? '' : 'none');
+  toggle('tg-cut', on => { clip.y = on; applyClip(); });
+  document.getElementById('xcut').oninput = e => {
+    const L = D.meta.x_layers, v = +e.target.value;
+    clip.x = v === 0 ? null : L.pm[0] + v / 1000 * (L.drum[1] - L.pm[0]); syncClipUI(); applyClip(); };
+  const J = document.getElementById('joints'), T = document.getElementById('tens');
+  D.meta.joints.forEach((n, j) => {
+    J.insertAdjacentHTML('beforeend', `<div class="jt"><span>${n}</span><span class="chip" id="chip${j}">–</span><span class="md" id="md${j}">–</span><div class="meter"><i id="bar${j}"></i></div><span class="n" id="ang${j}">–</span></div>`);
+    T.insertAdjacentHTML('beforeend', `<div class="tt"><span>${n}</span><div class="meter"><i id="tb${j}" style="background:var(--ten)"></i></div><span class="n" id="tn${j}">–</span></div>`);
+  });
+  const P = document.getElementById('phases'), starts = {};
+  D.frames.forEach(f => { if (!(f.ph in starts)) starts[f.ph] = f.t; });
+  D.meta.phases.forEach(p => { const li = document.createElement('li'); li.textContent = p; li.dataset.p = p;
+    li.onclick = () => { tSim = starts[p] ?? 0; }; P.appendChild(li); });
+  const m = D.meta;
+  document.getElementById('meta').textContent =
+    `動力：${m.motor}、モーター／リング ${m.G_mr}（減速 ${m.N}）、クラッチの後の減速 N2 = ${m.N2}（仕様どおり）。` +
+    `ケースの爪は12枚なので、OFFのときの関節の止まり位置は ${m.step_deg}° おきです（制御はドラムの角度を見て、この位置で止めます）。` +
+    `腱は直列のばね（${(m.k_tendon/1000).toFixed(1)} kN/m）、予張力3 N。保持の場面では、全部OFFで指先に ${m.load} N をかけます。` +
+    `形は区切り1の寸法の仮のもの（CADは区切り2）。ドラムの巻き取りは、ドラムの回転に比例して動くすべり子で表しています。`;
+}
+
+const v3 = new THREE.Vector3();
+function apply(i) {
+  const f = D.frames[i], m = D.meta;
+  m.pidx.forEach((b, k) => groups[b].position.set(f.p[3*k]*S, f.p[3*k+1]*S, f.p[3*k+2]*S));
+  m.qidx.forEach((b, k) => groups[b].quaternion.set(f.q[4*k+1]*S, f.q[4*k+2]*S, f.q[4*k+3]*S, f.q[4*k]*S));
+  f.ten.forEach((pts, k) => {
+    const a = tenLines[k].geometry.attributes.position, n = Math.min(pts.length / 3, 64);
+    for (let j = 0; j < n * 3; j++) a.array[j] = pts[j] * S;
+    tenLines[k].geometry.setDrawRange(0, n); a.needsUpdate = true;
+  });
+  const rng = m.range;
+  for (let j = 0; j < m.n; j++) {
+    const on = f.la[j] === 1, md = f.md[j];
+    const mc = modCase[j]; if (mc) { mc.material.color.copy(on ? GREEN : mc.userData.c0); mc.material.opacity = on ? 0.5 : 0.28; }
+    const bt = buttons[j]; if (bt) bt.material.color.copy(on ? GREEN : bt.userData.c0);
+    const c = document.getElementById('chip' + j); c.textContent = on ? 'ON' : 'OFF'; c.classList.toggle('on', on);
+    const e = document.getElementById('md' + j); e.textContent = MODE[md] || md; e.classList.toggle('stuck', md === 'stuck');
+    const a = f.ja[j], [lo, hi] = rng[j];
+    document.getElementById('ang' + j).textContent = a.toFixed(1) + '°';
+    document.getElementById('bar' + j).style.width = Math.max(0, Math.min(100, (a - lo) / (hi - lo) * 100)) + '%';
+    const tf = f.T[2*j], te = f.T[2*j+1];
+    document.getElementById('tn' + j).textContent = `${tf.toFixed(1)}/${te.toFixed(1)} N`;
+    document.getElementById('tb' + j).style.width = Math.min(100, Math.max(tf, te) / 20 * 100) + '%';
+  }
+  const pdir = Math.abs(f.rpm) < 30 ? '停止' : (f.rpm > 0 ? '正転 ⟳' : '逆転 ⟲');
+  const wdir = f.wd > 0 ? '正転（送り）' : f.wd < 0 ? '逆転（ノック）' : '停止';
+  const tur = f.tu < 0 ? '移動中' : m.joints[f.tu];
+  document.getElementById('pdir').textContent = pdir;
+  document.getElementById('rpm').textContent = Math.abs(f.rpm).toFixed(0) + ' rpm';
+  document.getElementById('amp').textContent = f.I.toFixed(1) + ' A';
+  document.getElementById('wdir').textContent = wdir;
+  document.getElementById('wcnt').textContent = `${f.nf} ／ ${f.nr}`;
+  document.getElementById('tur').textContent = tur;
+  document.getElementById('hud').innerHTML =
+    `<b>${f.t.toFixed(2)} s</b><div class="ph">${f.ph}</div>` +
+    `<div class="pw">動力モーター：${pdir}　${Math.abs(f.rpm).toFixed(0)} rpm　${f.V.toFixed(1)} V　${f.I.toFixed(1)} A</div>` +
+    `<div class="wr">書き込みモーター：${wdir}　押し棒→${tur}${f.wr ? '　' + f.wr : ''}</div>` +
+    (f.F ? `<div>指先の荷重 ${f.F.toFixed(1)} N</div>` : '');
+  for (const t of tags) {
+    if (t.j !== undefined) {
+      const on = f.la[t.j] === 1, md = f.md[t.j];
+      t.el.textContent = `${m.joints[t.j]} ${on ? 'ON' : 'OFF'}・${MODE[md]}　${f.ja[t.j].toFixed(0)}°`;
+      t.el.className = 'tag' + (on ? ' on' : '') + (md === 'stuck' ? ' stuck' : '');
+    } else if (t.kind === 'pm') t.el.textContent = `動力モーター ${pdir}`;
+    else if (t.kind === 'wm') t.el.textContent = `書き込みモーター ${wdir}`;
+  }
+  document.querySelectorAll('#phases li').forEach(li => li.classList.toggle('now', li.dataset.p === f.ph));
+  document.getElementById('seek').value = Math.round(f.t / m.duration * 1000);
+}
+
+function placeTags() {
+  const s = document.getElementById('stage'), w = s.clientWidth, h = s.clientHeight;
+  for (const t of tags) {
+    v3.copy(t.pos).project(camera);
+    const vis = v3.z < 1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05;
+    t.el.style.display = vis ? '' : 'none';
+    t.el.style.left = ((v3.x + 1) / 2 * w) + 'px'; t.el.style.top = ((1 - v3.y) / 2 * h) + 'px';
+  }
+}
+
+function loop(now) {
+  if (last !== null && playing) { tSim += (now - last) / 1000 * speed; if (tSim > D.meta.duration) tSim = 0; }
+  last = now;
+  const i = Math.min(D.frames.length - 1, Math.max(0, Math.floor(tSim * D.meta.fps)));
+  if (i !== frameIdx) { frameIdx = i; apply(i); }
+  controls.update(); placeTags(); renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+load().catch(e => { const el = document.getElementById('load') || document.getElementById('hud');
+  el.textContent = '読み込みに失敗しました：' + e + ' ' + (e.stack || '').split('\n')[0]; console.error(e); });
+</script>
+</body>
+</html>

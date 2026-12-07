@@ -26,8 +26,10 @@ uv venv .venv && uv pip install -p .venv -e ".[sim,dev]"
   - `writer.py`：カム・ラッチの力、書き込みの計画と時間
   - `drive.py`：歯車の寸法と強度、ドグクラッチ
   - `layout.py`：寸法のチェックと断面図
+  - `mjcf.py`、`sim.py`、`shapes.py`：MuJoCo の段階Aモデル（仕様5.2）、制御（6章）、表示用の形
 - `analysis/checkpoint1.py`：区切り1の計算（仕様4章）
 - `results/checkpoint1/`：区切り1の結果と報告（`REPORT.md`）
+- `viz/record_web.py`、`viz/web/`：指まで動かすシミュレーションの3D再生（ブラウザ）
 
 ## 実行（区切り1）
 
@@ -45,3 +47,15 @@ uv venv .venv && uv pip install -p .venv -e ".[sim,dev]"
 
 - `REPORT.md`、図、`estimates.json` からページを作り直します。計算をやり直したら、もう一度実行します。
 - VSCode のリモート接続で動かしているときは、ポート 8771 を転送します。フォントは Google Fonts から読み込みます。
+
+## 指まで動かすシミュレーション（MuJoCo、ブラウザで3D再生）
+
+```
+.venv/bin/python -m viz.record_web                                   # -> viz/web/data.json（約30秒）
+.venv/bin/python -m http.server 8772 --bind 127.0.0.1 -d viz/web     # http://localhost:8772 を開く
+```
+
+- 書き込み（ターレットの送りとノック）→ ON → 駆動 → OFF を、グー→パー、指さし、手招き、トントン、左右に振る、指先2Nの保持の順に行います（仕様6.4）。
+- 設定は `config/sim.yaml`。区切り1の判断がまだなので、クラッチの後の減速は仕様どおり N2 = 1（`config/module.yaml` の `drum.post_reduction`）、寸法は区切り1の案（カムの持ち上げ4.5、基礎円4.5 など）です。
+- N2 = 1 では、OFFのときの関節の止まり位置はケースの爪のピッチで決まり、18.75°おきです。制御はドラム（クラッチの出力）の角度を見て、この位置で止めます。
+- 静止画の確認用に `?t=秒&v=oblique|face1|face2|side|finger&pause=1` を付けて開けます。
