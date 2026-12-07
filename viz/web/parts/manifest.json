@@ -2,7 +2,7 @@
  "parts": [
   {
    "name": "commit_ring",
-   "file": "parts/commit_ring.stl",
+   "file": "parts/commit_ring.json",
    "rgba": [
     0.85,
     0.2,
@@ -27,7 +27,7 @@
   },
   {
    "name": "drive_pins",
-   "file": "parts/drive_pins.stl",
+   "file": "parts/drive_pins.json",
    "rgba": [
     0.75,
     0.75,
@@ -52,7 +52,7 @@
   },
   {
    "name": "commit_plunger",
-   "file": "parts/commit_plunger.stl",
+   "file": "parts/commit_plunger.json",
    "rgba": [
     0.85,
     0.2,
@@ -89,7 +89,7 @@
   },
   {
    "name": "lock_pin",
-   "file": "parts/lock_pin.stl",
+   "file": "parts/lock_pin.json",
    "rgba": [
     0.95,
     0.75,
@@ -127,7 +127,7 @@
   },
   {
    "name": "shift_fork",
-   "file": "parts/shift_fork.stl",
+   "file": "parts/shift_fork.json",
    "rgba": [
     0.35,
     0.36,
@@ -169,7 +169,7 @@
   },
   {
    "name": "preselect_slider",
-   "file": "parts/preselect_slider.stl",
+   "file": "parts/preselect_slider.json",
    "rgba": [
     0.15,
     0.35,
@@ -211,7 +211,7 @@
   },
   {
    "name": "geneva8_star",
-   "file": "parts/geneva8_star.stl",
+   "file": "parts/geneva8_star.json",
    "rgba": [
     0.15,
     0.35,
@@ -237,7 +237,7 @@
   },
   {
    "name": "geneva8_driver",
-   "file": "parts/geneva8_driver.stl",
+   "file": "parts/geneva8_driver.json",
    "rgba": [
     0.3,
     0.45,
@@ -264,7 +264,7 @@
   },
   {
    "name": "gear_G1_36T",
-   "file": "parts/gear_G1_36T.stl",
+   "file": "parts/gear_G1_36T.json",
    "rgba": [
     0.15,
     0.35,
@@ -290,7 +290,7 @@
   },
   {
    "name": "gear_G2_12T",
-   "file": "parts/gear_G2_12T.stl",
+   "file": "parts/gear_G2_12T.json",
    "rgba": [
     0.15,
     0.35,

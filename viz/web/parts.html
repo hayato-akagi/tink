@@ -92,7 +92,6 @@ ul{font-size:13px;margin:0;padding-left:1.3em}ul li{margin:3px 0}
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
 <script>
 {
 const NAMES = ['ABD', 'MCP', 'PIP', 'DIP'];
@@ -112,12 +111,15 @@ const rad = d => d * Math.PI / 180;
 async function load() {
   const r = await fetch('parts/manifest.json'); if (!r.ok) throw new Error('manifest ' + r.status);
   M = await r.json(); G = M.geometry;
-  const loader = new THREE.STLLoader();
   build();
   let n = 0;
   for (const p of M.parts) {
-    const buf = await (await fetch(p.file)).arrayBuffer();
-    const geo = loader.parse(buf); geo.scale(MM, MM, MM); geo.computeVertexNormals();
+    const js = await (await fetch(p.file)).json();
+    const bin = atob(js.pos), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(u8.buffer), 3));
+    geo.scale(MM, MM, MM); geo.computeVertexNormals();
     for (const pl of p.place) {
       const mesh = new THREE.Mesh(geo, mat(p.rgba));
       const g = new THREE.Group(); g.add(mesh); scene.add(g);

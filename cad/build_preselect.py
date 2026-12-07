@@ -2,7 +2,7 @@
 All sizes come from config/*.yaml (writer.preselect, module, writer.geneva).
 
     python -m cad.build_preselect   -> cad/out/preselect/*.step, *.stl
-                                       viz/web/parts/*.stl, viz/web/parts/manifest.json
+                                       viz/web/parts/*.json (meshes), viz/web/parts/manifest.json
 
 Frame: z along the forearm (+ toward the wrist), z = 0 at the push-rod plane (face 2);
 x toward module 0. Each part is written in its own frame; manifest.json says where it
@@ -14,6 +14,7 @@ the checkpoint-2 CAD.
 """
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import math
@@ -193,9 +194,15 @@ def export(name, w, rgba, place, move=None, note=""):
     WEB.mkdir(parents=True, exist_ok=True)
     cq.exporters.export(w, str(OUT / f"{name}.step"))
     cq.exporters.export(w, str(OUT / f"{name}.stl"), tolerance=0.02, angularTolerance=0.2)
-    cq.exporters.export(w, str(WEB / f"{name}.stl"), tolerance=0.03, angularTolerance=0.3)
+    tmp = OUT / f"_{name}_web.stl"                      # the page gets the triangles as base64 float32 in JSON
+    cq.exporters.export(w, str(tmp), tolerance=0.03, angularTolerance=0.3)
+    raw = tmp.read_bytes()
+    tmp.unlink()
+    n = int.from_bytes(raw[80:84], "little")
+    tri = np.frombuffer(raw[84:84 + 50 * n], dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]))
+    (WEB / f"{name}.json").write_text(json.dumps(dict(tri=n, pos=base64.b64encode(tri["v"].astype("<f4").tobytes()).decode())))
     bb = w.val().BoundingBox()
-    return dict(name=name, file=f"parts/{name}.stl", rgba=rgba, place=place, move=move or {}, note=note,
+    return dict(name=name, file=f"parts/{name}.json", rgba=rgba, place=place, move=move or {}, note=note,
                 size_mm=[round(bb.xlen, 1), round(bb.ylen, 1), round(bb.zlen, 1)])
 
 
