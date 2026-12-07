@@ -72,3 +72,14 @@ uv venv .venv && uv pip install -p .venv -e ".[sim,dev]"
   - 案2 `press_hold`：ボタンを押し込んだまま待ち、止めたときに離すだけにする
   - 案3 `off_on_the_fly`：止めずに遅くして、ケースの爪で止める（仕様6.2の手順2の変更）
 - 減速比は `writer.ratio`（`parts.writer_motor_options` の値。既定は298）。
+
+## 区切り2の検討：予約・一斉反映の機構（提案）
+
+ノックはハートカムを切り替えるだけ（予約）にし、モジュールの間の反映プランジャで共通の反映リングを回して、全部のクラッチを一度に切り替える機構。仕様6.2とラッチの変更なので `config/sim.yaml` の `writer.mechanism`（`direct` = 仕様、`preselect` = 提案）で切り替える。寸法と力の見込みは `config/writer.yaml` の `preselect`。
+
+- ターレット：ゼネバ8溝（偶数の駅 = モジュール、奇数 = 反映）、G1:G2 = 36:12 の3:1増速で1駅0.07 s
+- 反映：リングの谷にロックピンが落ちてフォークを放し、予約ばねがフォークを予約の側へ動かす（反映の力はロックピンを外す分だけ）
+- 制御：`RevolverSim.prestage(on)`（止まっている間・動いている間に予約）、`move_to(..., then=...)`（次の動作のONを最後の反映に含める）、`set_pipeline(stage_ahead=...)`
+- 部品：`python -m cad.build_preselect` → `cad/out/preselect/*.step, *.stl`、`viz/web/parts/`（`viz/web/parts.html` で動きを見る）
+- 比較：`python -m viz.record_web --all` のあと `python -m analysis.preselect_compare` → `results/checkpoint2/preselect.csv`。デモでは仕様＋案1・案2 39.2 s、仕様 42.0 s、予約方式 54.6 s（1回の動作が短く、予約が間に合わない）
+- 同時に直したこと：動力モーターの位置ループの巻き上がり（電流制限中に目標が先に行き、止めるときに引き戻されていた）。仕様の機構でも速くなった

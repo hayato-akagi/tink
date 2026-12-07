@@ -44,8 +44,10 @@ def analyse(cfg=None, ratios=None):
     cam = Cam.from_config(wr["cam"], lift=wr["cam"]["lift_proposed"])
     tw = wr["turret"]
     SF = wr["timing"]["safety_factor_torque"]
-    th = np.linspace(0, 2 * math.pi, 3601, endpoint=False)
-    in_index = np.abs(np.mod(th, 2 * math.pi) - math.pi) <= math.pi / 4
+    g12 = wr["gears_G1G2"]
+    up = g12.get("teeth_G1", g12["teeth"]) / g12.get("teeth_G2", g12["teeth"])   # driver turns per motor turn
+    th = np.linspace(0, 2 * math.pi, 3601, endpoint=False)                    # motor angle
+    in_index = np.abs(np.mod(up * th, 2 * math.pi) - math.pi) <= G.half_window   # pi/4 for 4 slots
     prof = [knock_profile(cam, rod, latch, son, False, wr["cam"]["efficiency"], det_T, det_ang, ow["drag_torque"],
                           0.0, rod["tip_spring_k"]) for son in (False, True)]
     T_knock = max(float(np.max(p["T"])) for p in prof)
@@ -55,7 +57,7 @@ def analyse(cfg=None, ratios=None):
             continue
         # forward: the turret accelerates through the Geneva; J w^2 d2 at the motor speed
         def t_fwd_at(w):
-            T_idx = (tw["friction_torque"] + tw["J"] * w**2 * d2) * d1 / 0.9
+            T_idx = (tw["friction_torque"] + tw["J"] * (up * w)**2 * d2) * d1 * up / 0.9
             T = ow["drag_torque"] + wr["ratchet"]["pawl_drag_torque"] + np.where(in_index, T_idx, 0)
             return gm.rev_time(th, T), float(np.max(T))
         w = gm.w0
@@ -69,7 +71,7 @@ def analyse(cfg=None, ratios=None):
         I_lo = gm.I0 + SF * T_knock / gm.Kt                       # limit high enough for the knock
         I_hi = gm.I0 + ow["Md"] / gm.Kt                            # low enough for one-way B
         rows.append(dict(
-            ratio=r["ratio"], product=r["product"], no_load_rpm=r["no_load_rpm"], stall_mNm=gm.Ts * 1e3,
+            ratio=r["ratio"], product=r["product"], g12=up, t_index_s=t_f / up, no_load_rpm=r["no_load_rpm"], stall_mNm=gm.Ts * 1e3,
             t_forward_s=t_f, t_knock_s=t_k, T_forward_peak_mNm=T_f * 1e3, T_knock_peak_mNm=T_knock * 1e3,
             margin_forward=gm.Ts / T_f, margin_knock=gm.Ts / T_knock,
             I_limit_min_A=I_lo, I_limit_max_A=I_hi, limit_window_ok=I_lo <= I_hi,

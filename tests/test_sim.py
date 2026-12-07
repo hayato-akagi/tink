@@ -70,3 +70,26 @@ def test_pipelined_move_reaches_grid():
     for k, v in tg.items():
         assert abs(math.degrees(s.q(s.J(k))) - v) < 2.0
     assert s.latch == [False] * 4 and s.armed is None
+
+
+def test_preselect_stage_then_commit():
+    """Preselect: a knock only stages; the commit ring switches every fork at once."""
+    import copy
+    from orf.params import load_config
+    c = copy.deepcopy(load_config())
+    c["sim"]["writer"]["mechanism"] = "preselect"
+    s = RevolverSim(c)
+    assert s.S == 8 and s.spm == 2 and s.g12 == 3
+    s.queue_stage({1, 2})
+    s.wait_writer()
+    assert s.staged == [False, True, True, False] and s.latch == [False] * 4   # forks untouched
+    assert s.mode == ["case"] * 4
+    n0 = s.n_commit
+    s.queue_commit(s.station())
+    s.wait_writer()
+    assert s.n_commit == n0 + 1 and s.latch == [False, True, True, False]
+    tg = {"MCP": 37.5, "PIP": 18.75}
+    s.move_to(tg)
+    for k, v in tg.items():
+        assert abs(math.degrees(s.q(s.J(k))) - v) < 2.0
+    assert s.latch == [False] * 4 and not s.c_armed

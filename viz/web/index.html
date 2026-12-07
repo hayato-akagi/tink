@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ON/OFF切り替えと回転弾倉型配置の指 3D再生</title>
+<meta name="claude:search" content="A 3D replay of a MuJoCo simulation of a robot finger whose four joints are switched on and off by dog clutches and driven by one motor. The viewer plays recorded runs, shows motor speed, clutch states and tendon tensions beside the model, and compares the spec latch with a proposed preselect-and-commit latch. A companion page shows the proposed printable parts moving.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#9a9a9a);--line:light-dark(#dcdcdc,#2b2b2b);--panel:light-dark(#f4f4f4,#171717);--accent:#d8462a;--scene:light-dark(#e9ebee,#15171a);--on:#1f9d4c;--pw:#e07a10;--wr:#2a5bd7;--ten:#1d2f7a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -12,6 +13,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"No
 header{padding:16px max(3vw,16px) 10px;border-top:6px solid var(--ink)}
 h1{font-size:clamp(20px,2.6vw,28px);line-height:1.15;margin:0 0 4px;text-wrap:balance}
 header p{margin:0;color:var(--mute);font-size:13px;max-width:100ch}
+header a{color:var(--accent);font-weight:700}
 main{display:grid;grid-template-columns:minmax(0,1fr) 360px;border-top:1px solid var(--line)}
 @media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}.side{border-left:0;border-top:1px solid var(--line)}}
 .stage{position:relative;height:min(70vh,680px);background:var(--scene);overflow:hidden}
@@ -26,6 +28,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;border-top:1px solid
 .tag.stuck{background:#c0392b}
 .tag.w{background:var(--wr)}
 .tag.p{background:var(--pw)}
+.tag.c{background:#b0279a}
 .load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
 .bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px max(3vw,16px);border-top:1px solid var(--line)}
 .bar .lbl{font-size:13px;color:var(--mute)}
@@ -49,6 +52,7 @@ h2:first-child{margin-top:0}
 .chip.on{background:var(--on)}
 .md{font-size:11px;color:var(--mute);white-space:nowrap}
 .md.stuck{color:#c0392b;font-weight:700}
+.md.pre{color:#b0279a;font-weight:700}
 .meter{position:relative;height:8px;background:var(--panel);border-radius:2px;overflow:hidden}
 .meter i{position:absolute;inset:0 auto 0 0;background:var(--ink);opacity:.7}
 .n{text-align:right;font-weight:700}
@@ -63,7 +67,8 @@ ol li.now{color:var(--accent);font-weight:700}
 <body>
 <header>
   <h1>ON/OFF切り替えと回転弾倉型配置の指：MuJoCo 段階Aの3D再生</h1>
-  <p>動力モーター1個がリングギアを回し、ONのモジュール（緑）だけが関節を動かします。書き込みモーターは、正転でターレットを隣へ送り、逆転でカムがラッチをノックします。MuJoCo で計算した運転をそのまま再生します。ドラッグで回転、ホイールで拡大、右ドラッグで移動。</p>
+  <p>動力モーター1個がリングギアを回し、ONのモジュール（緑）だけが関節を動かします。書き込みモーターは、正転でターレットを隣へ送り、逆転でカムがラッチをノックします。MuJoCo で計算した運転をそのまま再生します。ドラッグで回転、ホイールで拡大、右ドラッグで移動。
+  <a href="parts.html">予約・一斉反映の機構の部品と動き →</a></p>
 </header>
 <main>
   <section>
@@ -74,9 +79,10 @@ ol li.now{color:var(--accent);font-weight:700}
       <input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
     </div>
     <div class="bar"><span id="views"></span></div>
-    <div class="bar"><span class="lbl">書き込みの工夫（案1：先回りの割り出し、案2：押し込んで待つ）</span>
-      <button id="ds-pipe" aria-pressed="true">あり</button>
-      <button id="ds-plain" aria-pressed="false">なし（仕様6.2の手順どおり）</button>
+    <div class="bar"><span class="lbl">記録</span>
+      <button id="ds-pipe" aria-pressed="true">仕様の機構＋案1・案2</button>
+      <button id="ds-plain" aria-pressed="false">仕様の機構（6.2の手順どおり）</button>
+      <button id="ds-pre" aria-pressed="false">予約・一斉反映の機構（提案）</button>
       <span class="lbl" id="dsinfo"></span>
     </div>
     <div class="bar">
@@ -93,9 +99,9 @@ ol li.now{color:var(--accent);font-weight:700}
     <h2>動力モーター（オレンジ）</h2>
     <div class="read"><div class="pw">向き<b id="pdir">–</b></div><div>回転<b id="rpm">–</b></div><div>電流<b id="amp">–</b></div></div>
     <h2>書き込みモーター（青）</h2>
-    <div class="read"><div class="wr">向き<b id="wdir">–</b></div><div>回数 正／逆<b id="wcnt">–</b></div><div>押し棒の向き<b id="tur">–</b></div></div>
+    <div class="read"><div class="wr">向き<b id="wdir">–</b></div><div><span id="wcntl">回数 正／逆</span><b id="wcnt">–</b></div><div>押し棒の向き<b id="tur">–</b></div></div>
     <h2>関節：ON/OFF、クラッチ、角度</h2><div id="joints"></div>
-    <div class="key"><span><i style="background:var(--on)"></i>ON（ラッチが入っている）</span><span>駆動＝入力の爪にかみ合う／固定＝ケースの爪／移行中＝どちらにもかみ合っていない</span></div>
+    <div class="key"><span><i style="background:var(--on)"></i>ON（ラッチが入っている）</span><span id="jkey">駆動＝入力の爪にかみ合う／固定＝ケースの爪／移行中＝どちらにもかみ合っていない</span></div>
     <h2>腱の張力（曲げ側／伸ばし側）</h2><div id="tens"></div>
     <div class="key"><span><i style="background:#14237a"></i>曲げる側の腱</span><span><i style="background:#5a6fc0"></i>伸ばす側の腱</span><span>表示の太さは実物より太くしています</span></div>
     <h2>動作の流れ（クリックで移動）</h2><ol id="phases"></ol>
@@ -114,21 +120,27 @@ const cutY = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const cutX = new THREE.Plane(new THREE.Vector3(1, 0, 0), 1);
 const clip = {y:false, x:null};
 
+// the preselect recording has other parts (8-slot star, commit ring): it is opened as its own page
+const QS = new URLSearchParams(location.search);
+const HS = location.hash.slice(1);                     // #preselect / #plain (the artifact keeps the hash)
+const PRE = HS === 'preselect' || QS.get('ds') === 'pre', FIRST = PRE ? 'data_preselect.json' : 'data.json';
 async function load() {
   if (window.DATA) D = window.DATA;
   else {
-    const r = await fetch('data.json'); if (!r.ok) throw new Error(r.status);
+    const r = await fetch(FIRST); if (!r.ok) throw new Error(r.status);
     const rd = r.body.getReader(), parts = []; let n = 0;
     for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); n += value.length;
       document.getElementById('load').textContent = `記録を読み込み中… ${(n / 1e6).toFixed(1)} MB`; }
     D = JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
   }
   S = 1 / D.meta.scale;
-  cache.first = {frames: D.frames, meta: D.meta};
+  cache[FIRST] = {frames: D.frames, meta: D.meta};
   document.getElementById('load').remove();
   build(); buildUI();
   const q = new URLSearchParams(location.search);       // ?t=秒&v=視点&pause=1&ds=plain（静止画の確認用）
-  if (q.get('ds') === 'plain') await switchData('data_plain.json', 'ds-plain');
+  const plain = !PRE && (q.get('ds') === 'plain' || HS === 'plain');
+  if (plain) await switchData('data_plain.json', 'ds-plain');
+  document.querySelectorAll('#ds-pipe,#ds-plain,#ds-pre').forEach(b => b.setAttribute('aria-pressed', b.id === (PRE ? 'ds-pre' : plain ? 'ds-plain' : 'ds-pipe')));
   if (q.has('v')) setView(q.get('v'));
   if (q.has('t')) tSim = +q.get('t');
   if (q.has('pause')) document.getElementById('play').click();
@@ -273,6 +285,8 @@ function build() {
   }
   tags.push({el:mkTag('動力モーター', 'p'), pos:new THREE.Vector3(0.5*(m.x_layers.pm[0]+m.x_layers.pm[1]), 0, 0.026), kind:'pm'});
   tags.push({el:mkTag('書き込みモーター', 'w'), pos:new THREE.Vector3(0.5*(m.x_layers.wm[0]+m.x_layers.wm[1]), 0, -0.026), kind:'wm'});
+  if (m.bodies.includes('cring')) { const p = at('cring');
+    tags.push({el:mkTag('反映リング', 'c'), pos:new THREE.Vector3(p.x, -0.012, -0.012), kind:'cr'}); }
   setView('oblique'); resize(); addEventListener('resize', resize);
 }
 function mkTag(t, cls) { const el = document.createElement('div'); el.className = 'tag ' + (cls || ''); el.textContent = t;
@@ -356,8 +370,12 @@ function buildUI() {
     J.insertAdjacentHTML('beforeend', `<div class="jt"><span>${n}</span><span class="chip" id="chip${j}">–</span><span class="md" id="md${j}">–</span><div class="meter"><i id="bar${j}"></i></div><span class="n" id="ang${j}">–</span></div>`);
     T.insertAdjacentHTML('beforeend', `<div class="tt"><span>${n}</span><div class="meter"><i id="tb${j}" style="background:var(--ten)"></i></div><span class="n" id="tn${j}">–</span></div>`);
   });
-  document.getElementById('ds-pipe').onclick = () => switchData('data.json', 'ds-pipe');
-  document.getElementById('ds-plain').onclick = () => switchData('data_plain.json', 'ds-plain');
+  const go = h => { location.hash = h; location.reload(); };
+  document.getElementById('ds-pipe').onclick = () => PRE ? go('') : switchData('data.json', 'ds-pipe');
+  document.getElementById('ds-plain').onclick = () => PRE ? go('plain') : switchData('data_plain.json', 'ds-plain');
+  document.getElementById('ds-pre').onclick = () => PRE ? null : go('preselect');
+  if (PRE) document.getElementById('jkey').textContent =
+    '予約＝ハートカムのラッチ（ノックで切り替わる。クラッチはまだ動かない）／ON＝反映リングでクラッチに反映済み。駆動＝入力の爪／固定＝ケースの爪／移行中＝どちらにもかみ合っていない';
   fillMeta();
 }
 
@@ -371,10 +389,14 @@ function fillMeta() {
   const m = D.meta;
   const pl = m.pipeline || {};
   document.getElementById('dsinfo').textContent =
-    `この記録：全体 ${m.duration.toFixed(1)} 秒、ノック ${m.knocks ?? '–'} 回、割り出し ${m.index_turns ?? '–'} 回`;
+    `この記録：全体 ${m.duration.toFixed(1)} 秒、ノック ${m.knocks ?? '–'} 回、割り出し ${m.index_turns ?? '–'} 回` +
+    (m.mechanism === 'preselect' ? `、反映 ${m.commits} 回` : '') +
+    (m.wait_writer_s !== undefined ? `（動力モーターが書き込みを待った時間 ${m.wait_writer_s} 秒）` : '');
   document.getElementById('meta').textContent =
     `動力：${m.motor}、モーター／リング ${m.G_mr}（減速 ${m.N}）、クラッチの後の減速 N2 = ${m.N2}。` +
     `書き込みモーターの減速比 ${m.writer_ratio ?? '–'}:1、案1 ${pl.index_ahead ? 'あり' : 'なし'}・案2 ${pl.press_hold ? 'あり' : 'なし'}。` +
+    (m.mechanism === 'preselect' ? `予約・一斉反映の機構（提案）：ゼネバ8溝、G1:G2 = ${m.g12}:1 の増速で1駅 約0.07秒。モジュールの間の4か所が反映の位置（ピンク：反映プランジャと反映リング）。` +
+      `ノックはハートカムを切り替えるだけ（予約）で、反映リングが回ったときに全部のクラッチが予約どおりに動きます。前の動作中に次の状態を予約${pl.stage_ahead ? 'します' : 'しません'}。` : '') +
     `ケースの爪は12本のピンなので、OFFのときの関節の止まり位置は ${m.step_deg}° おきです（制御はクラッチの出力の角度を見て、この位置で止めます）。` +
     `腱は直列のばね（${(m.k_tendon/1000).toFixed(1)} kN/m）、予張力3 N。保持の場面では、全部OFFで指先に ${m.load} N をかけます。` +
     `形は区切り1の寸法の仮のもの（CADは区切り2）。ドラムの巻き取りは、ドラムの回転に比例して動くすべり子で表しています。`;
@@ -410,9 +432,12 @@ function apply(i) {
   for (let j = 0; j < m.n; j++) {
     const on = f.la[j] === 1, md = f.md[j];
     const mc = modCase[j]; if (mc) { mc.material.color.copy(on ? GREEN : mc.userData.c0); mc.material.opacity = on ? 0.5 : 0.28; }
-    const bt = buttons[j]; if (bt) bt.material.color.copy(on ? GREEN : bt.userData.c0);
+    const sON = f.st ? f.st[j] === 1 : on;                 // preselect: the heart cam (staged) state
+    const bt = buttons[j]; if (bt) bt.material.color.copy(sON ? GREEN : bt.userData.c0);
     const c = document.getElementById('chip' + j); c.textContent = on ? 'ON' : 'OFF'; c.classList.toggle('on', on);
-    const e = document.getElementById('md' + j); e.textContent = MODE[md] || md; e.classList.toggle('stuck', md === 'stuck');
+    const e = document.getElementById('md' + j);
+    e.textContent = (MODE[md] || md) + (f.st && sON !== on ? `・予約${sON ? 'ON' : 'OFF'}` : '');
+    e.classList.toggle('stuck', md === 'stuck'); e.classList.toggle('pre', !!f.st && sON !== on);
     const a = f.ja[j], [lo, hi] = rng[j];
     document.getElementById('ang' + j).textContent = a.toFixed(1) + '°';
     document.getElementById('bar' + j).style.width = Math.max(0, Math.min(100, (a - lo) / (hi - lo) * 100)) + '%';
@@ -422,12 +447,14 @@ function apply(i) {
   }
   const pdir = Math.abs(f.rpm) < 30 ? '停止' : (f.rpm > 0 ? '正転 ⟳' : '逆転 ⟲');
   const wdir = f.wd > 0 ? '正転（送り）' : f.wd < 0 ? '逆転（ノック）' : '停止';
-  const tur = f.tu < 0 ? '移動中' : m.joints[f.tu];
+  const tur = f.sa !== undefined ? (f.sa < 0 ? '移動中' : f.sa % 2 ? '反映の位置' : m.joints[f.sa / 2])
+    : f.tu < 0 ? '移動中' : m.joints[f.tu];
   document.getElementById('pdir').textContent = pdir;
   document.getElementById('rpm').textContent = Math.abs(f.rpm).toFixed(0) + ' rpm';
   document.getElementById('amp').textContent = f.I.toFixed(1) + ' A';
   document.getElementById('wdir').textContent = wdir;
-  document.getElementById('wcnt').textContent = `${f.nf} ／ ${f.nr}`;
+  document.getElementById('wcnt').textContent = `${f.nf}／${f.nr}` + (f.nc !== undefined ? `／${f.nc}` : '');
+  if (f.nc !== undefined) document.getElementById('wcntl').textContent = '正／逆／反映';
   document.getElementById('tur').textContent = tur;
   document.getElementById('hud').innerHTML =
     `<b>${f.t.toFixed(2)} s</b><div class="ph">${f.ph}</div>` +
@@ -437,7 +464,8 @@ function apply(i) {
   for (const t of tags) {
     if (t.j !== undefined) {
       const on = f.la[t.j] === 1, md = f.md[t.j];
-      t.el.textContent = `${m.joints[t.j]} ${on ? 'ON' : 'OFF'}・${MODE[md]}　${f.ja[t.j].toFixed(0)}°`;
+      const sON = f.st ? f.st[t.j] === 1 : on;
+      t.el.textContent = `${m.joints[t.j]} ${on ? 'ON' : 'OFF'}・${MODE[md]}${sON !== on ? '・予約' + (sON ? 'ON' : 'OFF') : ''}　${f.ja[t.j].toFixed(0)}°`;
       t.el.className = 'tag' + (on ? ' on' : '') + (md === 'stuck' ? ' stuck' : '');
     } else if (t.kind === 'pm') t.el.textContent = `動力モーター ${pdir}`;
     else if (t.kind === 'wm') t.el.textContent = `書き込みモーター ${wdir}`;

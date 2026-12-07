@@ -60,3 +60,18 @@ def wedge(r, a0, a1, n=48):
 
 def annulus(r_out, r_in, n=72):
     return circle(r_out, n), [circle(r_in, n)[::-1]]
+
+
+def valley_ring(r_out, depth, centers_deg, valley_deg, n=720):
+    """Outer edge of the commit ring: a valley in front of each module, reached when
+    the ring has turned by valley_deg = (start, bottom from, bottom to, end) [deg].
+    The ring turns +; the part of the ring under a module at angle a after a turn d
+    was at a - d. Use with a circle(r_in) hole."""
+    t = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    v0, v1, v2, v3 = valley_deg
+    r = np.full(n, r_out)
+    for c in centers_deg:
+        d = np.degrees(np.angle(np.exp(1j * (math.radians(c) - t))))      # turn that brings t under c
+        h = np.clip(np.minimum((d - v0) / (v1 - v0), (v3 - d) / (v3 - v2)), 0, 1)
+        r = np.minimum(r, r_out - depth * h)
+    return np.stack([r * np.cos(t), r * np.sin(t)], 1)

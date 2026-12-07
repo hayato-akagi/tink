@@ -13,6 +13,7 @@ With check_load, a loaded sleeve does not slide out (dog friction > fork spring)
 """
 from __future__ import annotations
 
+import copy
 import math
 from dataclasses import dataclass
 
@@ -41,6 +42,14 @@ def wrap(x, p):
 class RevolverSim:
     def __init__(self, cfg=None, record_fps=None):
         self.cfg = cfg or load_config()
+        # mechanism: "direct" (spec: the latch moves the fork) or "preselect" (the latch only
+        # stages the state; one shared commit ring, turned by the writer at a turret station
+        # between the modules, moves every fork to its staged side at once; writer.preselect)
+        self.pre = self.cfg["sim"].get("writer", {}).get("mechanism", "direct") == "preselect"
+        if self.pre:
+            self.cfg = copy.deepcopy(self.cfg)
+            self.cfg["writer"]["geneva"].update(self.cfg["writer"]["preselect"]["geneva"])
+            self.cfg["writer"]["gears_G1G2"].update(self.cfg["writer"]["preselect"].get("gears_G1G2", {}))
         c = self.cfg
         self.xml, self.meta = build(c)
         self.m = mujoco.MjModel.from_xml_string(self.xml)
@@ -73,6 +82,8 @@ class RevolverSim:
         self.approach_deg = pw.get("approach_deg", 3.0)     # run this far (joint deg) at the approach speed before a stop goal
         self.approach_speed = pw.get("approach_speed", 0.2) # ... to this fraction of the normal speed
         self.ring_ref = None
+        self.ref_window = pw.get("ref_window_rad", 0.01)     # |ring_ref - ring| at most this [rad of the ring]
+        self._sat = False
         self.I_lim = c["parts"]["power_driver"]["I_peak_allowed"]
         self.w_ref = self.w_target = self.integ = self.V = 0.0
         # writer
@@ -80,10 +91,12 @@ class RevolverSim:
         self.writer_ratio = ws.get("ratio", 298)
         row = analyse_writer(c, [self.writer_ratio])[0]
         self.w_fwd = 2 * math.pi / row["t_forward_s"]          # speed-torque line with the Geneva / knock load
+        self.g12 = row["g12"]                                  # driver turns per motor turn (G1:G2)
         self.w_rev = 2 * math.pi / row["t_knock_s"]
         pl = ws.get("pipeline", {})
         self.index_ahead = pl.get("index_ahead", False)       # idea 1: turn the turret while the finger moves
         self.press_hold = pl.get("press_hold", False)         # idea 2: press, wait at the cam top, release on time
+        self.stage_ahead = pl.get("stage_ahead", False)       # preselect: stage the next state while the finger moves
         self.off_on_fly = pl.get("off_on_the_fly", False)     # idea 3: OFF while the ring still turns (slowly)
         self.fly_speed = pl.get("fly_speed", 0.15)            # ring speed for the last part (fraction of normal)
         self.fly_slow_deg = pl.get("fly_slow_deg", 12.0)      # start slowing this far from the goal (joint deg)
@@ -102,6 +115,8 @@ class RevolverSim:
         self.gen, self.cam = meta["geneva"], meta["cam"]
         self.theta_d = math.pi                           # driver at the middle of its dwell
         self.psi0 = float(self.gen.star_angle(self.theta_d))
+        self.S = self.gen.n                                   # turret stations
+        self.spm = self.S // self.n                           # stations per module (2 with preselect: odd = commit)
         self.cam_rel = 0.0
         self.wm_angle = 0.0
         self.wdir = 0
@@ -128,8 +143,21 @@ class RevolverSim:
         rng = np.random.default_rng(sim["dog"]["seed"])
         self.rho0 = rng.uniform(0, self.pitch, self.n)   # input-side tooth phase of each module
         self.sig0 = np.zeros(self.n)                     # case-side phase (starts engaged)
-        self.latch = [False] * self.n
+        self.latch = [False] * self.n                    # fork side (ON = input dogs)
+        self.staged = [False] * self.n                   # preselect: heart-cam state, applied at the next commit
         self.pressed = [False] * self.n
+        ps = c["writer"].get("preselect", {})
+        pp = ps.get("plunger", {})
+        self.c_rest, self.c_need, self.c_bot = pp.get("rest", 13.5), pp.get("needed", 15.0), pp.get("bottom", 16.2)
+        self.c_ring_k = math.radians(pp.get("stroke_to_ring_deg", 4.0))
+        th = np.linspace(0, self.cam_press, 4000)
+        need = self.c_need - ps.get("pre_press_margin", 0.4)
+        self.cam_precommit = float(th[np.argmax(self.tip_rest + cm.y(th) >= need)])
+        self.c_armed = False                             # commit plunger held just short of the commit
+        self.c_pressed = False
+        self.cpl = 0.0                                   # plunger travel [mm]
+        self.n_commit = 0
+        self.early_commit = 0                            # a held commit fired for the wrong set
         self.xb = [self.b_off] * self.n
         self.mode = ["case"] * self.n
         self.sleeve = [0.0] * self.n
@@ -172,10 +200,17 @@ class RevolverSim:
     def turret(self):
         return float(self.gen.star_angle(self.theta_d)) - self.psi0
 
+    def station(self):
+        """Turret station the push rod faces (None while the turret moves). With 8 slots
+        the even stations are modules and the odd ones commit stations."""
+        step = 2 * math.pi / self.S
+        k = self.turret / step
+        return int(round(k)) % self.S if abs(k - round(k)) * step < 0.0314 else None
+
     def facing(self):
-        """Module the push rod faces (None while the turret moves)."""
-        k = self.turret / (math.pi / 2)
-        return int(round(k)) % self.n if abs(k - round(k)) < 0.02 else None
+        """Module the push rod faces (None while the turret moves or faces a commit station)."""
+        st = self.station()
+        return None if st is None or st % self.spm else st // self.spm
 
     def _eq_force(self, eid):
         d = self.d
@@ -187,8 +222,18 @@ class RevolverSim:
         d, m = self.d, self.m
         k = self.facing()
         y = float(self.cam.y(np.array([self.cam_rel]))[0])
+        tog = self.staged if self.pre else self.latch         # what a knock toggles
+        if self.pre:                                          # commit plunger and ring
+            st = self.station()
+            xp = min(max(self.c_rest, self.tip_rest + y), self.c_bot) if st is not None and st % self.spm else self.c_rest
+            self.cpl = xp - self.c_rest
+            if xp >= self.c_need and not self.c_pressed:
+                self.c_pressed = True
+                self._commit()
+            elif self.c_pressed and xp < self.c_need - 0.2:
+                self.c_pressed = False
         for j in range(self.n):
-            rest = self.b_on if self.latch[j] else self.b_off
+            rest = self.b_on if tog[j] else self.b_off
             xb = rest
             if k == j:
                 xb = min(max(rest, self.tip_rest + y), self.b_bot)
@@ -196,12 +241,15 @@ class RevolverSim:
                 self.pressed[j] = True
             elif self.pressed[j] and xb < self.b_need - 0.2:
                 self.pressed[j] = False
-                self.latch[j] = not self.latch[j]            # heart cam: the state changes on release
-                self.events.append((self.t, j, "ON" if self.latch[j] else "OFF"))
-                rest = self.b_on if self.latch[j] else self.b_off
+                tog[j] = not tog[j]                          # heart cam: the state changes on release
+                self.events.append((self.t, j, ("予約" if self.pre else "") + ("ON" if tog[j] else "OFF")))
+                rest = self.b_on if tog[j] else self.b_off
                 xb = max(rest, xb) if k == j else rest
             self.xb[j] = xb
-            s_fork = self.lt.ratio * (xb - self.b_off)
+            if self.pre:                                     # the fork follows the committed side only
+                s_fork = self.lt.ratio * ((self.b_on if self.latch[j] else self.b_off) - self.b_off)
+            else:
+                s_fork = self.lt.ratio * (xb - self.b_off)
             out = d.qpos[self.qa[f"out_{j}"]]
             inp = d.qpos[self.qa[f"inp_{j}"]]
             mode = self.mode[j]
@@ -243,6 +291,14 @@ class RevolverSim:
             else:
                 self.sleeve[j] = min(max(s_fork, self.h), self.g)
 
+    def _commit(self):
+        """The commit ring has turned: every fork goes to its staged side."""
+        for j in range(self.n):
+            if self.latch[j] != self.staged[j]:
+                self.events.append((self.t, j, "ON" if self.staged[j] else "OFF"))
+        self.latch = list(self.staged)
+        self.n_commit += 1
+
     # ------------------------------------------------------------ kinematic parts
     def _kinematic(self):
         d = self.d
@@ -251,14 +307,18 @@ class RevolverSim:
         lay = ring * self.G_ri                                   # pinion turns like the inputs
         tr = self.cfg["drive"]["transfer"]
         sets = {"lay": lay, "cgear": -lay * tr["z_layshaft"] / tr["z_center"],
-                "wshaft": self.wm_angle, "g1": self.theta_d, "drv": -self.theta_d,
+                "wshaft": self.wm_angle, "g1": self.theta_d / self.g12, "drv": -self.theta_d,
                 "turret": self.turret, "cam": self.turret - self.cam_rel}
-        k = self.facing()
+        st = self.station()
         y = float(self.cam.y(np.array([self.cam_rel]))[0])
         tip = self.tip_rest + y
-        if k is not None and tip > self.b_bot:
+        if st is not None and tip > self.b_bot:
             y -= tip - self.b_bot                                # the tip spring takes the rest
         sets["rod"] = y * 1e-3
+        if self.pre:
+            sets["cring"] = self.c_ring_k * self.cpl
+            for p in range(self.n):
+                sets[f"cpl_{p}"] = (self.cpl if st is not None and st % self.spm and st // self.spm == p else 0.0) * 1e-3
         for j in range(self.n):
             sets[f"btn_{j}"] = (self.xb[j] - self.b_off) * 1e-3
             sets[f"bc_{j}"] = -(self.xb[j] - self.b_off) / 5.0
@@ -280,12 +340,18 @@ class RevolverSim:
         if self.ring_ref is None:
             self.ring_ref = ring
         self.ring_ref += self.w_ref * self.dt
+        # anti-windup: while the current limit holds the ring back the reference must not run
+        # ahead (or the ring overshoots it when braking and is pulled back). Only then: at rest
+        # the reference must stay put so that the loop holds the position against the tendons
+        if self._sat:
+            self.ring_ref = min(max(self.ring_ref, ring - self.ref_window), ring + self.ref_window)
         e = self.w_ref + self.kpos * (self.ring_ref - ring) - w
         V_ff = (mot.Ke * self.G_mr * self.w_ref + mot.R * mot.I0 * np.sign(self.w_ref)
                 + self.meta["J_ring"] * a_ref / self.meta["gain"])          # inertia feedforward
         V = V_ff + self.kp * e + self.integ
         lo, hi = mot.Ke * wm - mot.R * self.I_lim, mot.Ke * wm + mot.R * self.I_lim
         Vc = float(np.clip(V, max(lo, -mot.V_nom), min(hi, mot.V_nom)))
+        self._sat = V != Vc
         if V == Vc:
             self.integ += self.ki * e * self.dt
         self.V = Vc
@@ -337,6 +403,8 @@ class RevolverSim:
             rpm=wm * 60 / (2 * math.pi), V=self.V, I=self.current(), q=np.degrees(self.q()).tolist(), T=T,
             latch=[int(x) for x in self.latch], mode=[("stuck" if s else md) for md, s in zip(self.mode, self.stuck)],
             wdir=self.wdir, nf=self.n_fwd, nr=self.n_rev, tur=(-1 if fk is None else fk),
+            st=[int(x) for x in self.staged] if self.pre else None, nc=self.n_commit,
+            sta=(-1 if self.station() is None else self.station()),
             ph=self.phase, wr=self.writer_text, F=self.tip_force)))
 
     # ------------------------------------------------------------ power motor
@@ -414,7 +482,9 @@ class RevolverSim:
     # until the cam top (button of the facing module j pressed and held); ("L", j)
     # reverse to the end of the turn (button released: the heart cam toggles).
     # A knock is P then L.
-    def set_pipeline(self, index_ahead=None, press_hold=None, off_on_the_fly=None):
+    # Preselect: ("CP",) reverse until the commit plunger is just short of the commit (held);
+    # ("CL",) on to the end of the turn (the ring commits on the way); ("C",) both at once.
+    def set_pipeline(self, index_ahead=None, press_hold=None, off_on_the_fly=None, stage_ahead=None):
         """Switch the ways of overlapping writing and motion at run time (None: keep).
         Safe at any moment: a button held pressed is released by the next write()."""
         if index_ahead is not None:
@@ -423,7 +493,10 @@ class RevolverSim:
             self.press_hold = bool(press_hold)
         if off_on_the_fly is not None:
             self.off_on_fly = bool(off_on_the_fly)
-        return dict(index_ahead=self.index_ahead, press_hold=self.press_hold, off_on_the_fly=self.off_on_fly)
+        if stage_ahead is not None:
+            self.stage_ahead = bool(stage_ahead)
+        return dict(index_ahead=self.index_ahead, press_hold=self.press_hold, off_on_the_fly=self.off_on_fly,
+                    stage_ahead=self.stage_ahead)
 
     @property
     def writer_busy(self):
@@ -447,15 +520,24 @@ class RevolverSim:
                 return
             self.w_last = dirn
             if op[0] == "F":
-                left = 2 * math.pi
+                left = 2 * math.pi / self.g12                   # motor angle for one index
                 self.writer_text = "正転：ターレットを隣へ"
             elif op[0] == "P":
                 left = self.cam_press - self.cam_rel
                 self.writer_text = f"逆転：{self.names[op[1]]} のボタンを押して待つ"
-            else:
+            elif op[0] == "CP":
+                left = self.cam_precommit - self.cam_rel
+                self.writer_text = "逆転：反映の手前まで押して待つ"
+            elif op[0] in ("CL", "C"):
                 left = 2 * math.pi - self.cam_rel
-                self.writer_text = f"逆転：{self.names[op[1]]} のボタンを離す → {'OFF' if self.latch[op[1]] else 'ON'}"
-                op = op + (self.latch[op[1]],)
+                self.writer_text = "逆転：反映（予約を一斉にクラッチへ）"
+                op = op + (self.n_commit,)
+            else:
+                tog = self.staged if self.pre else self.latch
+                left = 2 * math.pi - self.cam_rel
+                pre = "予約" if self.pre else ""
+                self.writer_text = f"逆転：{self.names[op[1]]} のボタンを離す → {pre}{'OFF' if tog[op[1]] else 'ON'}"
+                op = op + (tog[op[1]],)
             self.w_op = [op, max(left, 0.0)]
         op, left = self.w_op
         dirn = +1 if op[0] == "F" else -1
@@ -464,22 +546,31 @@ class RevolverSim:
         self.w_op[1] -= da
         self.wm_angle += dirn * da
         if dirn > 0:
-            self.theta_d += da
+            self.theta_d += da * self.g12
         else:
             self.cam_rel += da
         if self.w_op[1] <= 1e-12:
             self.w_op = None
             if op[0] == "F":
                 self.n_fwd += 1
-                self.w_wait = self.t_settle
+                if not (self.wq and self.wq[0][0] == "F"):         # a run of forward turns is one motion
+                    self.w_wait = self.t_settle
             elif op[0] == "P":
                 self.armed = op[1]
+            elif op[0] == "CP":
+                self.c_armed = True
+            elif op[0] in ("CL", "C"):
+                self.cam_rel = 0.0
+                self.c_armed = False
+                self.w_wait = self.t_settle
+                if self.n_commit == op[1]:
+                    self.w_error = "commit turn did not turn the commit ring"
             else:
                 self.n_rev += 1
                 self.cam_rel = 0.0
                 self.armed = None
                 self.w_wait = self.t_settle
-                if self.latch[op[1]] == op[2]:
+                if (self.staged if self.pre else self.latch)[op[1]] == op[2]:
                     self.w_error = f"knock on {self.names[op[1]]} did not switch the latch"
             if not self.wq:
                 self.writer_text = ""
@@ -510,8 +601,69 @@ class RevolverSim:
             else:
                 self.wq += [("P", v), ("L", v)]
 
+    # ---- preselect planning (the writer must be idle: the turret at a station, the cam at rest)
+    def queue_stage(self, on: set):
+        """Knocks so that the staged state is exactly `on` (forks untouched). Visits the
+        modules forward in turn. Returns the station the turret ends at."""
+        s = self.station()
+        if s is None:
+            raise RuntimeError("turret not at a station")
+        todo = sorted(((self.spm * j - s) % self.S, j) for j in range(self.n) if self.staged[j] != (j in on))
+        pos = 0
+        for d, j in todo:
+            self.wq += [("F",)] * (d - pos)
+            pos = d
+            self.wq += [("P", j), ("L", j)]
+        return (s + pos) % self.S
+
+    def queue_commit(self, s_end, hold=False):
+        """To the next commit station and commit (hold: stop just short of it)."""
+        self.wq += [("F",)] * (0 if s_end % self.spm else 1)
+        self.wq.append(("CP",) if hold else ("C",))
+
+    def wait_commit(self, n0, t_max=3.0):
+        """Step until a commit has happened (the writer may still finish its turn)."""
+        t0 = self.t
+        while self.n_commit == n0 and self.t - t0 < t_max:
+            self.step()
+        if self.w_error:
+            raise RuntimeError(self.w_error)
+        if self.n_commit == n0:
+            raise RuntimeError("commit did not happen")
+
+    def prestage(self, on):
+        """Preselect with stage_ahead: stage `on` in the background (the finger may move or
+        hold meanwhile) and, with press_hold, wait at a commit station just short of the
+        commit, so that the next write(on) only has to finish the turn. No-op otherwise."""
+        if not (self.pre and self.stage_ahead) or self.writer_busy or self.c_armed or self.station() is None:
+            return False
+        on = {self.J(k) for k in on}
+        if [j in on for j in range(self.n)] == self.latch:
+            return False
+        s_end = self.queue_stage(on)
+        self.queue_commit(s_end, hold=self.press_hold)
+        return True
+
+    def _write_pre(self, on: set):
+        target = [j in on for j in range(self.n)]
+        if self.latch == target and not self.c_armed:
+            return
+        self.stop_motor()
+        self.wait_writer()
+        if self.c_armed:                                          # a held commit can only go on: let it fire
+            self.early_commit += int(self.staged != target)
+            self.wq.append(("CL",))
+            self.wait_writer()
+        if self.latch == target:
+            return
+        s_end = self.queue_stage(on) if self.staged != target else self.station()
+        self.queue_commit(s_end)
+        self.wait_writer()
+
     def write(self, on: set, label=""):
         """Make exactly the joints in `on` ON (spec 6.1). Power motor stopped first."""
+        if self.pre:
+            return self._write_pre({self.J(k) for k in on})
         self.stop_motor()
         on = {self.J(k) for k in on}
         self.wait_writer()
@@ -529,6 +681,8 @@ class RevolverSim:
     def prepare(self, on_next: set):
         """Idea 1: while the finger moves, do the forward turns that the next write
         starts with (they do not touch any latch)."""
+        if self.pre:
+            return                                            # preselect: the end of reciprocate() stages for itself
         if not self.index_ahead or self.writer_busy or self.armed is not None or self.facing() is None:
             return
         target = tuple(int(j in on_next) for j in range(self.n))
@@ -631,24 +785,111 @@ class RevolverSim:
         self.stop_motor()
         self.wait_writer()
 
-    def move_to(self, targets: dict, speed=1.0, max_iter=12):
+    def _run_group_pre(self, dirn, grp, tg, speed, then):
+        """Preselect. With stage_ahead, while the finger moves the writer stages the state
+        wanted when the next joint arrives (the others still ON; after the last one, `then`:
+        the joints of the next move) and, with press_hold, waits at the commit station just
+        short of the commit. At the arrival the ring stops and one commit switches every
+        module at once. Without stage_ahead: stop, stage, commit, go on."""
+        goals = {j: self.goal_out(j, tg[j]) for j in grp}
+        sg = {j: math.copysign(1.0, goals[j] - self.out(j)) for j in grp}
+        remaining = {j for j in grp if sg[j] == dirn}
+        if not self.stage_ahead:
+            while remaining:
+                hit = self.run_until(dirn, {j: tg[j] for j in remaining}, speed)
+                if not hit:
+                    break
+                remaining -= set(hit)
+                self.write(remaining if remaining else then)
+            return
+        w_run = dirn * self.w_nom * speed
+        self.w_target = w_run
+        planned = None                                          # (staged set, is the final one)
+        win = self.cap * self.pitch / 2                         # case dogs' capture window (output rad)
+        t0 = self.t
+        while remaining and self.t - t0 < 8.0:
+            dist = {j: abs(goals[j] - self.out(j)) for j in remaining}
+            dmin = min(dist.values())
+            # plan once every sleeve is in (the joints then move together, their order is fixed)
+            if (planned is None and not self.writer_busy and not self.c_armed and self.station() is not None
+                    and all(self.mode[j] == "in" for j in remaining)):
+                A = {j for j in remaining if dist[j] - dmin <= 0.5 * win}       # arrive together
+                final = not (remaining - A)
+                D = set(then) if final else remaining - A
+                s_end = self.queue_stage(D)
+                if self.press_hold:
+                    self.queue_commit(s_end, hold=True)
+                planned = (D, final)
+                if getattr(self, "debug", False):
+                    print(f"   plan t={self.t:.2f} dist={ {self.names[j]: round(math.degrees(v / self.out_per_joint), 2) for j, v in dist.items()} } D={sorted(D)} final={final}")
+            self.w_target = self._approach(dirn, speed, [dmin])
+            if not any(self._arrived(j, goals[j], sg[j]) for j in remaining):
+                self.step()
+                continue
+            self.stop_motor()
+            A = {j for j in remaining if self._arrived(j, goals[j], sg[j]) or abs(goals[j] - self.out(j)) <= win}
+            n0 = self.n_commit
+            if getattr(self, "debug", False):
+                print(f"   stop t={self.t:.2f} A={sorted(A)} planned={planned} armed={self.c_armed} busy={self.writer_busy} "
+                      f"jdeg={[round(math.degrees(self.out(j) / self.out_per_joint), 2) for j in range(self.n)]}")
+            ok = planned is not None and all(j in planned[0] for j in remaining - A) and \
+                (not planned[1] or remaining <= A)
+            if ok:
+                while self.writer_busy and not self.c_armed:          # staging not finished yet
+                    self.step()
+                if self.c_armed:
+                    self.wq.append(("CL",))
+                else:
+                    self.queue_commit(self.station())
+                self.wait_commit(n0)
+                final = planned[1]
+            else:                                                     # not what was staged: stage again
+                self.wait_writer()
+                if self.c_armed:
+                    self.wq.append(("CL",))
+                    self.wait_writer()
+                    self.early_commit += 1
+                final = not (remaining - A)
+                D = set(then) if final else remaining - A
+                if [j in D for j in range(self.n)] != self.latch:
+                    s_end = self.queue_stage(D)
+                    self.queue_commit(s_end)
+                    self.wait_commit(self.n_commit)
+            self.run_for(0.01)
+            # arrived joints still ON (staged before they turned out to arrive too) come next, at once
+            remaining = set() if final else {j for j in remaining if self.latch[j]}
+            planned = None
+            if remaining:
+                self.w_target = w_run
+        self.stop_motor()
+
+    def move_to(self, targets: dict, speed=1.0, max_iter=12, then=None):
         """Spec 6.2: ON the joints that move the same way, run, OFF each joint when
         it gets there, then the joints that move the other way. A joint has
         arrived when its output is inside the case dogs' capture range of its goal
-        (it then snaps onto the goal when it goes OFF)."""
+        (it then snaps onto the goal when it goes OFF). `then`: joints the next move
+        starts with (preselect only: they are staged during this move and switched
+        ON by the commit that ends it; otherwise all end OFF)."""
         tg = {self.J(k): v for k, v in targets.items()}
+        nxt = {self.J(k) for k in then} if (then and self.pre) else set()
         tol = 0.8 * self.cap * self.pitch / 2
         for _ in range(max_iter):
             rem = {j: self.goal_out(j, v) - self.out(j) for j, v in tg.items()}
-            rem = {j: e for j, e in rem.items() if abs(e) > tol}
+            # a joint left ON for the next move (preselect `then`) is held by the motor, not snapped
+            # onto the case dogs: it has arrived when it is inside their capture window
+            rem = {j: e for j, e in rem.items() if abs(e) > (self.cap * self.pitch / 2 if self.latch[j] else tol)}
             if not rem:
                 break
             up = {j for j, e in rem.items() if e > 0}
             down = {j for j, e in rem.items() if e < 0}
             grp, dirn = (up, +1) if len(up) >= len(down) else (down, -1)
             self.write(grp)
-            self._run_group(dirn, grp, tg, speed)
-        self.write(set())
+            if self.pre:
+                other = down if dirn > 0 else up
+                self._run_group_pre(dirn, grp, tg, speed, other or nxt)
+            else:
+                self._run_group(dirn, grp, tg, speed)
+        self.write(nxt)
 
     def reciprocate(self, joints, lo: dict, hi: dict, cycles=3, speed=1.0, lead=None):
         """Spec 6.3: ON once, then only the motor reverses."""
@@ -663,8 +904,10 @@ class RevolverSim:
         # phases): put each on its own case-dog position before they go OFF
         self.move_to({self.names[j]: lo[self.names[j]] for j in js}, speed)
 
-    def hold_with_load(self, F, t_ramp=0.4, t_hold=0.8):
+    def hold_with_load(self, F, t_ramp=0.4, t_hold=0.8, then=None):
         self.write(set())
+        if then:
+            self.prestage(then)                               # preselect: stage the next move while holding
         q0 = np.degrees(self.q())
         n = int(t_ramp / self.dt)
         for i in range(n):

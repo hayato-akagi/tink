@@ -213,8 +213,8 @@ def build(cfg: dict):
       </body>
     </body>
     <body name="cam" pos="{f(xc['f2'] + 0.004)} 0 0">{inert}<joint name="cam" type="hinge" axis="1 0 0"/></body>""")
-    ext("g1", shapes.gear(g12["teeth"], m12), [shapes.circle(0.00325, 24)], 0, 0.005, BLUE + " 1", "G1")
-    ext("drv", shapes.gear(g12["teeth"], m12), [], xc["g12"] + 0.002 - dy * 0, 0.005, BLUE + " 1", "G2")
+    ext("g1", shapes.gear(g12.get("teeth_G1", g12["teeth"]), m12), [shapes.circle(0.00325, 24)], 0, 0.005, BLUE + " 1", "G1")
+    ext("drv", shapes.gear(g12.get("teeth_G2", g12["teeth"]), m12), [], xc["g12"] + 0.002 - dy * 0, 0.005, BLUE + " 1", "G2")
     # ratchet + crank arm + lock disc (driver frame: the body origin is the driver centre)
     ext("drv", shapes.gear(wr["ratchet"]["teeth"], 1.2 * MM), [], L["g12"][1] - 0.002, 0.003, "0.3 0.45 0.8 1", "ratchet")
     a_pin = pin_dir
@@ -231,6 +231,22 @@ def build(cfg: dict):
     x_cup0, x_cup1 = L["f1"][0] + 0.0075, xc["f2"] + 0.008
     ext("turret", o, h, 0.5 * (x_cup0 + x_cup1), x_cup1 - x_cup0, "0.45 0.62 0.95 0.35", "cup")
     ext("cam", shapes.cam(cam_p, MM), [shapes.circle(0.0015, 16)], 0, 0.004, "0.25 0.5 1 1", "cam")
+    if sim.get("writer", {}).get("mechanism", "direct") == "preselect":
+        # commit plungers (between the modules) and the shared commit ring (writer.preselect)
+        ps = wr["preselect"]
+        pp, rgc = ps["plunger"], ps["ring"]
+        z0, z1 = rgc["z"]
+        xr = xc["f2"] + 0.004 + 0.5 * (z0 + z1) * MM
+        bodies.append(f"""<body name="cring" pos="{f(xr)} 0 0">{inert}<joint name="cring" type="hinge" axis="1 0 0"/></body>""")
+        ext("cring", shapes.valley_ring(rgc["r_outer"] * MM, rgc["valley_depth"] * MM, angs, rgc["valley_deg"]),
+            [shapes.circle(rgc["r_inner"] * MM, 96)[::-1]], 0, (z1 - z0) * MM, "0.85 0.2 0.75 1", "commitring")
+        for k, a in enumerate(angs):
+            ap = a + 180 / len(angs)
+            bodies.append(f"""<body name="cpl_{k}" pos="{f(xc['f2'] + 0.004)} 0 0" euler="{ap} 0 0">{inert}
+      <joint name="cpl_{k}" type="slide" axis="0 1 0"/>
+      <geom name="plunger_{k}" type="box" pos="0 {f((pp['rest'] + 3) * MM)} 0" size="0.0015 {f(3 * MM)} {f(pp['width'] / 2 * MM)}" rgba="0.85 0.2 0.75 1" mass="0"/>
+      <geom name="plungerlug_{k}" type="box" pos="{f(-0.0025)} {f((pp['rest'] + 1.5) * MM)} {f(1.2 * MM)}" size="0.0015 0.0008 0.0008" rgba="0.85 0.2 0.75 1" mass="0"/>
+    </body>""")
 
     # ------------------------------------------------------------ finger (as the stepped-gear model)
     names = fin.names

@@ -1,13 +1,15 @@
 """Run the demo program (spec 6.4) on the stage-A MuJoCo model and write it for the
 browser viewer.
 
-Usage: python -m viz.record_web            -> viz/web/data.json（案1・案2 は config の既定）
-       python -m viz.record_web --plain    -> viz/web/data_plain.json（案1・案2 なし）
-       python -m viz.record_web --both     -> 両方
+Usage: python -m viz.record_web              -> viz/web/data.json（案1・案2 は config の既定）
+       python -m viz.record_web --plain      -> viz/web/data_plain.json（案1・案2 なし）
+       python -m viz.record_web --preselect  -> viz/web/data_preselect.json（予約・一斉反映の機構）
+       python -m viz.record_web --all        -> 3つとも
 Then:  python -m http.server 8772 --bind 127.0.0.1 -d viz/web   and open http://localhost:8772
 """
 from __future__ import annotations
 
+import copy
 import json
 import math
 import pathlib
@@ -16,6 +18,7 @@ import time
 import mujoco
 import numpy as np
 
+from orf.params import load_config
 from orf.sim import RevolverSim
 
 OUT = pathlib.Path(__file__).resolve().parent / "web"
@@ -35,17 +38,24 @@ def program(s: RevolverSim):
         fn()
         s.phase_log = getattr(s, "phase_log", []) + [(label, s.t - t0, np.degrees(s.q()).round(1).tolist())]
 
-    step("待機（全部OFF）", lambda: s.run_for(0.5))
+    # then= / prestage(): hints for the preselect mechanism (what the next step starts with, so
+    # that it can be staged while this one runs). They do nothing with the spec's direct latch.
+    def wait_staging(T, on):
+        s.prestage(on)
+        s.run_for(T)
+
+    step("待機（全部OFF）", lambda: wait_staging(0.5, {"MCP"}))
     step("書き込みの例：MCP を ON（逆転でノック）", lambda: s.write({"MCP"}))
-    step("MCP だけ動かす：動力モーター正転", lambda: s.run_until(+1, {"MCP": 37.5}))
+    step("MCP だけ動かす：動力モーター正転", lambda: (s.prestage(set()), s.run_until(+1, {"MCP": 37.5})))
     step("MCP だけ動かす：動力モーター逆転", lambda: s.run_until(-1, {"MCP": 0}))
     step("書き込みの例：MCP を OFF", lambda: s.write(set()))
-    step("グー：曲げる（ON → 駆動 → 着いた関節から OFF）", lambda: s.move_to({"MCP": 75, "PIP": 75, "DIP": 56.25}))
+    step("グー：曲げる（ON → 駆動 → 着いた関節から OFF）",
+         lambda: s.move_to({"MCP": 75, "PIP": 75, "DIP": 56.25}, then={"MCP", "PIP", "DIP"}))
     step("グー", lambda: s.run_for(0.4))
-    step("パー：伸ばす", lambda: s.move_to({"MCP": 0, "PIP": 0, "DIP": 0}))
-    step("パー：広げる（ABD）", lambda: s.move_to({"ABD": 18.75}))
+    step("パー：伸ばす", lambda: s.move_to({"MCP": 0, "PIP": 0, "DIP": 0}, then={"ABD"}))
+    step("パー：広げる（ABD）", lambda: s.move_to({"ABD": 18.75}, then={"MCP"}))
     step("パー", lambda: s.run_for(0.4))
-    step("指さし", lambda: s.move_to({"ABD": 0, "MCP": 18.75}))
+    step("指さし", lambda: s.move_to({"ABD": 0, "MCP": 18.75}, then={"PIP", "DIP"}))
     step("手招き：PIP・DIP を ON", lambda: s.write({"PIP", "DIP"}))
     step("手招き：動力モーターの正転・逆転だけで往復",
          lambda: s.reciprocate(["PIP", "DIP"], {"PIP": 0, "DIP": 0}, {"PIP": 75, "DIP": 56.25}, cycles=3, lead="PIP"))
@@ -55,10 +65,11 @@ def program(s: RevolverSim):
     step("トントン：OFF", lambda: s.write(set()))
     step("左右に振る：ABD の往復",
          lambda: s.reciprocate(["ABD"], {"ABD": -18.75}, {"ABD": 18.75}, cycles=3))
-    step("左右に振る：まっすぐに戻す", lambda: s.move_to({"ABD": 0, "MCP": 0}))
+    step("左右に振る：まっすぐに戻す", lambda: s.move_to({"ABD": 0, "MCP": 0}, then={"MCP", "PIP", "DIP"}))
     step("保持の準備：軽く曲げる", lambda: s.move_to({"MCP": 37.5, "PIP": 37.5, "DIP": 18.75}))
     F = s.cfg["sim"]["fingertip_load"]
-    step(f"保持：全部OFF、指先に {F:g} N（モーターは止まったまま）", lambda: s.hold_with_load(F))
+    step(f"保持：全部OFF、指先に {F:g} N（モーターは止まったまま）",
+         lambda: s.hold_with_load(F, then={"MCP", "PIP", "DIP"}))
     step("おわり：まっすぐに戻す", lambda: s.move_to({"MCP": 0, "PIP": 0, "DIP": 0}))
     step("おわり", lambda: s.run_for(0.5))
     return P
@@ -73,11 +84,14 @@ def qi(a, scale=1e4):
     return np.round(np.asarray(a, dtype=float) * scale).astype(int).ravel().tolist()
 
 
-def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json"):
+def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json", mechanism: str | None = None):
     t0 = time.time()
-    s = RevolverSim(record_fps=fps)
+    cfg = copy.deepcopy(load_config())
+    if mechanism:
+        cfg["sim"]["writer"]["mechanism"] = mechanism
+    s = RevolverSim(cfg, record_fps=fps)
     if pipeline is not None:                              # 案1・案2 を切り替える（None は config の既定）
-        s.set_pipeline(index_ahead=pipeline, press_hold=pipeline)
+        s.set_pipeline(index_ahead=pipeline, press_hold=pipeline, stage_ahead=pipeline)
     phases = program(s)
     t_sim = time.time() - t0
     m, meta = s.m, s.meta
@@ -107,7 +121,8 @@ def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json"):
                            ten=[qi(w) for w in f.tendons],
                            rpm=round(I["rpm"], 0), V=round(I["V"], 2), I=round(I["I"], 2),
                            ja=r(I["q"], 1), T=r(I["T"], 1), la=I["latch"], md=I["mode"],
-                           wd=I["wdir"], nf=I["nf"], nr=I["nr"], tu=I["tur"], ph=I["ph"], wr=I["wr"], F=round(I["F"], 2)))
+                           wd=I["wdir"], nf=I["nf"], nr=I["nr"], tu=I["tur"], ph=I["ph"], wr=I["wr"], F=round(I["F"], 2),
+                           **(dict(st=I["st"], nc=I["nc"], sa=I["sta"]) if s.pre else {})))
     sim = s.cfg["sim"]
     m_out = dict(
         fps=fps, scale=1e4, n=s.n, joints=s.names, bodies=[m.body(b).name for b in used], body_ids=used,
@@ -118,8 +133,11 @@ def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json"):
         N=meta["N"], N2=meta["N2"], G_mr=round(meta["G_mr"], 1), r_drum=meta["r_drum"], r_joint=meta["r_joint"],
         k_tendon=meta["k_tendon"], motor=s.mot.name, step_deg=round(math.degrees(s.pitch / s.out_per_joint), 2),
         load=sim["fingertip_load"], range=s.cfg["finger"]["range_deg"],
-        writer_ratio=s.writer_ratio, pipeline=dict(index_ahead=s.index_ahead, press_hold=s.press_hold),
-        knocks=s.n_rev, index_turns=s.n_fwd)
+        writer_ratio=s.writer_ratio, pipeline=dict(index_ahead=s.index_ahead, press_hold=s.press_hold,
+                                                   stage_ahead=s.stage_ahead if s.pre else None),
+        knocks=s.n_rev, index_turns=s.n_fwd, mechanism="preselect" if s.pre else "direct",
+        stations=s.S, commits=s.n_commit, early_commits=s.early_commit, g12=s.g12,
+        wait_writer_s=round(sum(s.record_dt for f in s.frames if abs(f.info["rpm"]) < 20 and f.info["wdir"] != 0), 2))
     OUT.mkdir(parents=True, exist_ok=True)
     txt = json.dumps(dict(meta=m_out, geoms=geoms, shapes=shapes, frames=frames), ensure_ascii=False,
                      separators=(",", ":"))
@@ -134,9 +152,12 @@ def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json"):
 if __name__ == "__main__":
     import sys
     if "--plain" in sys.argv:                             # 案1・案2 なし（仕様6.2の手順どおり）
-        main(pipeline=False, out="data_plain.json")
-    elif "--both" in sys.argv:
-        main(pipeline=True, out="data.json")
-        main(pipeline=False, out="data_plain.json")
+        main(pipeline=False, out="data_plain.json", mechanism="direct")
+    elif "--preselect" in sys.argv:
+        main(pipeline=True, out="data_preselect.json", mechanism="preselect")
+    elif "--all" in sys.argv:
+        main(pipeline=True, out="data.json", mechanism="direct")
+        main(pipeline=False, out="data_plain.json", mechanism="direct")
+        main(pipeline=True, out="data_preselect.json", mechanism="preselect")
     else:
         main()
