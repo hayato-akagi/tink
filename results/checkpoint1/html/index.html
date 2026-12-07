@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>回転弾倉の指 区切り1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Red+Hat+Display:wght@700&family=Red+Hat+Text:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering checkpoint report for the person who wrote the spec
+   IDEA a lab poster: the drawn cross-sections are the evidence, the numbers sit beside them
+   PICTURE the four face sections at true scale, large, under the finding
+   COLOUR oxford blue band, white paper, magenta only for the figures that answer the spec
+   TYPE Red Hat Display for titles and figures, Noto Sans JP for Japanese text
+   LAYOUT band with title, finding and key figures; sections figure full width; report in one column of tables and text */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1120);--ink:light-dark(#101828,#e6eaf2);--soft:light-dark(#475467,#a3adc2);--line:light-dark(#d9dee8,#26324a);--band:#0b1f4b;--bandink:#ffffff;--acc:light-dark(#c8104f,#ff5c8a);--panel:light-dark(#f3f5fa,#121a2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP","Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.top{background:var(--band);color:var(--bandink)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(30px,4.4vw,48px)/1.1 "Red Hat Display","Noto Sans JP",sans-serif;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+.lead{font-size:17px;max-width:62em;margin:0 0 26px;color:#dfe6f5}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:1px;background:#2a3d6b;border:1px solid #2a3d6b}
+.k{background:var(--band);padding:14px 16px}
+.k b{display:block;font:700 clamp(26px,3vw,34px)/1.1 "Red Hat Display",sans-serif;color:#ff7aa8;white-space:nowrap}
+.k b small{font-size:.55em;margin-left:3px;color:#ffd0e0}
+.k span{font-size:13.5px;color:#cfd8ee}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:6px max(5vw,16px);white-space:nowrap}
+nav a{flex:none;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px}
+nav a:hover,nav a:focus-visible{background:var(--panel);outline:2px solid var(--acc)}
+main{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 64px}
+.doc{max-width:900px}
+h2{font:700 28px/1.2 "Red Hat Display","Noto Sans JP",sans-serif;margin:48px 0 12px;padding-top:12px;border-top:2px solid var(--ink)}
+h3{font:700 19px/1.35 "Noto Sans JP",sans-serif;margin:32px 0 8px}
+p,li{max-width:46em}
+ul,ol{padding-left:1.4em}
+li{margin:3px 0}
+strong{color:var(--acc)}
+code{font:14px/1.4 ui-monospace,Menlo,monospace;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+a{color:var(--acc)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;margin:14px 0 18px;font-size:14.5px;min-width:min(100%,560px)}
+th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:7px 10px;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:7px 10px;vertical-align:top}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr:hover{background:var(--panel)}
+figure{margin:18px 0 24px;background:#fff;border:1px solid var(--line);padding:10px}
+figure img{display:block;width:100%;height:auto}
+figcaption{font-size:13.5px;color:#475467;padding:8px 4px 0}
+.hero figure{margin:0;max-width:1100px}
+.note{font-size:13.5px;color:var(--soft)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}h2{font-size:24px}.k:last-child:nth-child(odd){grid-column:1/-1}}
+@media(min-width:900px){.hero{display:grid;grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header class="band top"><div class="wrap">
+<h1>区切り1の報告：指1本なら成り立つ。判断はクラッチの後ろの減速</h1>
+<p class="lead">ON/OFF切り替えと回転弾倉型配置の指（仕様 第2版）の4章の計算と2D断面図です。仕様の寸法のままでは成り立たない点が5つあり、それぞれ代替案を付けました。下の数字は <code style="background:#1c3366;color:#fff">estimates.json</code> から取っています。</p>
+<div class="figs"><div class="k"><b>1006<small>°/s</small></b><span>関節の最高速度（減速比 55）</span></div><div class="k"><b>3.0<small>Hz</small></b><span>30°の往復を連続で（目安 3 Hz）</span></div><div class="k"><b>1.5<small>A</small></b><span>指先2Nを保持する電流（1関節、最大）</span></div><div class="k"><b>1.6<small>s</small></b><span>1関節をONにする書き込み（平均、最悪 2.6 s）</span></div><div class="k"><b>¥24.6k<small></small></b><span>指1本の部品代（サーボ構成は ¥6.9k）</span></div></div>
+</div></header>
+<nav><div class="scroll"><a href="#s0">要約</a><a href="#s1">4章の計算</a><a href="#s2">仕様どおりでは成り立たない点と、足したもの（代替案つき）</a><a href="#s3">判断が必要な点</a><a href="#s4">区切り2の進め方（上の判断のあと）</a><a href="#s5">ファイル</a></div></nav>
+<main>
+<section class="hero" style="margin-top:28px"><figure><a href="section_faces.png"><img src="section_faces.png" alt="面1（ゼネバ機構）、リングギアの面、面2（静止とノックの瞬間）。実寸、単位 mm" loading="lazy"></a><figcaption>面1（ゼネバ機構）、リングギアの面、面2（静止とノックの瞬間）。実寸、単位 mm</figcaption></figure></section>
+<div class="doc">
+<p>数値はすべて <code>python -m analysis.checkpoint1</code> の出力（<code>estimates.json</code> と各CSV、図）から取っています。設定は <code>config/*.yaml</code> にあります。値を変えて実行し直すと、数値と図が更新されます（約1分）。</p>
+<p>段付き変速機の成果物は <code>legacy/stepped_gear/</code> に移してコミットしました（作りかけだった MuJoCo モデルとブラウザ表示も含めて残してあります）。</p>
+<h2 id="s0">0. 要約</h2>
+<ul><li>
+<strong>方式は指1本で成り立つ見込みです。</strong> ただし、仕様の寸法のままでは成り立たない点が5つあり、部品を2つ足す必要があります。どれも代替案があります（2章）。
+</li><li>
+<strong>駆動の性能</strong>（動力モーター RS-540SH、全体の減速比55）
+<ul><li>
+関節の最高速度：約1000°/s
+</li><li>
+往復の目安（30°で3Hz、60°で2Hz、90°で1.5Hz）：動力モーターの正転・逆転だけで、すべて連続運転で達成できます
+</li><li>
+指先で2Nを出すときの電流：1関節で1.1〜1.5A
+</li><li>
+OFFの関節はケースの爪で止まるので、保持に電流は要りません
+</li></ul>
+</li><li>
+<strong>書き込みの時間</strong>
+<ul><li>
+目の前の1関節の切り替え：0.66秒
+</li><li>
+全部OFFから1関節をON：平均1.6秒、最悪2.6秒
+</li><li>
+全部OFFから4関節すべてON：4.9秒
+</li></ul>
+</li><li>
+<strong>一番大きな判断：ドグクラッチをドラムに直結するか（仕様どおり）、クラッチとドラムの間に1:4の減速を入れるか</strong>（1.5節、3章の判断1）
+<ul><li>
+直結では、爪の位置関係で関節が最大8.4°ずれ、向きを変えるたびのガタは4.7°です。指先2Nでは、動力のピニオンが印刷部品の強度を超えます。
+</li><li>
+1:4を入れると、ずれは最大2.1°、ガタは1.2°になり、歯車もすべて印刷で作れます。そのかわり、モジュールに減速を1段足す必要があります。
+</li></ul>
+</li><li>
+<strong>5本指はこの配置では入りません。</strong>
+<ul><li>
+5本指に増やすと、全長は約720mm、費用は約¥97,000になります。
+</li><li>
+前腕の長さの目安は250mmです。関節ごとにサーボを置く普通の構成は約¥23,500です。
+</li></ul>
+</li></ul>
+<h2 id="s1">1. 4章の計算</h2>
+<h3 id="s1-1">1.1 寸法の成立（<code>geometry_checks.csv</code>、<code>section_faces.png</code>、<code>section_side.png</code>）</h3>
+<figure><a href="section_side.png"><img src="section_side.png" alt="側面の断面（0°–180° と 45°–225°）。肘から手首まで217 mm" loading="lazy"></a><figcaption>側面の断面（0°–180° と 45°–225°）。肘から手首まで217 mm</figcaption></figure>
+<p>動く部品どうしや壁とのすきまは、0.3mm以上を合格としました。仕様の寸法では、2か所が不合格です。</p>
+<div class="scroll"><table><thead><tr><th>面</th><th>項目</th><th>すきま</th><th>判定</th></tr></thead><tbody><tr><td>面1</td><td>ピンの通り道 と 前腕の内壁（r=37）</td><td class="n">1.36 mm</td><td>合格</td></tr><tr><td>面1</td><td>駆動車の腕の先（φ3ピンを圧入し、周りに肉厚1.2） と 内壁</td><td><strong>0.16 mm</strong></td><td><strong>不合格</strong></td></tr><tr><td>面1</td><td>同上（M2ねじ＋φ3スリーブにした場合）</td><td class="n">0.66 mm</td><td>合格</td></tr><tr><td>面1</td><td>駆動車の腕の回る範囲 と 中心軸φ3</td><td class="n">2.16 mm</td><td>合格</td></tr><tr><td>面1</td><td>十字車の溝の奥 と 中心軸の穴（十字車のハブの肉厚）</td><td class="n">2.56 mm</td><td>合格</td></tr><tr><td>G1・G2</td><td>G2の歯先 と 内壁</td><td class="n">6.2 mm</td><td>合格</td></tr><tr><td>G1・G2</td><td>G1のハブ（ワンウェイAの外側）の肉厚</td><td class="n">5.75 mm</td><td>合格</td></tr><tr><td>受け渡し</td><td>中間軸の歯車の歯先 と 内壁</td><td class="n">1.0 mm</td><td>合格</td></tr><tr><td>リング</td><td>リングの外周 と 内壁</td><td class="n">0.8 mm</td><td>合格</td></tr><tr><td>リング</td><td>ピニオン と 隣の入力歯車</td><td class="n">3.9 mm</td><td>合格</td></tr><tr><td>リング</td><td>入力歯車 と 中心を通るターレットの筒</td><td class="n">6.5 mm</td><td>合格</td></tr><tr><td>面2</td><td>モジュール と 内壁</td><td class="n">1.0 mm</td><td>合格</td></tr><tr><td>面2</td><td>押し棒の先（静止時） と OFFのボタン</td><td class="n">1.41 mm</td><td>合格</td></tr><tr><td>面2</td><td>カムの肉厚（基礎円4.0、ワンウェイBの外径6.5）</td><td><strong>0.75 mm</strong>（下限1.2）</td><td><strong>不合格</strong></td></tr><tr><td>面2</td><td>同上（基礎円4.5にした場合）</td><td class="n">1.25 mm</td><td>合格</td></tr><tr><td>面2</td><td>カムの最大半径（9.0） と ターレットのカップの内側</td><td class="n">0.5 mm</td><td>合格</td></tr></tbody></table></div>
+<p>寸法から分かったこと：</p>
+<ul><li>
+<strong>十字車の中心の空き</strong>
+<ul><li>
+仕様の「溝の奥は中心から約6mm」は、ピンの中心がいちばん近づく位置（5.86mm）のことです。
+</li><li>
+溝の幅を引くと、材料は中心から4.16mmで始まります。中心の軸と軸受は、これより細くする必要があります。φ3の軸と穴3.2mmなら、肉厚2.56mmが残ります。
+</li></ul>
+</li><li>
+<strong>ターレットのつなぎ方</strong>
+<ul><li>
+駆動車の腕は、十字車の肘側の面を、中心から3.16mmのところまで回ってきます。そのため、肘側で十字車の中心を通せるのは、中心軸φ3だけです。
+</li><li>
+ターレットは、十字車の手首側の面に付けたカップ（半径9.5〜11.5mm）にしました。カップはリングギアの中心を通って面2まで延び、カムを囲み、押し棒を案内します。
+</li></ul>
+</li><li>
+<strong>歯車</strong>
+<ul><li>
+モジュール0.8で、リングは83歯（ピッチ半径33.2）、ピニオンと入力歯車は18歯（7.2）です。中心距離はちょうど26.0mmで、切り下げもありません（<code>ring_gear_sizes.csv</code>）。
+</li><li>
+モジュール1.0（66歯と14歯）は、14歯で切り下げが出るので、転位が必要です。
+</li><li>
+リングギアは軸受で支えず、5か所のかみ合いで芯を出します（浮動）。軸方向は、薄いすべり板で受けます。
+</li></ul>
+</li><li>
+<strong>軸方向の長さ：217mm。</strong> 動力モーターと遊星ギアヘッド（2.1節）を含めた長さです（<code>axial_stack.csv</code>）。前腕の長さの目安は250mmです。
+</li></ul>
+<h3 id="s1-2">1.2 書き込み係の力（<code>knock.csv</code>、<code>knock.png</code>、<code>estimates.json</code> の <code>writer</code>）</h3>
+<figure><a href="knock.png"><img src="knock.png" alt="ノック1回転のボタン位置・押し棒の力・カム軸のトルク" loading="lazy"></a><figcaption>ノック1回転のボタン位置・押し棒の力・カム軸のトルク</figcaption></figure>
+<p><strong>ラッチとベルクランク</strong></p>
+<ul><li>
+ON/OFFのボタンの差は1.5mm（OFF：13.5、ON：15.0）です。スリーブの全行程は2.2mm（爪のかみ合い1.0、反対側の爪先までのすきま1.2）なので、ベルクランクの比は1.47になります。
+</li><li>
+爪が山どうしで当たって、スリーブがケース側に入れないことがあります。このときもボタンが OFF の位置まで戻るには、ラッチの戻しばねがフォークのばねに勝つ必要があります。
+<ul><li>
+必要な戻しばねは、OFFの位置で1.32N以上です。1.5Nにしました（余裕0.18N）。
+</li></ul>
+</li><li>
+押し棒が出す力は、最大5.3〜7.7Nです。大きい値は、提案した先端のばねが縮むときです。
+</li></ul>
+<p><strong>ノックの行程の公差（仕様の値では確実に切り替わらない）</strong></p>
+<ul><li>
+押し棒の先の位置は、ターレットの径方向のガタと印刷の誤差で、±0.3mmばらつくとみました。
+</li><li>
+仕様の値（押し棒は剛体、持ち上げ量4.0、先端16.0）では、先端が15.7〜16.3mmの範囲に来ます。ハートカムは、15.8mmより奥まで押さないと切り替わりません。底は16.2mmです。
+<ul><li>
+−0.3側では、押し込みが足りず、切り替わりません。
+</li><li>
++0.3側では、底に突き当たってカムが止まります（モーターが拘束されます）。
+</li><li>
+12通りの条件のうち、確実に切り替わったのは4通り（1/3）でした。
+</li></ul>
+</li><li>
+<strong>提案：</strong> 持ち上げ量を4.5にし、押し棒の先に予圧6N・0.6mmの逃げのばねを入れます。12通りすべてで切り替わり、止まりもありませんでした。
+</li></ul>
+<p><strong>トルク</strong></p>
+<ul><li>
+カムを回すトルクは、最大22 mN·mです（提案の寸法、公差と山当たりの最悪）。戻り止めの6.6 mN·mは、持ち上げが始まる前に終わるので、重なりません。
+</li><li>
+カムの圧力角は最大23°です。押し棒の案内の効率は最低0.39で、低いですが、かみ込み（ジャム）は起きません。
+<ul><li>
+案内の長さが2mmしか取れないためです。押し棒の先をころにすると改善します。
+</li></ul>
+</li><li>
+正転（ターレットの割り出し）のトルクは、最大7.4 mN·mです。
+</li></ul>
+<p><strong>書き込みモーター</strong>（Pololu 298:1 HP 6V、エンコーダつき）</p>
+<ul><li>
+拘束トルクは392 mN·m（Pololuの外挿値）です。
+</li><li>
+このトルクは、ワンウェイBの許容トルク（60 mN·m）を大きく超えます。そのため、<strong>電流制限0.25A（39 mN·m）が必要です</strong>。
+</li><li>
+この制限でも、ノックに必要なトルクの1.78倍の余裕があります。
+</li></ul>
+<p><strong>戻り止め</strong></p>
+<ul><li>
+正転中にカムを引き連れるのに要るトルクは、2.0 mN·m以上です（ワンウェイBの空転の引きずり1.0 mN·mの2倍）。
+</li><li>
+逆転中のノックを邪魔しないのは、25 mN·m以下です。
+</li><li>
+選んだ値は6.6 mN·mです（玉φ2、半径5.5、ばね0.8N、ノッチの半角45°）。
+</li><li>
+引きずりトルクは推定値なので、実測で確かめる必要があります。
+</li></ul>
+<h3 id="s1-3">1.3 ゼネバ機構（<code>geneva.csv</code>）</h3>
+<ul><li>
+仕様の寸法（中心距離20、4溝）で、ピンの半径と十字車の半径はどちらも14.14mmです。
+</li><li>
+ターレットが回るのは、駆動車1回転のうち90°の間です。十字車の速さは、最大で駆動車の2.41倍になります。
+</li><li>
+<strong>ロックの確実さ</strong>
+<ul><li>
+ロック円盤には、ピンの側に半角37°の逃げを付けます。
+</li><li>
+凹みの全体を押さえている範囲は、1回転の59%です。駆動車の止まり位置が中央から±106°ずれても、ロックは外れません。
+</li></ul>
+</li><li>
+<strong>ターレットの位置決め誤差</strong>
+<ul><li>
+ロックのすきま0.4mm（仕様）では±1.97°です。押し棒の先で±0.41mm、ボタンの位置で±0.46mmにあたります。
+</li><li>
+ボタンの幅4mm、押し棒の幅3mmに対して、問題ない大きさです。
+</li><li>
+すきまを0.25mmにすると、±1.25°になります。
+</li></ul>
+</li><li>
+<strong>駆動車の止まり位置がずれていく問題（判断が必要）</strong>
+<ul><li>
+モーター軸を360°ずつ数えるだけでは、止まり位置がずれていきます。
+</li><li>
+正転のたびに、ワンウェイAがかみ合うまでの空き（推定2°）と歯車のガタ（1°）だけ、駆動車は360°より少なく回ります。
+</li><li>
+そのあと逆転すると、逆転止めの爪が駆動車を1歯前（30°）まで引き戻します。
+</li><li>
+正転と逆転を1組やるごとに30°ずれ、<strong>4組目でロックの範囲を外れます。</strong>
+</li><li>
+対策は2つです。どちらか、または両方を使います。
+<ol><li>
+正転を、空きより少し多く回す（空き＋3°）。計算では、20組やってもずれませんでした。ただし、空きの大きさに頼ります。
+</li><li>
+<strong>駆動車にホールスイッチの基準を付ける（推奨）。</strong> 1回転に1回の信号で、止まり位置を毎回決め直せます。仕様の「ずれたら止まって報告」も、この信号で確実にできます。
+</li></ol>
+</li></ul>
+</li></ul>
+<h3 id="s1-4">1.4 ワンウェイベアリング（<code>oneway.csv</code>）</h3>
+<p>使う製品は Schaeffler INA HF0306-KF-R です。</p>
+<ul><li>
+寸法：内径3、外径6.5、幅6mm
+</li><li>
+許容トルク：0.06 N·m（<a href="https://medias-at.schaeffler.com/en/product/rotary/rolling-and-plain-bearings/roller-clutches/drawn-cup-roller-clutch-without-bearing-arrangement/hf0306-kf-r-l564/p/407359">Schaeffler 製品ページ</a>）
+</li><li>
+末尾の -R は、外周がローレットの型です。樹脂のハウジングに圧入するためのもので、穴は外径より0.05mm小さくします。
+</li></ul>
+<div class="scroll"><table><thead><tr><th>位置</th><th>受けるもの</th><th>必要トルク</th><th>余裕</th></tr></thead><tbody><tr><td>A：G1のハブの中（層2）</td><td>正転：ターレットの割り出し</td><td class="n">7.4 mN·m</td><td>8.1倍</td></tr><tr><td>B：カムの中（面2）</td><td>逆転：ノック</td><td class="n">22 mN·m</td><td>2.7倍</td></tr><tr><td>B：押し棒が詰まったとき</td><td>電流制限0.25Aのトルク</td><td class="n">39 mN·m</td><td>1.5倍</td></tr><tr><td>B：電流制限なしで拘束したとき</td><td>モーターの拘束トルク</td><td class="n">392 mN·m</td><td>0.15倍（壊れる）</td></tr></tbody></table></div>
+<ul><li>
+<strong>軸：</strong> ころが直接軸に当たるので、焼入れ・研削した軸が要ります（φ3、SUJ2）。N20のD軸には直接使えないので、継手で焼入れ軸につなぎます。この焼入れ軸が、中心を面2のカムまで通ります。
+</li><li>
+<strong>面1には置きません</strong>（仕様どおり）。
+</li><li>
+<strong>ひと回り大きい候補：</strong> HF0406（内径4、外径8）は、許容トルク約0.35 N·mという資料があります。ただし、出典が確認できていません。外径8を入れると、カムの基礎円は5.2以上になり、押し棒の静止位置も外に出ます。
+</li></ul>
+<h3 id="s1-5">1.5 ドグクラッチのかみ合い（<code>dog_clutch.csv</code>、<code>gear_stress.csv</code>）</h3>
+<p><strong>仕様の案（フォークとスリーブの間にばね）は成り立ちます。</strong></p>
+<ul><li>
+ばね（予圧0.6N）がスリーブを押し込む時間は約2.2msです。
+</li><li>
+その間に、爪の入れる範囲が通り過ぎない相対速度は、クラッチで129 rad/sまでです。400°/sで動かすときの11 rad/sより十分速いので、動き出しの瞬間に確実にかみ込みます。
+</li></ul>
+<p><strong>爪の形と、すぐにかみ合う確率</strong></p>
+<ul><li>
+爪は12枚で、平均半径6.5mmです。歯のピッチは3.4mmで、印刷できる大きさです。
+</li><li>
+すきまはピッチの25%、歯先の面取りはピッチの15%にしました。
+</li><li>
+爪が入れる位置に来る確率は55%です。残りの45%は山どうしが当たり、少し回ってからかみ合います。
+</li></ul>
+<p><strong>仕様どおり（クラッチの出力＝ドラム）と、1:4の減速を入れた場合の比較</strong></p>
+<div class="scroll"><table><thead><tr><th></th><th>直結（仕様）</th><th>クラッチとドラムの間に1:4</th></tr></thead><tbody><tr><td>山当たりのとき、かみ合うまでに回る関節角（最悪／平均）</td><td class="n">8.4° / 1.9°</td><td class="n">2.1° / 0.47°</td></tr><tr><td>動き出しの遅れ（最悪／平均）</td><td class="n">44 ms / 14 ms</td><td class="n">22 ms / 7 ms</td></tr><tr><td>向きを変えるたびのガタ（関節角）</td><td class="n">4.7°</td><td class="n">1.2°</td></tr><tr><td>指先2Nのとき、クラッチのトルク</td><td class="n">0.12 N·m</td><td class="n">0.032 N·m</td></tr><tr><td>ピニオンの歯の曲げ応力（4関節が同時に最悪、許容15MPa）</td><td><strong>27.6 MPa（印刷では不可）</strong></td><td>7.3 MPa</td></tr><tr><td>リングの歯の曲げ応力</td><td>15.5 MPa（ほぼ上限）</td><td>4.1 MPa</td></tr></tbody></table></div>
+<ul><li>
+<strong>ONにするとき</strong>（動力モーターは止まっている）
+<ul><li>
+スリーブがケースの爪から抜けて入力の爪に入る間、出力は何ともつながりません。
+</li><li>
+関節に重力などの荷重があれば、その間に関節が上の表の角度まで動きます（落ちます）。荷重がなければ、動力モーターが回り出したときに上の表の遅れが出ます。
+</li></ul>
+</li><li>
+<strong>OFFにするとき</strong>
+<ul><li>
+スリーブが入力の爪から抜けてケースの爪に入るまで、同じように出力が空きます。
+</li></ul>
+</li><li>
+<strong>荷重がかかったままでは OFF にできません</strong>
+<ul><li>
+指先2Nの力では、爪の摩擦（直結で5.5N）がフォークのばね（0.9N）に勝ち、スリーブが抜けません。重力だけなら抜けます。
+</li><li>
+荷重を受けたまま止めたい関節は、荷重を抜いてからノックする必要があります。制御器（6.2）の手順に入れます。
+</li></ul>
+</li><li>
+爪の数（8・12・16枚）と減速（1・2・4）を変えた場合は、<code>dog_clutch.csv</code> にあります。
+</li></ul>
+<h3 id="s1-6">1.6 駆動の性能（<code>reduction_scan.csv</code>、<code>reciprocation.csv</code>、<code>reciprocation.png</code>、<code>fingertip_2N.csv</code>）</h3>
+<figure><a href="reciprocation.png"><img src="reciprocation.png" alt="往復の周波数と振れ幅（最速と連続運転、目安は★）" loading="lazy"></a><figcaption>往復の周波数と振れ幅（最速と連続運転、目安は★）</figcaption></figure>
+<p><strong>減速比の選び方</strong></p>
+<ul><li>
+4関節すべてONで、往復の目安を連続運転で満たす減速比のうち、最大のものを選びました。
+</li><li>
+全体の減速比は55（遊星ギアヘッド約1:100、受け渡しの歯車で23/42の増速）です。
+</li><li>
+関節の最高速度は約1000°/s（電源の85%の電圧で）です。
+</li></ul>
+<p><strong>往復</strong></p>
+<ul><li>
+止まった状態から止まった状態まで、最短で動かしたときの値です。電流の上限は20Aです。
+</li><li>
+「連続」は、RMS電流が5.93A以下になる場合です。
+</li></ul>
+<div class="scroll"><table><thead><tr><th>振れ幅</th><th>目安</th><th>最速（20 A）</th><th>連続</th></tr></thead><tbody><tr><td class="n">30°</td><td class="n">3.0 Hz</td><td>5.6 Hz（周期0.18 s）</td><td>3.0 Hz（0.33 s）</td></tr><tr><td class="n">60°</td><td class="n">2.0 Hz</td><td>4.0 Hz（0.25 s）</td><td>2.1 Hz（0.47 s）</td></tr><tr><td class="n">90°</td><td class="n">1.5 Hz</td><td>3.2 Hz（0.32 s）</td><td>1.75 Hz（0.57 s）</td></tr></tbody></table></div>
+<ul><li>
+1関節でも4関節でも、ほぼ同じ値です。往復の速さを決めているのは、モーターの回転子の慣性です。
+<ul><li>
+ドラムの軸から見ると、回転子は0.016 kg·m²です。指とドラムは、4関節分で5×10⁻⁵ kg·m²しかありません（約300分の1）。
+</li><li>
+540は指1本には大きすぎます。回転子の小さいモーターに変えると、往復はもっと速くなります（区切り2で比べられます）。
+</li></ul>
+</li></ul>
+<p><strong>指先2Nのときの電流</strong></p>
+<ul><li>
+1関節だけのとき：保持の電流は1.07〜1.53Aです（最大はABDで、腱の張力24N）。400°/sで動かすには約4.4Vが要ります。
+</li><li>
+4関節が同時に最悪の姿勢をとったとき：2.4Aです（上限の見積もり）。
+</li><li>
+OFFの関節はケースの爪で止まるので、電流は0です。
+</li></ul>
+<p><strong>腱の伸び</strong></p>
+<ul><li>
+条件：指先2N、片側0.25m、両側に予張力をかけた場合
+</li><li>
+関節角のずれ：ABD 3.6°、MCP 3.0°、PIP 1.6°、DIP 0.8°。重力だけなら0.2°以下です。
+</li><li>
+ドラム側のエンコーダでは見えないので、計算で補います。
+</li></ul>
+<h3 id="s1-7">1.7 書き込みの時間（<code>write_times.csv</code>）</h3>
+<p><strong>1回の動きの時間</strong></p>
+<ul><li>
+書き込みモーターは、正転1回転に0.60秒、ノック1回転に0.61秒かかります。
+</li><li>
+1回の動きのあとに、止まり待ち0.05秒を入れました。向きを変えるときは、さらに0.05秒を入れました。
+</li></ul>
+<p><strong>書き込みの計画</strong></p>
+<ul><li>
+ターレットは一方向にしか回りません。そこで、切り替える関節を、今の向きから回る順に訪ねます。
+</li><li>
+正転の回数は、いちばん遠い関節までの数になります。これが最小です（テストで全通りを確認）。
+</li></ul>
+<div class="scroll"><table><thead><tr><th>書き込み</th><th>平均</th><th>最悪</th><th>正転の回数（平均）</th><th>ノック</th></tr></thead><tbody><tr><td>目の前の1関節を切り替え</td><td class="n">0.66 s</td><td class="n">0.66 s</td><td class="n">0</td><td class="n">1</td></tr><tr><td>全部OFFから1関節をON</td><td class="n">1.64 s</td><td class="n">2.57 s</td><td class="n">1.5</td><td class="n">1</td></tr><tr><td>全部OFFから2関節をON</td><td class="n">2.92 s</td><td class="n">3.38 s</td><td class="n">2.3</td><td class="n">2</td></tr><tr><td>全部OFFから4関節すべてON</td><td class="n">4.89 s</td><td class="n">4.89 s</td><td class="n">3</td><td class="n">4</td></tr><tr><td>ONの1関節をOFFにして別の1関節をON</td><td class="n">2.92 s</td><td class="n">3.38 s</td><td class="n">2.3</td><td class="n">2</td></tr><tr><td>どの状態からどの状態へも</td><td class="n">2.80 s</td><td class="n">4.89 s</td><td class="n">2.1</td><td class="n">2</td></tr></tbody></table></div>
+<ul><li>
+このほか、動き出しでクラッチがかみ合うまでの遅れ（最大44ms）があります。
+</li><li>
+書き込みモーターを速いもの（例：Pololu の 150:1、約200rpm）に変えると、時間はほぼ半分になります。ただし、トルクの余裕も半分になります。
+</li></ul>
+<h3 id="s1-8">1.8 部品表と費用（<code>bom.csv</code>、価格は概算）</h3>
+<div class="scroll"><table><thead><tr><th></th><th>指1本</th><th>5本指</th></tr></thead><tbody><tr><td>この方式</td><td>約¥24,600、約560 g、電気部品12点</td><td>約¥96,700、電気部品42点、<strong>全長約720mm</strong></td></tr><tr><td>関節ごとにサーボ（MG996R、PCA9685、電源）</td><td class="n">約¥6,900</td><td class="n">約¥23,500</td></tr></tbody></table></div>
+<ul><li>
+<strong>費用の大きな項目</strong>
+<ul><li>
+書き込みモーター（エンコーダつき、¥4,500）
+</li><li>
+軸受30個（¥4,500）
+</li><li>
+遊星ギアヘッド（¥3,000）
+</li><li>
+焼入れ軸（¥3,000）
+</li></ul>
+</li><li>
+<strong>5本指にするには、配置を変える必要があります</strong>
+<ul><li>
+動力モーターは1個で足ります。ただし、指ごとに書き込み係とモジュール4個の組（長さ123mm）が要ります。
+</li><li>
+前腕の円周には、直径20mmのモジュールが8個までしか並びません。そのため、1組に20個を並べることもできません。
+</li><li>
+案：2段のリング（1段に8個）と、軸方向にも動くターレット。書き込みは遅くなります。
+</li></ul>
+</li></ul>
+<h2 id="s2">2. 仕様どおりでは成り立たない点と、足したもの（代替案つき）</h2>
+<ol><li>
+<strong>動力モーターの置き場所と減速（仕様に記載なし。足しました）</strong>
+<ul><li>
+540（φ35.8）は、r=26の位置には入りません。中心に置くしかありません。
+</li><li>
+中心から r=26 の中間軸へ渡す歯車は、壁に当たらないように、中間軸側を小さく（半径9.2）するしかありません。そのため、この段は増速になります。
+</li><li>
+減速は、モーターに付けた遊星ギアヘッド（φ36、約1:100、長さ約30mm）で取ります。
+</li><li>
+代替案：回転子の小さいギアモーター（φ25級）を中心に置く。往復が速くなり、短くなります。
+</li></ul>
+</li><li>
+<strong>駆動車のピンの付け方</strong>
+<ul><li>
+φ3ピンの圧入では、腕の先が壁まで0.16mmしかありません。
+</li><li>
+案：M2ねじにφ3のスリーブ（ころ）をかぶせる。0.66mm空き、ピンの摩擦も減ります。
+</li><li>
+別案：中心距離を19mmにする（十字車も小さくなる）。
+</li></ul>
+</li><li>
+<strong>カムの基礎円</strong>
+<ul><li>
+仕様の4.0では、ワンウェイB（外径6.5）の周りの肉厚が0.75mmです。
+</li><li>
+案：4.5に増やす（肉厚1.25mm）。
+</li></ul>
+</li><li>
+<strong>ノックの行程</strong>
+<ul><li>
+剛体の押し棒・持ち上げ量4.0では、±0.3mmの公差で、押し込み不足か突き当たりが起きます。
+</li><li>
+案：持ち上げ量4.5と、押し棒の先の逃げばね（予圧6N、0.6mm）。
+</li><li>
+これに合わせて、ターレットのカップは半径9.5〜11.5mmになります。押し棒の静止時の先端（12mm）は変えません。
+</li></ul>
+</li><li>
+<strong>駆動車の基準センサー（足しました）</strong>
+<ul><li>
+モーター軸の回転を数えるだけでは、逆転止めとワンウェイAの空きのせいで、止まり位置がずれていきます（1.3節）。
+</li><li>
+駆動車にホールスイッチを付けます（約¥200）。
+</li></ul>
+</li><li>
+<strong>ワンウェイBを守る電流制限</strong>
+<ul><li>
+書き込みモーターは0.25Aで制限します。拘束すると、ワンウェイBの許容トルクの6.5倍が出てしまうためです。
+</li></ul>
+</li><li>
+<strong>荷重がかかったままではOFFにできない</strong>
+<ul><li>
+指先2Nでは、爪の摩擦でスリーブが抜けません（1.5節）。手順で避けます。
+</li></ul>
+</li></ol>
+<h2 id="s3">3. 判断が必要な点</h2>
+<ol><li>
+<strong>ドグクラッチとドラムの間の減速（N2）</strong>
+<ul><li>
+推奨は N2 = 4 です。関節のずれとガタが1/4になり、動力側の歯車がすべて印刷で作れます。
+</li><li>
+そのかわり、ドラムの中に遊星を1段足します（モジュール0.5、外径約21mm、面6の層）。モジュール0.5の印刷歯車は、ノズル0.4mmでは歯形が粗くなるので、試し刷りが要ります。
+</li><li>
+仕様どおり（N2 = 1）で進める場合は、次のようになります。
+<ul><li>
+ピニオンは真鍮の市販品にし、リングの歯幅は8mm以上にします。
+</li><li>
+関節のずれ（最大8.4°）とガタ（4.7°）は、ドラムのエンコーダで見ながら、制御で補います。
+</li></ul>
+</li></ul>
+</li><li>
+<strong>上の2章の1〜4の寸法変更</strong>を受け入れてよいか
+<ul><li>
+1 遊星ギアヘッド
+</li><li>
+2 M2ねじのピン
+</li><li>
+3 基礎円4.5
+</li><li>
+4 持ち上げ量4.5と先端のばね
+</li></ul>
+</li><li>
+<strong>ロックのすきま</strong>
+<ul><li>
+0.4mm（仕様）のままにするか、0.25mmに詰めるか。0.25mmなら、ターレットの誤差は±1.97°から±1.25°になります。
+</li><li>
+印刷の精度しだいなので、区切り2の段階Bで両方を試すことを提案します。
+</li></ul>
+</li><li>
+<strong>動力モーター</strong>
+<ul><li>
+540のまま進めるか、回転子の小さいモーターと比べるか。
+</li></ul>
+</li></ol>
+<h2 id="s4">4. 区切り2の進め方（上の判断のあと）</h2>
+<ul><li>
+書き込み係（面1・面2）と1モジュールのCAD（build123d）を作ります。
+</li><li>
+段階AのMuJoCoモデルで、「書き込み → ON → 駆動 → OFF」を3Dで動かします。
+</li><li>
+N2は設定で切り替えられるようにし、判断1の結果を設定ファイルに入れます。
+</li></ul>
+<h2 id="s5">ファイル</h2>
+<div class="scroll"><table><thead><tr><th>ファイル</th><th>内容</th></tr></thead><tbody><tr><td><code>section_faces.png</code></td><td>面1、リングの面、面2（静止とノックの瞬間）</td></tr><tr><td><code>section_side.png</code></td><td>側面の断面（0°–180° と 45°–225°）</td></tr><tr><td><code>geometry_checks.csv</code>、<code>axial_stack.csv</code>、<code>ring_gear_sizes.csv</code></td><td>寸法の成立</td></tr><tr><td><code>knock.csv</code>、<code>knock.png</code></td><td>ノックの力・トルク・行程の公差</td></tr><tr><td><code>geneva.csv</code></td><td>ロックのガタ、逃げ、止まり位置の許容</td></tr><tr><td><code>oneway.csv</code></td><td>ワンウェイベアリングの余裕</td></tr><tr><td><code>dog_clutch.csv</code>、<code>gear_stress.csv</code></td><td>クラッチのかみ合い、歯の強度</td></tr><tr><td><code>reduction_scan.csv</code>、<code>reciprocation.csv</code>、<code>reciprocation.png</code>、<code>fingertip_2N.csv</code></td><td>駆動の性能</td></tr><tr><td><code>write_times.csv</code></td><td>書き込みの時間</td></tr><tr><td><code>bom.csv</code></td><td>部品表と費用</td></tr><tr><td><code>estimates.json</code></td><td>上の数値のまとめ</td></tr></tbody></table></div>
+<p class="note">このページは <code>python -m viz.report_html</code> で REPORT.md と結果から作り直せます。図をクリックすると原寸で開きます。</p>
+</div></main></body></html>

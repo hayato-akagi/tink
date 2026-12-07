@@ -35,3 +35,13 @@ uv venv .venv && uv pip install -p .venv -e ".[sim,dev]"
 .venv/bin/python -m analysis.checkpoint1     # -> results/checkpoint1/*.csv, *.png, estimates.json（約1分）
 .venv/bin/python -m pytest -q
 ```
+
+## ブラウザで見る（区切り1の報告）
+
+```
+.venv/bin/python -m viz.report_html                                          # -> results/checkpoint1/html/
+.venv/bin/python -m http.server 8771 --bind 127.0.0.1 -d results/checkpoint1/html   # http://localhost:8771 を開く
+```
+
+- `REPORT.md`、図、`estimates.json` からページを作り直します。計算をやり直したら、もう一度実行します。
+- VSCode のリモート接続で動かしているときは、ポート 8771 を転送します。フォントは Google Fonts から読み込みます。
