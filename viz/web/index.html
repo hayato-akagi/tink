@@ -6,6 +6,7 @@
 <title>ON/OFF切り替えと回転弾倉型配置の指 3D再生</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#9a9a9a);--line:light-dark(#dcdcdc,#2b2b2b);--panel:light-dark(#f4f4f4,#171717);--accent:#d8462a;--scene:light-dark(#e9ebee,#15171a);--on:#1f9d4c;--pw:#e07a10;--wr:#2a5bd7;--ten:#1d2f7a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Noto Sans JP",sans-serif}
 header{padding:16px max(3vw,16px) 10px;border-top:6px solid var(--ink)}
@@ -106,7 +107,13 @@ const clip = {y:false, x:null};
 
 async function load() {
   if (window.DATA) D = window.DATA;
-  else { const r = await fetch('data.json'); if (!r.ok) throw new Error(r.status); D = await r.json(); }
+  else {
+    const r = await fetch('data.json'); if (!r.ok) throw new Error(r.status);
+    const rd = r.body.getReader(), parts = []; let n = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); n += value.length;
+      document.getElementById('load').textContent = `記録を読み込み中… ${(n / 1e6).toFixed(1)} MB`; }
+    D = JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+  }
   S = 1 / D.meta.scale;
   document.getElementById('load').remove();
   build(); buildUI();
