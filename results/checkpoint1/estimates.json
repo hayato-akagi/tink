@@ -57,22 +57,22 @@
   "return_margin_N": 0.18,
   "F_rod_max_N": 7.7,
   "T_knock_peak_mNm": 22.00102,
-  "T_forward_peak_mNm": 7.36354,
-  "motor_stall_mNm": 392.0,
-  "motor_T_at_limit_mNm": 39.2,
-  "current_limit_A": 0.25,
+  "T_forward_peak_mNm": 34.75268,
+  "motor_stall_mNm": 166.7,
+  "motor_T_at_limit_mNm": 44.45333,
+  "current_limit_A": 0.5,
   "oneway_Md_mNm": 60.0,
-  "margin_knock_vs_limit": 1.78174,
+  "margin_knock_vs_limit": 2.02051,
   "margin_knock_vs_oneway": 2.72715,
   "detent_T_mNm": 6.6,
   "detent_window_mNm": [
    2.0,
-   25.13333
+   28.63556
   ],
   "detent_ok": true,
   "detent_overlaps_rise": false,
-  "t_forward_rev_s": 0.6046,
-  "t_knock_rev_s": 0.60678,
+  "t_forward_rev_s": 0.20761,
+  "t_knock_rev_s": 0.1989,
   "spec_design_switch_rate": 0.33333,
   "spec_design_stalls": 4,
   "proposed_switch_rate": 1.0,
@@ -84,9 +84,9 @@
   {
    "position": "A（G1の中、層2）",
    "carries": "正転：ターレットの割り出し",
-   "T_req_mNm": 7.36354,
+   "T_req_mNm": 34.75268,
    "Md_mNm": 60.0,
-   "margin": 8.14825
+   "margin": 1.72649
   },
   {
    "position": "B（カムの中、面2）",
@@ -98,22 +98,22 @@
   {
    "position": "B（拘束時）",
    "carries": "押し棒が詰まったとき：電流制限のトルク",
-   "T_req_mNm": 39.2,
+   "T_req_mNm": 44.45333,
    "Md_mNm": 60.0,
-   "margin": 1.53061
+   "margin": 1.34973
   },
   {
    "position": "B（電流制限なしで拘束）",
    "carries": "モーターの拘束トルク",
-   "T_req_mNm": 392.0,
+   "T_req_mNm": 166.7,
    "Md_mNm": 60.0,
-   "margin": 0.15306
+   "margin": 0.35993
   }
  ],
  "drive": {
   "N_total": 55,
-  "N1": 55.0,
-  "N2": 1,
+  "N1": 13.75,
+  "N2": 4,
   "motor": "Mabuchi RS-540SH-5045",
   "joint_speed_deg_s": 1005.98736,
   "joint_speed_1_deg_s": 1008.13368,
@@ -122,79 +122,79 @@
     "case": "1関節（MCP）",
     "amplitude_deg": 30,
     "target_Hz": 3.0,
-    "f_max_Hz": 5.64885,
-    "period_max_s": 0.17703,
-    "I_rms_max_A": 19.84991,
+    "f_max_Hz": 5.64817,
+    "period_max_s": 0.17705,
+    "I_rms_max_A": 19.85226,
     "I_peak_A": 20.0,
-    "f_cont_Hz": 3.03933,
-    "period_cont_s": 0.32902,
+    "f_cont_Hz": 3.03617,
+    "period_cont_s": 0.32936,
     "meets_target_cont": true,
-    "burst_s_at_max": 14.75425
+    "burst_s_at_max": 14.7506
    },
    {
     "case": "1関節（MCP）",
     "amplitude_deg": 60,
     "target_Hz": 2.0,
-    "f_max_Hz": 3.95512,
-    "period_max_s": 0.25284,
-    "I_rms_max_A": 18.77673,
+    "f_max_Hz": 3.95387,
+    "period_max_s": 0.25292,
+    "I_rms_max_A": 18.78227,
     "I_peak_A": 20.0,
-    "f_cont_Hz": 2.14857,
-    "period_cont_s": 0.46543,
+    "f_cont_Hz": 2.14699,
+    "period_cont_s": 0.46577,
     "meets_target_cont": true,
-    "burst_s_at_max": 16.58325
+    "burst_s_at_max": 16.57292
    },
    {
     "case": "1関節（MCP）",
     "amplitude_deg": 90,
     "target_Hz": 1.5,
-    "f_max_Hz": 3.17397,
-    "period_max_s": 0.31506,
-    "I_rms_max_A": 17.66309,
+    "f_max_Hz": 3.17018,
+    "period_max_s": 0.31544,
+    "I_rms_max_A": 17.66537,
     "I_peak_A": 20.0,
-    "f_cont_Hz": 1.75451,
-    "period_cont_s": 0.56996,
+    "f_cont_Hz": 1.75241,
+    "period_cont_s": 0.57064,
     "meets_target_cont": true,
-    "burst_s_at_max": 18.87421
+    "burst_s_at_max": 18.86903
    },
    {
     "case": "4関節すべて",
     "amplitude_deg": 30,
     "target_Hz": 3.0,
-    "f_max_Hz": 5.65294,
-    "period_max_s": 0.1769,
-    "I_rms_max_A": 19.85389,
+    "f_max_Hz": 5.64114,
+    "period_max_s": 0.17727,
+    "I_rms_max_A": 19.85311,
     "I_peak_A": 20.0,
-    "f_cont_Hz": 3.02993,
-    "period_cont_s": 0.33004,
+    "f_cont_Hz": 3.02682,
+    "period_cont_s": 0.33038,
     "meets_target_cont": true,
-    "burst_s_at_max": 14.74805
+    "burst_s_at_max": 14.74928
    },
    {
     "case": "4関節すべて",
     "amplitude_deg": 60,
     "target_Hz": 2.0,
-    "f_max_Hz": 3.9497,
-    "period_max_s": 0.25318,
-    "I_rms_max_A": 18.77678,
+    "f_max_Hz": 3.94845,
+    "period_max_s": 0.25326,
+    "I_rms_max_A": 18.78233,
     "I_peak_A": 20.0,
-    "f_cont_Hz": 2.14189,
-    "period_cont_s": 0.46688,
+    "f_cont_Hz": 2.14033,
+    "period_cont_s": 0.46722,
     "meets_target_cont": true,
-    "burst_s_at_max": 16.58314
+    "burst_s_at_max": 16.57282
    },
    {
     "case": "4関節すべて",
     "amplitude_deg": 90,
     "target_Hz": 1.5,
-    "f_max_Hz": 3.16908,
-    "period_max_s": 0.31555,
-    "I_rms_max_A": 17.66143,
+    "f_max_Hz": 3.16781,
+    "period_max_s": 0.31568,
+    "I_rms_max_A": 17.66823,
     "I_peak_A": 20.0,
-    "f_cont_Hz": 1.74887,
-    "period_cont_s": 0.5718,
+    "f_cont_Hz": 1.74783,
+    "period_cont_s": 0.57214,
     "meets_target_cont": true,
-    "burst_s_at_max": 18.87798
+    "burst_s_at_max": 18.86256
    }
   ],
   "fingertip": [
@@ -242,31 +242,31 @@
    0.76736
   ],
   "J_rotor_at_drum": 0.01633,
-  "J_load_at_drum_all4": 5e-05
+  "J_load_at_drum_all4": 8e-05
  },
  "dog": {
   "base": {
    "teeth": 12,
-   "N2": 1,
+   "N2": 4,
    "pitch_deg": 30.0,
    "p_immediate": 0.55,
    "free_max_deg": 13.5,
    "free_mean_deg": 3.0375,
-   "joint_max_deg": 8.4375,
-   "joint_mean_deg": 1.89844,
-   "backlash_joint_deg": 4.6875,
+   "joint_max_deg": 2.10937,
+   "joint_mean_deg": 0.47461,
+   "backlash_joint_deg": 1.17188,
    "t_snap_ms": 2.23607,
    "w_catch": 128.78827,
-   "w_run": 11.17011,
+   "w_run": 44.68043,
    "catches_at_speed": true,
    "t_delay_jog_ms": 3.65902,
-   "T_clutch_2N": 0.12,
-   "F_tooth_2N": 18.46154,
+   "T_clutch_2N": 0.03158,
+   "F_tooth_2N": 4.8583,
    "can_shift_under_2N": false,
-   "T_clutch_grav": 0.00447,
+   "T_clutch_grav": 0.00118,
    "can_shift_under_grav": true,
-   "t_delay_start_ms": 44.3693,
-   "t_delay_start_mean_ms": 14.11823
+   "t_delay_start_ms": 22.20232,
+   "t_delay_start_mean_ms": 7.06474
   },
   "alt_N2_4": {
    "teeth": 12,
@@ -288,8 +288,8 @@
    "can_shift_under_2N": false,
    "T_clutch_grav": 0.00118,
    "can_shift_under_grav": true,
-   "t_delay_start_ms": 22.18465,
-   "t_delay_start_mean_ms": 7.05911
+   "t_delay_start_ms": 22.20232,
+   "t_delay_start_mean_ms": 7.06474
   },
   "gears": [
    {
@@ -337,57 +337,57 @@
   ]
  },
  "write": {
-  "t_forward_rev_s": 0.6046,
-  "t_knock_s": 0.60678,
-  "jog_ms": 44.3693,
+  "t_forward_rev_s": 0.20761,
+  "t_knock_s": 0.1989,
+  "jog_ms": 22.20232,
   "patterns": [
    {
     "pattern": "目の前の1関節を切り替え",
-    "mean_s": 0.65678,
-    "max_s": 0.65678,
+    "mean_s": 0.2489,
+    "max_s": 0.2489,
     "mean_forward_turns": 0.0,
     "knocks": 1.0,
-    "plus_engage_jog_max_s": 0.70115
+    "plus_engage_jog_max_s": 0.2711
    },
    {
     "pattern": "1関節をON（全部OFFから、ターレットの向きはどこでも）",
-    "mean_s": 1.63868,
-    "max_s": 2.57058,
+    "mean_s": 0.63531,
+    "max_s": 0.97172,
     "mean_forward_turns": 1.5,
     "knocks": 1.0,
-    "plus_engage_jog_max_s": 2.61494
+    "plus_engage_jog_max_s": 0.99392
    },
    {
     "pattern": "2関節をON（全部OFFから）",
-    "mean_s": 2.92429,
-    "max_s": 3.37735,
+    "mean_s": 1.18221,
+    "max_s": 1.37062,
     "mean_forward_turns": 2.33333,
     "knocks": 2.0,
-    "plus_engage_jog_max_s": 3.42172
+    "plus_engage_jog_max_s": 1.39282
    },
    {
     "pattern": "4関節すべてON（全部OFFから）",
-    "mean_s": 4.89091,
-    "max_s": 4.89091,
+    "mean_s": 2.06842,
+    "max_s": 2.06842,
     "mean_forward_turns": 3.0,
     "knocks": 4.0,
-    "plus_engage_jog_max_s": 4.93528
+    "plus_engage_jog_max_s": 2.09062
    },
    {
     "pattern": "ONの1関節をOFFにして別の1関節をON",
-    "mean_s": 2.92429,
-    "max_s": 3.37735,
+    "mean_s": 1.18221,
+    "max_s": 1.37062,
     "mean_forward_turns": 2.33333,
     "knocks": 2.0,
-    "plus_engage_jog_max_s": 3.42172
+    "plus_engage_jog_max_s": 1.39282
    },
    {
     "pattern": "どの状態からどの状態へも（平均と最悪）",
-    "mean_s": 2.80145,
-    "max_s": 4.89091,
+    "mean_s": 1.14209,
+    "max_s": 2.06842,
     "mean_forward_turns": 2.125,
     "knocks": 2.0,
-    "plus_engage_jog_max_s": 4.93528
+    "plus_engage_jog_max_s": 2.09062
    }
   ]
  },

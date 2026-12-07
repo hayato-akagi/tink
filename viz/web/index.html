@@ -28,6 +28,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;border-top:1px solid
 .tag.p{background:var(--pw)}
 .load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
 .bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px max(3vw,16px);border-top:1px solid var(--line)}
+.bar .lbl{font-size:13px;color:var(--mute)}
 .bar label{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
 button{font:600 13px system-ui,sans-serif;min-height:38px;padding:0 11px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -73,6 +74,11 @@ ol li.now{color:var(--accent);font-weight:700}
       <input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
     </div>
     <div class="bar"><span id="views"></span></div>
+    <div class="bar"><span class="lbl">書き込みの工夫（案1：先回りの割り出し、案2：押し込んで待つ）</span>
+      <button id="ds-pipe" aria-pressed="true">あり</button>
+      <button id="ds-plain" aria-pressed="false">なし（仕様6.2の手順どおり）</button>
+      <span class="lbl" id="dsinfo"></span>
+    </div>
     <div class="bar">
       <button id="tg-case" aria-pressed="true">前腕のケース</button>
       <button id="tg-cut" aria-pressed="false">縦に半分切る</button>
@@ -118,9 +124,11 @@ async function load() {
     D = JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
   }
   S = 1 / D.meta.scale;
+  cache.first = {frames: D.frames, meta: D.meta};
   document.getElementById('load').remove();
   build(); buildUI();
-  const q = new URLSearchParams(location.search);       // ?t=秒&v=視点&pause=1（静止画の確認用）
+  const q = new URLSearchParams(location.search);       // ?t=秒&v=視点&pause=1&ds=plain（静止画の確認用）
+  if (q.get('ds') === 'plain') await switchData('data_plain.json', 'ds-plain');
   if (q.has('v')) setView(q.get('v'));
   if (q.has('t')) tSim = +q.get('t');
   if (q.has('pause')) document.getElementById('play').click();
@@ -348,16 +356,46 @@ function buildUI() {
     J.insertAdjacentHTML('beforeend', `<div class="jt"><span>${n}</span><span class="chip" id="chip${j}">–</span><span class="md" id="md${j}">–</span><div class="meter"><i id="bar${j}"></i></div><span class="n" id="ang${j}">–</span></div>`);
     T.insertAdjacentHTML('beforeend', `<div class="tt"><span>${n}</span><div class="meter"><i id="tb${j}" style="background:var(--ten)"></i></div><span class="n" id="tn${j}">–</span></div>`);
   });
+  document.getElementById('ds-pipe').onclick = () => switchData('data.json', 'ds-pipe');
+  document.getElementById('ds-plain').onclick = () => switchData('data_plain.json', 'ds-plain');
+  fillMeta();
+}
+
+// phase list and notes for the recording in D (also after switching recordings)
+function fillMeta() {
   const P = document.getElementById('phases'), starts = {};
+  P.textContent = '';
   D.frames.forEach(f => { if (!(f.ph in starts)) starts[f.ph] = f.t; });
   D.meta.phases.forEach(p => { const li = document.createElement('li'); li.textContent = p; li.dataset.p = p;
     li.onclick = () => { tSim = starts[p] ?? 0; }; P.appendChild(li); });
   const m = D.meta;
+  const pl = m.pipeline || {};
+  document.getElementById('dsinfo').textContent =
+    `この記録：全体 ${m.duration.toFixed(1)} 秒、ノック ${m.knocks ?? '–'} 回、割り出し ${m.index_turns ?? '–'} 回`;
   document.getElementById('meta').textContent =
-    `動力：${m.motor}、モーター／リング ${m.G_mr}（減速 ${m.N}）、クラッチの後の減速 N2 = ${m.N2}（仕様どおり）。` +
-    `ケースの爪は12枚なので、OFFのときの関節の止まり位置は ${m.step_deg}° おきです（制御はドラムの角度を見て、この位置で止めます）。` +
+    `動力：${m.motor}、モーター／リング ${m.G_mr}（減速 ${m.N}）、クラッチの後の減速 N2 = ${m.N2}。` +
+    `書き込みモーターの減速比 ${m.writer_ratio ?? '–'}:1、案1 ${pl.index_ahead ? 'あり' : 'なし'}・案2 ${pl.press_hold ? 'あり' : 'なし'}。` +
+    `ケースの爪は12本のピンなので、OFFのときの関節の止まり位置は ${m.step_deg}° おきです（制御はクラッチの出力の角度を見て、この位置で止めます）。` +
     `腱は直列のばね（${(m.k_tendon/1000).toFixed(1)} kN/m）、予張力3 N。保持の場面では、全部OFFで指先に ${m.load} N をかけます。` +
     `形は区切り1の寸法の仮のもの（CADは区切り2）。ドラムの巻き取りは、ドラムの回転に比例して動くすべり子で表しています。`;
+}
+
+const cache = {};
+async function switchData(file, id) {
+  document.querySelectorAll('#ds-pipe,#ds-plain').forEach(b => b.setAttribute('aria-pressed', b.id === id));
+  const info = document.getElementById('dsinfo');
+  if (!cache[file]) {
+    if (file === 'data.json' && cache.first) cache[file] = cache.first;
+    else {
+      info.textContent = '読み込み中…';
+      const r = await fetch(file); if (!r.ok) { info.textContent = '読み込みに失敗しました：' + r.status; return; }
+      cache[file] = await r.json();
+    }
+  }
+  const X = cache[file];
+  D.frames = X.frames; D.meta = X.meta;
+  tSim = 0; frameIdx = -1;
+  fillMeta();
 }
 
 const v3 = new THREE.Vector3();

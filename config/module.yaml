@@ -19,6 +19,9 @@ pinion_and_input:           # 動力のピニオンとモジュールの入力�
   bearing_torque: 1.0e-3    # 入力軸の軸受の摩擦 [N·m]（推定）
 
 dog_clutch:
+  type: pin                 # 2026-12-08 採用：爪は鋼の平行ピン（印刷した爪は積層の向きで折れやすいため）。スリーブ側は溝
+  pin_diameter: 1.5         # [mm] 平行ピン（parts.dog_pin）。先端は丸め（面取りの代わり）
+  pin_length: 5.0           # [mm] うち約2 mm を樹脂に圧入
   teeth: 12                 # 爪の数（印刷できる大きさ：平均半径6.5で歯のピッチ3.4 mm）
   teeth_scan: [8, 12, 16]
   mean_radius: 6.5
@@ -46,7 +49,7 @@ bellcrank:                  # ボタンの径方向の動き -> スリーブの�
 
 drum:
   radius: 5.0               # 巻き取りドラム半径（腱0.5mm、D/d = 20）
-  post_reduction: 1         # 仕様どおりは 1（クラッチの出力 = ドラム）。REPORT 1.5 で 4 を比較
+  post_reduction: 4         # クラッチとドラムの間の減速 N2。仕様は 1。2026-12-08 に 4 を採用（REPORT 1.5、3章の判断1）
   post_reduction_scan: [1, 2, 4]
   J: 1.0e-6                 # ドラムと出力軸 [kg·m²]（推定）
   bearing_torque: 2.0e-3    # ドラム軸の摩擦 [N·m]（推定）

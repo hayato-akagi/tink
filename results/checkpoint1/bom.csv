@@ -1,5 +1,5 @@
 item,kind,qty_1finger,qty_5fingers,unit_jpy,cost_1finger,cost_5fingers
-書き込みモーター Pololu 298:1 Micro Metal Gearmotor HP 6V with 12 CPR Encoder（#5172）,電気,1,5,4500,4500,22500
+書き込みモーター Pololu 100:1 Micro Metal Gearmotor HP 6V with 12 CPR Encoder（#5164）,電気,1,5,4500,4500,22500
 書き込みモーターのドライバ TI DRV8833 モジュール（電流制限つき）,電気,1,5,500,500,2500
 ワンウェイベアリング Schaeffler INA HF0306-KF-R,機械,2,10,900,1800,9000
 ドラム軸の磁気エンコーダ ams AS5600,電気,4,20,400,1600,8000

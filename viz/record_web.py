@@ -1,7 +1,9 @@
 """Run the demo program (spec 6.4) on the stage-A MuJoCo model and write it for the
 browser viewer.
 
-Usage: python -m viz.record_web            -> viz/web/data.json
+Usage: python -m viz.record_web            -> viz/web/data.json（案1・案2 は config の既定）
+       python -m viz.record_web --plain    -> viz/web/data_plain.json（案1・案2 なし）
+       python -m viz.record_web --both     -> 両方
 Then:  python -m http.server 8772 --bind 127.0.0.1 -d viz/web   and open http://localhost:8772
 """
 from __future__ import annotations
@@ -71,9 +73,11 @@ def qi(a, scale=1e4):
     return np.round(np.asarray(a, dtype=float) * scale).astype(int).ravel().tolist()
 
 
-def main(fps: int = 30):
+def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json"):
     t0 = time.time()
     s = RevolverSim(record_fps=fps)
+    if pipeline is not None:                              # 案1・案2 を切り替える（None は config の既定）
+        s.set_pipeline(index_ahead=pipeline, press_hold=pipeline)
     phases = program(s)
     t_sim = time.time() - t0
     m, meta = s.m, s.meta
@@ -113,17 +117,26 @@ def main(fps: int = 30):
         x_layers={k: [round(a, 5), round(b, 5)] for k, (a, b) in meta["layers"].items()},
         N=meta["N"], N2=meta["N2"], G_mr=round(meta["G_mr"], 1), r_drum=meta["r_drum"], r_joint=meta["r_joint"],
         k_tendon=meta["k_tendon"], motor=s.mot.name, step_deg=round(math.degrees(s.pitch / s.out_per_joint), 2),
-        load=sim["fingertip_load"], range=s.cfg["finger"]["range_deg"])
+        load=sim["fingertip_load"], range=s.cfg["finger"]["range_deg"],
+        writer_ratio=s.writer_ratio, pipeline=dict(index_ahead=s.index_ahead, press_hold=s.press_hold),
+        knocks=s.n_rev, index_turns=s.n_fwd)
     OUT.mkdir(parents=True, exist_ok=True)
     txt = json.dumps(dict(meta=m_out, geoms=geoms, shapes=shapes, frames=frames), ensure_ascii=False,
                      separators=(",", ":"))
-    (OUT / "data.json").write_text(txt)
+    (OUT / out).write_text(txt)
     print(f"{len(frames)} frames, {s.frames[-1].t:.1f} s simulated in {t_sim:.1f} s, "
-          f"{len(txt) / 1e6:.1f} MB -> {OUT / 'data.json'}")
+          f"{len(txt) / 1e6:.1f} MB -> {OUT / out}")
     print("max tendon tension %.1f N, max |I| %.1f A, knocks %d, index turns %d" % (
         max(max(f.info["T"]) for f in s.frames), max(abs(f.info["I"]) for f in s.frames), s.n_rev, s.n_fwd))
     print("final q", np.round(np.degrees(s.q()), 2))
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if "--plain" in sys.argv:                             # 案1・案2 なし（仕様6.2の手順どおり）
+        main(pipeline=False, out="data_plain.json")
+    elif "--both" in sys.argv:
+        main(pipeline=True, out="data.json")
+        main(pipeline=False, out="data_plain.json")
+    else:
+        main()

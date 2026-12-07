@@ -41,16 +41,16 @@ power_driver:
 supply:
   V_max: 12.0
 
-writer_motor:               # 書き込みモーター（N20クラス、100 rpm）
-  model: "Pololu 298:1 Micro Metal Gearmotor HP 6V with 12 CPR Encoder（#5172）"
-  source: "Pololu #994/#5172 仕様ページ（https://www.pololu.com/product/994/specs, https://www.pololu.com/product/5172/specs）"
+writer_motor:               # 書き込みモーター（N20クラス）。2026-12-08 に 298:1（#5172）から 100:1 に変更（書き込みが約3倍速い。results/checkpoint2）
+  model: "Pololu 100:1 Micro Metal Gearmotor HP 6V with 12 CPR Encoder（#5164）"
+  source: "Pololu Micro Metal Gearmotors の一覧表 HP 6V（https://www.pololu.com/category/60/micro-metal-gearmotors）"
   V_nominal: 6.0
-  no_load_rpm: 100          # 仕様：100 rpm, 0.10 A @6 V
-  I_noload: 0.10
-  stall_torque: 0.392       # 仕様：4.0 kg·cm, 1.6 A @6 V（Pololu の外挿値。拘束は避けるよう注意書きあり）
+  no_load_rpm: 310          # 一覧表：310 rpm @6 V
+  I_noload: 0.10            # 系列の代表値
+  stall_torque: 0.1667      # 一覧表：1.7 kg·cm @6 V
   stall_current: 1.6
-  gear_ratio: 297.92
-  encoder_cpr_motor: 12     # モーター軸で12カウント/回転 -> 出力軸で 12 × 297.92 = 3575 カウント/回転
+  gear_ratio: 100           # 公称（正確な値は一覧の画像の表で確認する）
+  encoder_cpr_motor: 12     # モーター軸で12カウント/回転 -> 出力軸で約1200カウント/回転
   body_mm: [12.0, 10.0, 24.0]   # 断面12×10、長さ（ギアボックス＋モーター）。推定（外形図で確認）
   encoder_length_mm: 8.0        # 背面のエンコーダ基板と端子（推定）
   shaft_diameter_mm: 3.0        # D形状の軸
@@ -69,6 +69,14 @@ writer_motor_options:       # 同じ系列（HP 6V）の別の減速比。速さ
     - {ratio: 210, no_load_rpm: 150, stall_kgcm: 3.0,  product: "#5168"}
     - {ratio: 250, no_load_rpm: 120, stall_kgcm: 3.4,  product: "#5170"}
     - {ratio: 298, no_load_rpm: 100, stall_kgcm: 4.0,  product: "#5172（今の選定）"}
+
+dog_pin:                    # ドグクラッチの爪（入力側とケース側に各12本、1モジュール24本）
+  model: "平行ピン φ1.5 × 5（JIS B 1354 相当、焼入れ鋼）"
+  source: "推定（ミスミ・モノタロウなどの一般品。型番は区切り3の部品表で決める）"
+  diameter_mm: 1.5
+  length_mm: 5.0
+  per_module: 24
+  price_jpy: 10             # 1本あたりの概算（推定）
 
 writer_driver:
   model: "TI DRV8833 モジュール（電流制限つき）"

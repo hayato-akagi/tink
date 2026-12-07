@@ -70,6 +70,8 @@ class RevolverSim:
         self.ki = self.kp * bw / 4
         self.kpos = pw.get("position_gain", bw / 4)          # outer loop: ring follows the integral of w_ref
         self.lag = pw.get("stop_lag_s", 0.0)                # extra lag used to predict the stop
+        self.approach_deg = pw.get("approach_deg", 3.0)     # run this far (joint deg) at the approach speed before a stop goal
+        self.approach_speed = pw.get("approach_speed", 0.2) # ... to this fraction of the normal speed
         self.ring_ref = None
         self.I_lim = c["parts"]["power_driver"]["I_peak_allowed"]
         self.w_ref = self.w_target = self.integ = self.V = 0.0
@@ -91,6 +93,7 @@ class RevolverSim:
         self.w_last = 0
         self.w_error = None
         self.armed = None                                     # module whose button is held pressed
+        self.early_release = 0                                # idea 2: a held button released for the wrong joint
         self.fly_done = 0                                     # idea 3: OFFs done while the ring turned
         self.fly_fallback = 0                                 # idea 3: the writer was not ready, stopped instead
         self.max_case_hit = [0.0] * 4                         # peak tendon tension [N] just after the case dogs catch
@@ -364,7 +367,22 @@ class RevolverSim:
     def goal_deg(self, j, deg):
         return math.degrees(self.goal_out(j, deg) / self.out_per_joint)
 
-    def run_until(self, direction, targets: dict, speed=1.0, t_max=4.0):
+    def _approach(self, direction, speed, dists_rad_out):
+        """Ring speed command: come down to approach_speed before the nearest stop
+        goal (braking distance from the present speed plus approach_deg of the
+        joint), so the output stops inside the case dogs' capture window (the
+        output turns N2 times faster than the drum)."""
+        if not dists_rad_out:
+            return direction * self.w_nom * speed
+        w_out = abs(self.d.qvel[self.va["ring"]]) * self.G_ri
+        w_app = self.w_nom * min(speed, self.approach_speed) * self.G_ri
+        a_out = self.alpha * self.G_ri
+        d_slow = max(0.0, w_out**2 - w_app**2) / (2 * a_out) + w_out * 0.01 \
+            + math.radians(self.approach_deg) * self.out_per_joint
+        near = min(dists_rad_out) <= d_slow
+        return direction * self.w_nom * (min(speed, self.approach_speed) if near else speed)
+
+    def run_until(self, direction, targets: dict, speed=1.0, t_max=4.0, approach=True):
         """Spin the ring until one of the ON joints in `targets` {joint: deg}
         reaches its goal (read on the clutch output; braking early by the predicted
         stopping distance: ramp-down plus the speed-loop lag).
@@ -378,6 +396,8 @@ class RevolverSim:
         t0 = self.t
         hit = []
         while self.t - t0 < t_max and not hit:
+            if approach:
+                self.w_target = self._approach(direction, speed, [abs(g - self.out(j)) for j, g in tg.items()])
             w = abs(self.d.qvel[self.va["ring"]])
             for j, g in tg.items():
                 v = self.out_vel(j) * sg[j]
@@ -394,6 +414,17 @@ class RevolverSim:
     # until the cam top (button of the facing module j pressed and held); ("L", j)
     # reverse to the end of the turn (button released: the heart cam toggles).
     # A knock is P then L.
+    def set_pipeline(self, index_ahead=None, press_hold=None, off_on_the_fly=None):
+        """Switch the ways of overlapping writing and motion at run time (None: keep).
+        Safe at any moment: a button held pressed is released by the next write()."""
+        if index_ahead is not None:
+            self.index_ahead = bool(index_ahead)
+        if press_hold is not None:
+            self.press_hold = bool(press_hold)
+        if off_on_the_fly is not None:
+            self.off_on_fly = bool(off_on_the_fly)
+        return dict(index_ahead=self.index_ahead, press_hold=self.press_hold, off_on_the_fly=self.off_on_fly)
+
     @property
     def writer_busy(self):
         return bool(self.wq) or self.w_op is not None or self.w_wait > 0
@@ -537,10 +568,12 @@ class RevolverSim:
         while remaining and self.t - t0 < 8.0:
             nxt = min(remaining, key=lambda j: abs(goals[j] - self.out(j)))
             if (self.index_ahead and not self.writer_busy and self.armed is None and releasing is None
-                    and self.facing() is not None):
+                    and self.facing() is not None and all(self.mode[j] == "in" for j in remaining)):
                 self.queue_index_to(nxt)
                 self.wq.append(("P", nxt))
             dist = abs(goals[nxt] - self.out(nxt))
+            if not self.off_on_fly and releasing is None:
+                self.w_target = self._approach(dirn, speed, [dist])
             if self.off_on_fly and releasing is None:
                 if dist / self.out_per_joint <= math.radians(self.fly_slow_deg):
                     self.w_target = dirn * self.w_nom * min(speed, self.fly_speed)
@@ -577,9 +610,15 @@ class RevolverSim:
                 self.fly_fallback += int(self.off_on_fly)
                 self.stop_motor()
                 self.wait_writer()
+                if self.armed is not None and self.armed != nxt:
+                    # another joint got here first: the held one can only be released (it goes
+                    # OFF short of its goal; the next pass of move_to finishes it)
+                    other = self.armed
+                    self.wq.append(("L", other))
+                    self.wait_writer()
+                    remaining.discard(other)
+                    self.early_release += 1
                 if self.armed != nxt:
-                    if self.armed is not None:
-                        raise RuntimeError("another button is held")
                     self.queue_index_to(nxt)
                     self.wq.append(("P", nxt))
                 self.wq.append(("L", nxt))
@@ -618,8 +657,8 @@ class RevolverSim:
         lead = self.J(lead) if lead is not None else js[0]
         self.prepare(set())                                   # turret toward the first module to switch OFF
         for _ in range(cycles):
-            self.run_until(+1, {lead: hi[self.names[lead]]}, speed)
-            self.run_until(-1, {lead: lo[self.names[lead]]}, speed)
+            self.run_until(+1, {lead: hi[self.names[lead]]}, speed, approach=False)
+            self.run_until(-1, {lead: lo[self.names[lead]]}, speed, approach=False)
         # the other joints follow the lead only roughly (their dogs engaged at other
         # phases): put each on its own case-dog position before they go OFF
         self.move_to({self.names[j]: lo[self.names[j]] for j in js}, speed)

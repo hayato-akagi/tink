@@ -68,5 +68,5 @@ ratchet:                    # 駆動軸の逆転止め
 timing:
   settle_s: 0.05            # 1回の動きのあとの止まり待ち
   reverse_s: 0.05           # 向きを変えるときの待ち
-  current_limit_A: 0.25     # 書き込みモーターの電流制限（ワンウェイBの許容トルクを守る。REPORT 1.2）
+  current_limit_A: 0.5      # 書き込みモーターの電流制限（ワンウェイBの許容トルクを守る。REPORT 1.2）。100:1 では 0.33〜0.64 A の範囲（results/checkpoint2/writer_speed.csv）
   safety_factor_torque: 1.5

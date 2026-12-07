@@ -34,8 +34,10 @@ def test_only_on_joint_moves_and_stops_on_goal(sim):
     sim.write({"PIP"})
     q0 = np.degrees(sim.q())
     sim.run_until(+1, {"PIP": 75})
+    sim.run_for(0.3)                                       # let the coast settle
     q = np.degrees(sim.q())
-    assert abs(math.degrees(sim.out(2) / sim.out_per_joint) - 75) < 1.0
+    half_step = 0.5 * math.degrees(sim.pitch / sim.out_per_joint)   # inside the case dogs' capture window
+    assert abs(math.degrees(sim.out(2) / sim.out_per_joint) - 75) < half_step
     others = np.delete(q - q0, 2)
     assert np.all(np.abs(others) < 1.0)
     sim.write(set())                                       # OFF: the case dogs take the output
