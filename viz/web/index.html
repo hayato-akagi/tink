@@ -79,6 +79,8 @@ ol li.now{color:var(--accent);font-weight:700}
       <label>輪切り <input type="range" id="xcut" min="0" max="1000" value="0" aria-label="輪切りの位置"> <span id="xcutv">なし</span></label>
       <button id="tg-tag" aria-pressed="true">ラベル</button>
       <button id="tg-pul" aria-pressed="false">滑車</button>
+      <button id="tg-tfront" aria-pressed="true">腱を手前に表示</button>
+      <label>腱の太さ <input type="range" id="tenr" min="2" max="20" value="7" aria-label="腱の表示の太さ"> <span id="tenrv">1.4 mm</span></label>
     </div>
   </section>
   <aside class="side">
@@ -89,6 +91,7 @@ ol li.now{color:var(--accent);font-weight:700}
     <h2>関節：ON/OFF、クラッチ、角度</h2><div id="joints"></div>
     <div class="key"><span><i style="background:var(--on)"></i>ON（ラッチが入っている）</span><span>駆動＝入力の爪にかみ合う／固定＝ケースの爪／移行中＝どちらにもかみ合っていない</span></div>
     <h2>腱の張力（曲げ側／伸ばし側）</h2><div id="tens"></div>
+    <div class="key"><span><i style="background:#14237a"></i>曲げる側の腱</span><span><i style="background:#5a6fc0"></i>伸ばす側の腱</span><span>表示の太さは実物より太くしています</span></div>
     <h2>動作の流れ（クリックで移動）</h2><ol id="phases"></ol>
     <p class="note" id="meta"></p>
   </aside>
@@ -164,6 +167,47 @@ function shapeMesh(sh) {
   return mesh;
 }
 
+// tendons: a tube of TEN_SIDES sides around each straight piece between wrap points
+// (drawn thicker than the real string so it can be seen; optionally in front of the parts)
+const TEN_R = 0.0007, TEN_SIDES = 6, TEN_MAXSEG = 63, TEN_FLEX = 0x14237a, TEN_EXT = 0x5a6fc0;
+let tenRadius = TEN_R;
+function tubeMesh(color) {
+  const geo = new THREE.BufferGeometry(), nv = TEN_MAXSEG * 2 * TEN_SIDES, idx = [];
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * nv), 3));
+  for (let sg = 0; sg < TEN_MAXSEG; sg++) for (let k = 0; k < TEN_SIDES; k++) {
+    const a = sg * 2 * TEN_SIDES, k1 = (k + 1) % TEN_SIDES;
+    idx.push(a + k, a + TEN_SIDES + k, a + k1, a + k1, a + TEN_SIDES + k, a + TEN_SIDES + k1);
+  }
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color, side:THREE.DoubleSide}));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+const _d = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1), _y = new THREE.Vector3(0, 1, 0);
+function tubeUpdate(mesh, pts) {
+  const a = mesh.geometry.attributes.position.array, n = Math.min(pts.length / 3, TEN_MAXSEG + 1);
+  let sg = 0;
+  for (let i = 0; i + 1 < n; i++) {
+    const x0 = pts[3*i]*S, y0 = pts[3*i+1]*S, z0 = pts[3*i+2]*S, x1 = pts[3*i+3]*S, y1 = pts[3*i+4]*S, z1 = pts[3*i+5]*S;
+    _d.set(x1 - x0, y1 - y0, z1 - z0); if (_d.lengthSq() < 1e-12) continue; _d.normalize();
+    _u.crossVectors(_d, Math.abs(_d.z) < 0.9 ? _z : _y).normalize(); _v.crossVectors(_d, _u);
+    for (let e = 0; e < 2; e++) {
+      const cx = e ? x1 : x0, cy = e ? y1 : y0, cz = e ? z1 : z0;
+      for (let k = 0; k < TEN_SIDES; k++) {
+        const t = 2 * Math.PI * k / TEN_SIDES, c = Math.cos(t) * tenRadius, s = Math.sin(t) * tenRadius;
+        const o = 3 * ((sg * 2 + e) * TEN_SIDES + k);
+        a[o] = cx + c * _u.x + s * _v.x; a[o+1] = cy + c * _u.y + s * _v.y; a[o+2] = cz + c * _u.z + s * _v.z;
+      }
+    }
+    sg++;
+  }
+  mesh.geometry.setDrawRange(0, sg * TEN_SIDES * 6);
+  mesh.geometry.attributes.position.needsUpdate = true;
+}
+function setTenFront(on) {
+  for (const t of tenLines) { t.material.depthTest = !on; t.renderOrder = on ? 10 : 0; t.material.needsUpdate = true; }
+}
+
 function build() {
   const cv = document.getElementById('cv');
   renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true, alpha:true});
@@ -205,12 +249,11 @@ function build() {
   for (const [j, mesh] of Object.entries(modCase)) mesh.userData.c0 = mesh.material.color.clone();
   for (const [j, mesh] of Object.entries(buttons)) mesh.userData.c0 = mesh.material.color.clone();
   for (let i = 0; i < m.tendons.length; i++) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3*64), 3));
     const flex = m.tendons[i].endsWith('_t');
-    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({color: flex ? 0x1d2f7a : 0x4a62c4}));
-    line.frustumCulled = false; world.add(line); tenLines.push(line);
+    const tube = tubeMesh(flex ? TEN_FLEX : TEN_EXT);
+    world.add(tube); tenLines.push(tube);
   }
+  setTenFront(true);
   // labels: modules (on the module case), the two motors, the push rod
   const name = n => m.body_ids[m.bodies.indexOf(n)];
   const at = n => { const i = m.bodies.indexOf(n); return new THREE.Vector3(m.pos0[3*i], m.pos0[3*i+1], m.pos0[3*i+2]); };
@@ -253,7 +296,7 @@ function views() {
     face1:  ['面1（ゼネバ・リング）', [L.pm[0] - 0.06, -0.012, 0.0], [L.f1[0], 0, 0], L.f1[0] + 0.0045, false],
     face2:  ['面2（クラッチ・ラッチ）', [L.pm[0] - 0.06, -0.012, 0.0], [L.f2[0], 0, 0], mid('f2') + 0.004, false],
     side:   ['横の断面', [-0.11, -0.42, 0.0], [-0.1, 0, 0], null, true],
-    finger: ['指のアップ', [0.06, -0.17, 0.07], [0.035, 0, -0.01], null, false],
+    finger: ['指のアップ', [0.045, -0.24, 0.1], [0.025, 0, 0.012], null, false],
   };
 }
 function setView(v) {
@@ -292,6 +335,9 @@ function buildUI() {
   document.getElementById('seek').oninput = e => { tSim = e.target.value / 1000 * D.meta.duration; };
   toggle('tg-case', on => { show.case = on; updateVis(); });
   toggle('tg-pul', on => { show.pul = on; updateVis(); });
+  toggle('tg-tfront', on => setTenFront(on));
+  document.getElementById('tenr').oninput = e => { tenRadius = e.target.value * 1e-4;
+    document.getElementById('tenrv').textContent = (2 * tenRadius * 1000).toFixed(1) + ' mm'; frameIdx = -1; };
   toggle('tg-tag', on => document.getElementById('tags').style.display = on ? '' : 'none');
   toggle('tg-cut', on => { clip.y = on; applyClip(); });
   document.getElementById('xcut').oninput = e => {
@@ -320,9 +366,7 @@ function apply(i) {
   m.pidx.forEach((b, k) => groups[b].position.set(f.p[3*k]*S, f.p[3*k+1]*S, f.p[3*k+2]*S));
   m.qidx.forEach((b, k) => groups[b].quaternion.set(f.q[4*k+1]*S, f.q[4*k+2]*S, f.q[4*k+3]*S, f.q[4*k]*S));
   f.ten.forEach((pts, k) => {
-    const a = tenLines[k].geometry.attributes.position, n = Math.min(pts.length / 3, 64);
-    for (let j = 0; j < n * 3; j++) a.array[j] = pts[j] * S;
-    tenLines[k].geometry.setDrawRange(0, n); a.needsUpdate = true;
+    tubeUpdate(tenLines[k], pts);
   });
   const rng = m.range;
   for (let j = 0; j < m.n; j++) {
