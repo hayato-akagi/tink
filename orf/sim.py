@@ -18,6 +18,8 @@ import math
 from dataclasses import dataclass
 
 import mujoco
+
+from .finger_paths import polyline
 import numpy as np
 
 from .mjcf import build
@@ -397,8 +399,7 @@ class RevolverSim:
         m, d = self.m, self.d
         tens = []
         for i in range(m.ntendon):
-            a, nw = d.ten_wrapadr[i], d.ten_wrapnum[i]
-            tens.append(d.wrap_xpos[a:a + nw].reshape(-1, 3).copy())
+            tens.append(polyline(m, d, i))                  # arcs on the pulleys and notch corners filled in
         k = self.meta["k_tendon"]
         T = [max(0.0, (d.ten_length[i] - m.tendon_lengthspring[i, 1]) * k) for i in range(m.ntendon)]
         wm = d.qvel[self.va["ring"]] * self.G_mr

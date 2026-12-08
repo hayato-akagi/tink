@@ -89,4 +89,4 @@ cad_train:
     wrap_deg: 300             # ドラムに巻いてある角度（絵）
   pulley: {r: 1.5, width: 1.6, x: 5.0, y: 7.5, bore_r: 0.55, axle_r: 0.5}   # ガイド滑車：腱の向きを径方向から軸方向（手首）へ90°変える
   bracket: {plate_z: [31.0, 32.5], plate_r: 9.8, cheek_x: [6.8, 7.6], cheek_y: [6.2, 8.8], hole_r: 0.6, axle_clearance: 0.05}
-  tendon: {r: 0.25, end_z: 45.0, bead_pitch: 2.5}        # 腱（φ0.5、parts.tendon）。絵では印（ビーズ）が腱の動きを見せる
+  tendon: {r: 0.25, end_z: 35.0, bead_pitch: 2.5}        # 腱（φ0.5、parts.tendon）。end_z = 手首の板の面（sim.x_wrist）：ここから先は指の腱（orf/finger_mech.py）。絵では印（ビーズ）が腱の動きを見せる

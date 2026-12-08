@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>指の機構：関節・滑車・腱の通り道</title>
+<meta name="claude:search" content="The exact parts of a tendon-driven robot finger (palm, yoke, three phalanges, pins) moving through each joint's range with the exact tendon strands from the simulation. Each joint is driven by its own pulley; strands for farther joints pass through the centre of the nearer joints' axes over a notch in the pin, so the joints are not coupled. The page plays the joints one by one, cuts the finger open along any lane, and lists the interference check and how much each strand's length changes.">
+<style>
+/* VOICE: engineering notebook, calm and exact
+   IDEA: the finger as an assembly drawing that moves, strands included
+   PICTURE: the finger in 3D, strands dark blue (flex) and light blue (extend), pins steel
+   COLOUR and TYPE: as the other pages of this replay (system sans, black rule)
+   LAYOUT: picture left, state and check right; stacks below 960px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#9a9a9a);--line:light-dark(#dcdcdc,#2b2b2b);--panel:light-dark(#f4f4f4,#171717);--accent:#d8462a;--scene:light-dark(#e9ebee,#15171a);--on:#1f9d4c;--flex:#14237a;--ext:#5a6fc0;--bad:#d11f1f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Noto Sans JP",sans-serif}
+header{padding:16px max(3vw,16px) 10px;border-top:6px solid var(--ink)}
+h1{font-size:clamp(20px,2.6vw,28px);line-height:1.15;margin:0 0 4px;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:13px;max-width:110ch}
+a{color:var(--accent);font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,1fr) 420px;border-top:1px solid var(--line)}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}.side{border-left:0;border-top:1px solid var(--line)}}
+.stage{position:relative;height:min(68vh,680px);background:var(--scene);overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:absolute;left:12px;top:10px;right:12px;font:600 14px/1.45 system-ui,sans-serif;pointer-events:none;text-shadow:0 0 3px var(--scene),0 0 3px var(--scene),0 0 3px var(--scene)}
+.hud b{font-size:16px;display:block}
+.hud .num{font-weight:500;font-variant-numeric:tabular-nums}
+.chk{position:absolute;right:12px;bottom:10px;font:600 12px system-ui,sans-serif;padding:3px 8px;border-radius:4px;background:#5d6066;color:#fff}
+.chk.ok{background:var(--on)}.chk.ng{background:var(--bad)}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px max(3vw,16px);border-top:1px solid var(--line)}
+.bar .lbl{font-size:13px;color:var(--mute)}
+button{font:600 13px system-ui,sans-serif;min-height:36px;padding:0 11px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{accent-color:var(--flex);flex:1 1 260px}
+.time{font:600 13px system-ui;font-variant-numeric:tabular-nums;color:var(--mute);min-width:9ch}
+.side{padding:12px 14px 18px;border-left:1px solid var(--line)}
+h2{font-size:14px;margin:16px 0 6px}h2:first-child{margin-top:0}
+table{border-collapse:collapse;width:100%;font-size:12px}
+td,th{border-bottom:1px solid var(--line);padding:4px 4px;text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600}
+td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.ok{color:var(--on);font-weight:700}td.ng{color:var(--bad);font-weight:700}
+.note{font-size:12px;color:var(--mute);margin:8px 0 0}
+ul{font-size:13px;margin:0;padding-left:1.3em}ul li{margin:3px 0}
+.key{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:4px}
+.key i{display:inline-block;width:18px;height:4px;vertical-align:middle;margin-right:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>指の機構：関節・滑車・腱の通り道</h1>
+  <p>手のひら・ヨーク・基節・中節・末節とピンを、CAD の形（cad/build_finger.py）のまま描いています。腱の経路は、シミュレーションの腱（MuJoCo）と同じ形から計算したものです（orf/finger_mech.py）。関節を1つずつ動かし、最後ににぎって左右に振ります。</p>
+</header>
+<main>
+  <div>
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="指の3D表示。ドラッグで回転、ホイールで拡大"></canvas>
+      <div class="hud"><b id="lbl">–</b><span class="num" id="ang">–</span></div>
+      <div class="chk" id="chk">確認</div>
+      <div class="load" id="load">読み込み中…</div>
+    </div>
+    <div class="bar">
+      <button id="play" aria-pressed="false">一時停止</button>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="時刻">
+      <span class="time" id="time">0.0 s</span>
+    </div>
+    <div class="bar">
+      <span class="lbl">視点</span><span id="views"></span>
+      <span class="lbl">表示</span>
+      <button id="tg-palm" aria-pressed="true">手のひら</button>
+      <button id="tg-cut" aria-pressed="false">断面</button>
+      <input type="range" id="cuty" min="-80" max="80" value="0" aria-label="断面の位置 y" style="flex:0 1 180px">
+      <span class="time" id="cutyv">y = 0.0 mm</span>
+    </div>
+  </div>
+  <aside class="side">
+    <h2>しくみ</h2>
+    <ul>
+      <li>各関節に、その関節を動かす滑車（半径 8 mm、先の節と一体）があります。曲げる側の腱（濃い青）は上、伸ばす側（薄い青）は下を回って、溝の中の穴に端を止めます。</li>
+      <li>先の関節の腱は、手前の関節の<b>軸の中心</b>を通ります。ピンは手前の節に固定で、腱の道だけ切り欠いてあり、腱は切り欠きの角（丸み 0.3 mm）で曲がります。腱の長さが関節の角度でほとんど変わらないので、OFF の関節は、ほかの関節が動いても動きません。</li>
+      <li>ABD（左右の振り、軸は鉛直）も同じ考えで、曲げ伸ばしの腱6本は ABD の軸の線の上を、それぞれ別の高さで通ります。軸は上下2本の短いピンに分けて、その間を空けています。ABD の腱は、ヨークの下の滑車を回ります。</li>
+      <li>関節の腹側は斜めに落としてあり、いちばん曲げたときにも当たりません。腱の通る溝と穴は、各関節を 2.5° ずつ動かしたときの腱の経路から削り出しています。</li>
+      <li>腱は手首の板の穴（前腕のガイド滑車から手首へまっすぐ来る線の上）から入ります。前腕側の腱は <a href="index.html#preselect" target="_blank">再生</a>・<a href="parts.html" target="_blank">parts.html</a>・<a href="commit.html" target="_blank">commit.html</a> に描いてあります。</li>
+    </ul>
+    <div class="key"><span><i style="background:var(--flex)"></i>曲げる側の腱（t）</span><span><i style="background:var(--ext)"></i>伸ばす側の腱（b）</span><span>腱は実物の太さ（φ0.5）</span></div>
+    <h2>干渉の確認</h2>
+    <p class="note" id="chktxt">–</p>
+    <h2>腱の長さの変化（関節を1つだけ動かしたとき、mm）</h2>
+    <div id="lens"></div>
+    <p class="note" id="loop"></p>
+    <h2>部品</h2>
+    <table id="parts"><thead><tr><th>部品</th><th>説明</th></tr></thead><tbody></tbody></table>
+    <h2>省いたもの・まだの点</h2>
+    <ul class="note">
+      <li>腱の端の止め方（穴に通して結ぶか、かしめ玉）は、穴だけ描いています。</li>
+      <li>指の皮（やわらかい外装）と、関節の止め（伸ばしすぎの当たり）は描いていません。</li>
+      <li>手のひらは、腱を通す前の板と ABD の軸受けのほかは簡略な中空の形です。</li>
+    </ul>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const f32 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Float32Array(u.buffer); };
+const JN = ['ABD', 'MCP', 'PIP', 'DIP'];
+let A, renderer, scene, camera, controls, groups = {}, mats = [], palmMeshes = [], tubes = [], pose, strands, offs = [];
+let t = 0, playing = true, last = performance.now(), frameIdx = -1;
+const cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function load() {
+  const r = await fetch('finger/anim.json'); if (!r.ok) throw new Error('anim ' + r.status);
+  A = await r.json();
+  const geo = {};
+  await Promise.all(A.parts.map(async p => {
+    const q = await fetch('finger/' + p.name + '.json'); if (!q.ok) throw new Error(p.name + ' ' + q.status);
+    const js = await q.json(), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(f32(js.pos), 3)); g.computeVertexNormals(); geo[p.name] = g;
+  }));
+  pose = f32(A.pose); strands = f32(A.strands);
+  let o = 0; for (const c of A.counts) { offs.push(o); o += 3 * c; }
+  build(geo); ui(); document.getElementById('load').remove(); requestAnimationFrame(loop);
+}
+
+function build(geo) {
+  const cv = document.getElementById('cv');
+  renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.localClippingEnabled = true;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(30, 1, 1, 3000); camera.up.set(0, 0, 1);
+  controls = new THREE.OrbitControls(camera, cv);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x666677, 0.95));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.6); dl.position.set(-30, -50, 80); scene.add(dl);
+  const world = new THREE.Group(); scene.add(world); groups.world = world;
+  for (const b of A.bodies) { const g = new THREE.Group(); world.add(g); groups[b] = g; }
+  for (const p of A.parts) {
+    const [r, g, b, a] = p.rgba;
+    const m = new THREE.MeshStandardMaterial({color:new THREE.Color(r, g, b), roughness:.55, metalness:/pin/.test(p.name) ? .6 : .05,
+      transparent:a < 1, opacity:a, depthWrite:a >= .5, side:THREE.DoubleSide});
+    mats.push(m);
+    const mesh = new THREE.Mesh(geo[p.name], m); groups[p.body].add(mesh);
+    if (p.name === 'palm' || p.name === 'wrist_plate') palmMeshes.push(mesh);
+  }
+  A.tendons.forEach(n => { const tb = tubeMesh(n.endsWith('_t') ? 0x14237a : 0x5a6fc0); world.add(tb); tubes.push(tb); });
+  setView('oblique'); resize(); addEventListener('resize', resize);
+}
+const SIDES = 8, MAXSEG = 260;
+function tubeMesh(color) {
+  const geo = new THREE.BufferGeometry(), nv = MAXSEG * 2 * SIDES, idx = [];
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * nv), 3));
+  for (let sg = 0; sg < MAXSEG; sg++) for (let k = 0; k < SIDES; k++) {
+    const a = sg * 2 * SIDES, k1 = (k + 1) % SIDES;
+    idx.push(a + k, a + SIDES + k, a + k1, a + k1, a + SIDES + k, a + SIDES + k1);
+  }
+  geo.setIndex(idx);
+  const m = new THREE.MeshBasicMaterial({color, side:THREE.DoubleSide}); mats.push(m);
+  const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; return mesh;
+}
+const _d = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, 1), _y = new THREE.Vector3(0, 1, 0);
+function tubeUpdate(mesh, P, o, n, r) {
+  const a = mesh.geometry.attributes.position.array; let sg = 0;
+  for (let i = 0; i + 1 < n && sg < MAXSEG; i++) {
+    const x0 = P[o+3*i], y0 = P[o+3*i+1], z0 = P[o+3*i+2], x1 = P[o+3*i+3], y1 = P[o+3*i+4], z1 = P[o+3*i+5];
+    _d.set(x1 - x0, y1 - y0, z1 - z0); if (_d.lengthSq() < 1e-10) continue; _d.normalize();
+    _u.crossVectors(_d, Math.abs(_d.z) < 0.9 ? _z : _y).normalize(); _v.crossVectors(_d, _u);
+    for (let e = 0; e < 2; e++) {
+      const cx = e ? x1 : x0, cy = e ? y1 : y0, cz = e ? z1 : z0;
+      for (let k = 0; k < SIDES; k++) {
+        const th = 2 * Math.PI * k / SIDES, c = Math.cos(th) * r, s = Math.sin(th) * r, q = 3 * ((sg * 2 + e) * SIDES + k);
+        a[q] = cx + c * _u.x + s * _v.x; a[q+1] = cy + c * _u.y + s * _v.y; a[q+2] = cz + c * _u.z + s * _v.z;
+      }
+    }
+    sg++;
+  }
+  mesh.geometry.setDrawRange(0, sg * SIDES * 6); mesh.geometry.attributes.position.needsUpdate = true;
+}
+
+function apply(i) {
+  A.bodies.forEach((b, k) => { const o = (i * A.bodies.length + k) * 7, g = groups[b];
+    g.position.set(pose[o], pose[o+1], pose[o+2]); g.quaternion.set(pose[o+4], pose[o+5], pose[o+6], pose[o+3]); });
+  const nt = A.tendons.length;
+  tubes.forEach((tb, k) => { const c = i * nt + k; tubeUpdate(tb, strands, offs[c], A.counts[c], A.strand_r); });
+  document.getElementById('lbl').textContent = A.labels[i];
+  document.getElementById('ang').textContent = A.q[i].map((v, j) => `${JN[j]} ${v.toFixed(1)}°`).join('　');
+}
+
+const VIEWS = {oblique:['斜め', [-40, -95, 70], [25, 0, 0]], side:['横', [30, -150, 10], [30, 0, 0]], top:['上', [30, -10, 160], [30, 0, 0]],
+  back:['手首側から', [-120, -30, 30], [0, 0, 0]], all:['手のひらまで', [-10, -190, 90], [-25, 0, 0]]};
+function setView(v) { const [, p, tg] = VIEWS[v]; camera.position.set(...p); controls.target.set(...tg); controls.update();
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
+function resize() { const s = document.getElementById('stage'); renderer.setSize(s.clientWidth, s.clientHeight, false);
+  camera.aspect = s.clientWidth / s.clientHeight; camera.updateProjectionMatrix(); }
+function setCut(on) { for (const m of mats) { m.clippingPlanes = on ? [cut] : []; m.needsUpdate = true; } }
+
+function ui() {
+  const vw = document.getElementById('views');
+  for (const [k, [l]] of Object.entries(VIEWS)) { const b = document.createElement('button'); b.textContent = l; b.dataset.v = k; b.onclick = () => setView(k); vw.appendChild(b); }
+  const play = document.getElementById('play');
+  play.onclick = () => { playing = !playing; play.textContent = playing ? '一時停止' : '再生'; play.setAttribute('aria-pressed', !playing); };
+  document.getElementById('seek').oninput = e => { t = e.target.value / 1000 * (A.n - 1) / A.fps; };
+  const tg = (id, fn) => { const b = document.getElementById(id); b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); fn(on); }; };
+  tg('tg-palm', on => palmMeshes.forEach(m => m.visible = on));
+  tg('tg-cut', on => setCut(on));
+  document.getElementById('cuty').oninput = e => { cut.constant = e.target.value / 10; document.getElementById('cutyv').textContent = `y = ${(e.target.value / 10).toFixed(1)} mm`; };
+  // check, lengths, parts
+  const C = A.check, el = document.getElementById('chk'), tx = document.getElementById('chktxt');
+  if (C) {
+    el.textContent = C.ok ? `干渉なし（${C.configs} 姿勢）` : `干渉あり ${C.with_overlap}/${C.configs}`; el.className = 'chk ' + (C.ok ? 'ok' : 'ng');
+    tx.innerHTML = `各関節を 2.5° おき（腱の溝を削った角度の中間）と、4関節の両端・中央の組み合わせ 81 通り、計 ${C.configs} 姿勢で、部品どうしと、腱（実物の太さ）と部品の重なりの体積を調べました：` +
+      (C.ok ? '<b>重なりなし</b>。' : `<b>${C.with_overlap} 姿勢で重なり</b>。`) + `腱どうしのすき間は最小 ${C.min_strand_gap} mm（${esc(C.min_gap_pair.join(' と '))}）。`;
+  } else { el.textContent = '未確認'; tx.textContent = '確認を省いて作りました。'; }
+  const L = A.lengths, keys = Object.keys(L), tn = A.tendons;
+  let h = '<table><thead><tr><th>動かした関節</th>' + tn.map(n => `<th class="r">${n.replace('ten_', '').replace('_', ' ')}</th>`).join('') + '</tr></thead><tbody>';
+  const NM = ['ABD', 'MCP', 'PIP', 'DIP'];
+  h += keys.map(k => '<tr><td>' + esc(k) + '</td>' + tn.map(n => { const v = L[k][n]; return `<td class="r">${Math.abs(v) < 0.0005 ? '0' : v.toFixed(2)}</td>`; }).join('') + '</tr>').join('');
+  h += '</tbody></table>';
+  document.getElementById('lens').innerHTML = h;
+  document.getElementById('loop').innerHTML = '0 1 2 3 は ABD・MCP・PIP・DIP の腱。自分の関節では t と b が逆向きに同じだけ動き（滑車の半径 × 角度）、ほかの関節ではほとんど変わりません（連成なし）。' +
+    'ほかの関節で t と b が同じ向きに少し伸びるのは、切り欠きの角の丸みの分で、ループがその分だけ張られます。4関節の組み合わせでいちばん大きいループの伸び：' +
+    Object.entries(A.loop_max).map(([k, v]) => `${k} の腱 ${v.toFixed(2)} mm`).join('、') + '。';
+  document.querySelector('#parts tbody').innerHTML = A.parts.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.note)}${p.solids !== 1 ? ` <b style="color:var(--bad)">（${p.solids} 個に分かれている）</b>` : ''}</td></tr>`).join('');
+}
+
+function loop(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (playing) t = (t + dt) % (A.n / A.fps);
+  const i = Math.min(A.n - 1, Math.floor(t * A.fps));
+  if (i !== frameIdx) { apply(i); frameIdx = i; document.getElementById('seek').value = Math.round(i / (A.n - 1) * 1000);
+    document.getElementById('time').textContent = (i / A.fps).toFixed(1) + ' s'; }
+  controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop);
+}
+load().catch(e => { document.getElementById('load').textContent = '読み込めませんでした：' + e.message; });
+</script>
+</body>
+</html>

@@ -123,6 +123,7 @@ ol li.now{color:var(--accent);font-weight:700}
         <dt>スリーブ</dt><dd>シフタが軸方向に動かす。入力の爪（オレンジ）とかみ合えば回る（関節が動く）。ケースの爪とかみ合えば固定</dd>
         <dt style="color:#c07a10">リングギア・入力歯車</dt><dd>動力モーターのピニオンがリングギアを回し、リングギアが4つの入力歯車と入力の爪をいつも同時に回す</dd>
         <dt style="color:#13868d">出力軸・遊星・ドラム</dt><dd>スリーブは出力軸のキーに沿って動き、回るときは出力軸と一緒。入力の爪にかみ合うと出力軸が回り、遊星で 1/4 に減速してドラムが回る。ドラムの腱（白い印）がガイド滑車を通って指へ。ケースの爪にかみ合うと全部止まる</dd>
+        <dt>指</dt><dd>手のひら・ヨーク・基節・中節・末節とピンも CAD の形（cad/build_finger.py）。各関節の滑車に腱を巻いて端を止め、先の関節の腱は手前の関節の軸の中心を、ピンの切り欠きの角で曲がって通る（関節どうしが連成しない）。腱の経路はシミュレーションと同じ（orf/finger_mech.py）。<a href="finger.html" target="_blank">finger.html</a> で関節ごとに動かして見られる</dd>
         <dt style="color:#c02aa8">反映プランジャ</dt><dd>押し棒が反映の位置で押す。上に立つピンが、リングの窓の縁を押してリングを回す（1 mm で 5°）</dd>
         <dt style="color:#c02aa8">反映リング</dt><dd>プランジャのピンだけが回す。戻しばねで戻る。上面の溝がロックピンの足を動かす（7.2〜11° で 1 mm 内へ）</dd>
         <dt style="color:#a88a00">ロックピン</dt><dd>足がリングの溝に入っている。溝が内にも外にも押すので、ばねなしで位置が決まる。外にあるとき先がフォークの溝に入る</dd>
@@ -217,7 +218,7 @@ function shapeMesh(sh) {
 
 // tendons: a tube of TEN_SIDES sides around each straight piece between wrap points
 // (drawn thicker than the real string so it can be seen; optionally in front of the parts)
-const TEN_R = 0.0007, TEN_SIDES = 6, TEN_MAXSEG = 63, TEN_FLEX = 0x14237a, TEN_EXT = 0x5a6fc0;
+const TEN_R = 0.0007, TEN_SIDES = 6, TEN_MAXSEG = 160, TEN_FLEX = 0x14237a, TEN_EXT = 0x5a6fc0;
 let tenRadius = TEN_R;
 function tubeMesh(color) {
   const geo = new THREE.BufferGeometry(), nv = TEN_MAXSEG * 2 * TEN_SIDES, idx = [];
@@ -254,7 +255,7 @@ function tubeUpdate(mesh, pts) {
 }
 // ---- exact parts (preselect): meshes from cad/build_preselect.py, poses from the simulation's state
 const f32 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Float32Array(u.buffer); };
-let cadGeo = {}, cadG = {}, cadPose = null, cadSpr = null, cadSprLines = [], cadTT = null, cadDrum = [];
+let cadGeo = {}, fingGeo = {}, cadG = {}, cadPose = null, cadSpr = null, cadSprLines = [], cadTT = null, cadDrum = [];
 async function loadCad() {
   const C = D.cad; let n = 0;
   await Promise.all(C.parts.map(async p => {
@@ -263,6 +264,11 @@ async function loadCad() {
     geo.setAttribute('position', new THREE.BufferAttribute(f32(js.pos), 3)); geo.computeVertexNormals();
     cadGeo[p] = geo;
     const el = document.getElementById('load'); if (el) el.textContent = `部品を読み込み中… ${++n}/${C.parts.length}`;
+  }));
+  if (C.finger) await Promise.all(C.finger.parts.map(async p => {   // the finger's exact parts (cad/build_finger.py)
+    const r = await fetch(C.finger.dir + p.name + '.json'); if (!r.ok) throw new Error(p.name + ' ' + r.status);
+    const js = await r.json(), geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(f32(js.pos), 3)); geo.computeVertexNormals(); fingGeo[p.name] = geo;
   }));
   cadPose = f32(C.pose); cadSpr = f32(C.springs);
 }
@@ -280,6 +286,11 @@ function buildCad(world) {
     let k;
     if ((k = /^case_(\d)$/.exec(ins.name))) modCase[+k[1]] = g.children[0];
     if ((k = /^button_(\d)$/.exec(ins.name))) buttons[+k[1]] = g.children[0];
+  }
+  if (C.finger) for (const p of C.finger.parts) {       // drawn in its body's frame (mm): hang it on the simulated body
+    const m = mat(p.rgba, true); if (/pin/.test(p.name)) m.metalness = .6;
+    const mesh = new THREE.Mesh(fingGeo[p.name], m); mesh.scale.setScalar(0.001);
+    (p.body === 'world' ? world : groups[D.meta.bodies.indexOf(p.body)]).add(mesh);
   }
   if (C.tendons) { cadTT = Tendons(C.tendons, root, THREE, m => allMats.push(m)); cadDrum = C.tendons.drums.map(n => C.movers.indexOf(n)); }
   for (let i = 0; i < C.n_springs; i++) {
@@ -519,7 +530,7 @@ function apply(i) {
   m.qidx.forEach((b, k) => groups[b].quaternion.set(f.q[4*k+1]*S, f.q[4*k+2]*S, f.q[4*k+3]*S, f.q[4*k]*S));
   if (D.cad) cadApply(i);
   f.ten.forEach((pts, k) => {
-    tubeUpdate(tenLines[k], pts);
+    tubeUpdate(tenLines[k], D.cad ? pts.slice(3) : pts);   // with the exact parts the strand from the drum is drawn up to the wrist plate
   });
   const rng = m.range;
   for (let j = 0; j < m.n; j++) {

@@ -121,8 +121,15 @@ def qi(a, scale=1e4):
 
 # the simple stand-ins that the exact CAD parts (viz/web/parts/*.json) replace in the replay
 CAD_HIDE_GEOMS = ("modcase_", "casedog_", "indog_", "sleeve_", "slvmark_", "button_", "crankA_", "crankB_",
-                  "plunger_", "plungerlug_", "pushrod", "bulkhead", "outshaft_", "inshaft_", "drum_", "drummark_")
+                  "plunger_", "plungerlug_", "pushrod", "bulkhead", "outshaft_", "inshaft_", "drum_", "drummark_",
+                  "palm", "yoke_g", "prox_g", "mid_g", "dist_g", "wristplate")
 CAD_HIDE_SHAPES = ("commitring", "cam", "cup", "ringgear", "pinion", "input_0", "input_1", "input_2", "input_3")
+
+
+def finger_section() -> dict:
+    """The finger's exact parts (cad/build_finger.py): each drawn in its MuJoCo body's frame (mm)."""
+    from cad.build_finger import COLORS, PARTS
+    return dict(dir="finger/", parts=[dict(name=n, body=b, rgba=[*map(float, COLORS[n][0]), float(COLORS[n][1])]) for n, b in PARTS.items()])
 
 
 def cad_section(s: RevolverSim) -> dict:
@@ -146,7 +153,7 @@ def cad_section(s: RevolverSim) -> dict:
                 movers=[names[i] for i in moving], pose=b64(arr[:, moving]),
                 fixed={names[i]: [round(float(v), 4) for v in arr[0, i]] for i in still},
                 springs=b64(spr), n_springs=int(spr.shape[1]), joined=[list(j) for j in JOINED],
-                tendons=tendon_spec(M), hide_geoms=list(CAD_HIDE_GEOMS), hide_shapes=list(CAD_HIDE_SHAPES),
+                tendons=tendon_spec(M), finger=finger_section(), hide_geoms=list(CAD_HIDE_GEOMS), hide_shapes=list(CAD_HIDE_SHAPES),
                 ring=[round(st["th"], 2) for st in states], drop=[round(M.drop(st["th"]), 3) for st in states])
 
 

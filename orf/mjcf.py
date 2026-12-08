@@ -31,6 +31,7 @@ import numpy as np
 from . import shapes
 from .drive import size_ring
 from .finger import Finger
+from .finger_mech import FingerMech
 from .geneva import Geneva
 from .motor import DCMotor, general_actuator_params
 from .writer import Cam
@@ -127,12 +128,10 @@ def build(cfg: dict):
         st.append(cyl_x(f"modcase_{j}", mod["diameter"] / 2 * MM, L["f2"][0], L["f2"][1], y, z, rgba=GREY + " 0.28", group=4))
         xd = x_dog
         st.append(cyl_x(f"casedog_{j}", 0.0075, xd + 0.0074, xd + 0.0094, y, z, rgba="0.45 0.46 0.5 1", group=4))
-    # wrist guides for the strands (sites)
-    sites = []
-    for j, a in enumerate(angs):
-        for s, tag in ((1, "t"), (-1, "b")):
-            y, z = P(rc + s * 0.0015, a)
-            sites.append(f'<site name="wg_{j}_{tag}" pos="{f(x1 + 0.002)} {f(y)} {f(z)}" size="0.0006" rgba="0.3 0.3 0.3 1"/>')
+    # wrist eyelets for the strands (sites): on the line the strand leaves its guide pulley (orf/finger_mech.py)
+    wg_sites, sl_rest = FingerMech(cfg).wrist_sites()
+    sites = [f'<site name="{nm}" pos="{f(p[0] * MM)} {f(p[1] * MM)} {f(p[2] * MM)}" size="0.0006" rgba="0.3 0.3 0.3 1"/>' for nm, p in wg_sites]
+    sl_pos = {nm: p for nm, p in sl_rest}
 
     # ------------------------------------------------------------ power path bodies
     tr = drv["transfer"]
@@ -175,9 +174,9 @@ def build(cfg: dict):
       <geom name="drummark_{j}" type="box" pos="{f(L['drum'][0] + 0.008)} 0 {f(r_d)}" size="0.006 0.0007 0.0006" rgba="0.15 0.15 0.15 1" mass="0"/>
     </body>""")
         ext(f"inp_{j}", shapes.gear(z_s, m_g * MM), [shapes.circle(0.0015, 16)], xc["ring"], 0.005, ORANGE + " 1", f"input_{j}")
-        for s, tag in ((1, "t"), (-1, "b")):
-            yy, zz = P(rc + s * 0.0015, a)
-            bodies.append(f"""<body name="sl_{j}_{tag}" pos="{f(L['drum'][0] + 0.008)} {f(yy)} {f(zz)}">
+        for tag in ("t", "b"):
+            px, py, pz = sl_pos[f"sl_{j}_{tag}"]
+            bodies.append(f"""<body name="sl_{j}_{tag}" pos="{f(px * MM)} {f(py * MM)} {f(pz * MM)}">
       <inertial pos="0 0 0" mass="1e-3" diaginertia="1e-9 1e-9 1e-9"/>
       <joint name="sl_{j}_{tag}" type="slide" axis="1 0 0" armature="0.05"/>
       <site name="sl_{j}_{tag}" pos="0 0 0" size="0.0009" rgba="0.1 0.2 0.5 1"/></body>""")
@@ -251,53 +250,48 @@ def build(cfg: dict):
       <geom name="plungerlug_{k}" type="box" pos="{f(-0.0025)} {f((pp['rest'] + 1.5) * MM)} {f(1.2 * MM)}" size="0.0015 0.0008 0.0008" rgba="0.85 0.2 0.75 1" mass="0"/>
     </body>""")
 
-    # ------------------------------------------------------------ finger (as the stepped-gear model)
+    # ------------------------------------------------------------ finger (orf/finger_mech.py: the same geometry as cad/build_finger.py)
     names = fin.names
     rng = np.degrees(fin.q_range)
-    R, rp = fin.r, fin.r_pass
     lens = fin.lengths
-    seg_r = [0.0, 0.0085, 0.0075, 0.0065]
-    zc = R[1]
-    zv = 0.75 * rp
-    wrap_margin = math.radians(25)
-    gx = -0.035
+    FM = FingerMech(cfg)
+    fS, fW, fT = FM.build()
+    fme = cfg["finger"]["mech"]
+    sg = fme["segments"]
 
-    def anchor(j, s, rr):
-        lo, hi = fin.q_range[j]
-        if fin.flex[j]:
-            ang = (math.pi / 2 - hi - wrap_margin) if s > 0 else (-math.pi / 2 + wrap_margin)
-        else:
-            ang = s * (math.pi / 2 - hi - wrap_margin)
-        return rr * math.cos(ang), rr * math.sin(ang)
+    def ss(body, ind):
+        return "".join(f'\n{ind}<site name="{nm}" pos="{f(p[0] * MM)} {f(p[1] * MM)} {f(p[2] * MM)}" size="0.0004" rgba="0.2 0.2 0.2 0.6"/>'
+                       for nm, p in fS[body])
 
-    def wrapcyl(name, r, axis, half=0.0035):
-        e = {"z": "", "y": 'euler="90 0 0"'}[axis]
-        return f'<geom name="{name}" type="cylinder" size="{r} {half}" {e} rgba="0.9 0.6 0.2 0.35" contype="0" conaffinity="0" mass="0" group="2"/>'
+    def wraps(body, ind):
+        out = ""
+        for w in fW[body]:
+            e = {"z": "", "y": 'euler="90 0 0"'}[w["axis"]]
+            p = w["pos"]
+            out += (f'\n{ind}<geom name="{w["name"]}" type="cylinder" pos="{f(p[0] * MM)} {f(p[1] * MM)} {f(p[2] * MM)}" '
+                    f'size="{f(w["r"] * MM)} {f(w["half"] * MM)}" {e} rgba="0.9 0.6 0.2 0.35" contype="0" conaffinity="0" mass="0" group="2"/>')
+        return out
 
-    def ss(items, ind="  "):
-        return "".join(f'\n{ind}<site name="{nm}" pos="{p[0]:.5g} {p[1]:.5g} {p[2]:.5g}" size="0.0006" rgba="0.2 0.2 0.2 0.6"/>' for nm, p in items)
+    def seg(name, x0_, x1_, W_, H_, mass):
+        return (f'<geom name="{name}" type="box" pos="{f((x0_ + x1_) / 2)} 0 0" size="{f((x1_ - x0_) / 2)} {f(W_ * MM)} {f(H_ * MM)}" '
+                f'rgba="{SKIN} 1" mass="{mass}"/>')
 
-    a1t, a1b = anchor(1, 1, R[1] + 5e-4), anchor(1, -1, R[1] + 5e-4)
-    a2t, a2b = anchor(2, 1, R[2] + 5e-4), anchor(2, -1, R[2] + 5e-4)
-    a3t, a3b = anchor(3, 1, R[3] + 5e-4), anchor(3, -1, R[3] + 5e-4)
+    A = fin.abd_offset
     finger = f"""
-    <geom name="palm" type="box" pos="-0.032 0 0" size="0.032 0.014 0.009" rgba="{SKIN} 0.55" group="5"/>{ss([(f'guide_f{s}', (gx, 0, s * zc)) for s in (1, -1)] + [(f'guide_a{s}', (gx, s * R[0], 0)) for s in (1, -1)])}
+    <geom name="palm" type="box" pos="-0.032 0 -0.0015" size="0.0295 0.011 0.0123" rgba="{SKIN} 0.55" group="5"/>{ss("world", "    ")}
     <body name="yoke" pos="0 0 0">
       <joint name="{names[0]}" type="hinge" axis="0 0 1" range="{rng[0,0]} {rng[0,1]}" limited="true" damping="0.002" armature="1e-6"/>
-      <geom type="box" pos="{fin.abd_offset/2} 0 0" size="{fin.abd_offset/2 + 0.002} 0.007 0.007" rgba="{SKIN} 1" mass="{fin.masses[0]}"/>
-      {wrapcyl('pul_0', R[0], 'z', 0.004)}{ss([('side_0p', (0, 0.02, 0)), ('side_0n', (0, -0.02, 0)), ('end_0p', (*anchor(0, 1, R[0] + 5e-4), 0)), ('end_0n', (*anchor(0, -1, R[0] + 5e-4), 0)), ('eye_t', (0, 0, zc)), ('eye_b', (0, 0, -zc)), ('yvia_t', (fin.abd_offset - 0.003, 0, zv)), ('yvia_b', (fin.abd_offset - 0.003, 0, -zv)), ('side_1t', (fin.abd_offset, 0, 0.02)), ('side_1b', (fin.abd_offset, 0, -0.02))], '      ')}
-      <body name="prox" pos="{fin.abd_offset} 0 0">
+      {seg("yoke_g", 0.0015, A - 0.004, 7.9, sg["yoke"]["H"], fin.masses[0])}{wraps("yoke", "      ")}{ss("yoke", "      ")}
+      <body name="prox" pos="{f(A)} 0 0">
         <joint name="{names[1]}" type="hinge" axis="0 -1 0" range="{rng[1,0]} {rng[1,1]}" limited="true" damping="0.002" armature="1e-6"/>
-        <geom type="capsule" fromto="0 0 0 {lens[1]} 0 0" size="{seg_r[1]}" rgba="{SKIN} 1" mass="{fin.masses[1]}"/>
-        {wrapcyl('pul_1', R[1], 'y')}{ss([('end_1t', (a1t[0], 0, a1t[1])), ('end_1b', (a1b[0], 0, a1b[1])), ('axis_1', (0, 0, 0)), ('via_1t', (lens[1] / 2, 0, zv)), ('via_1b', (lens[1] / 2, 0, -zv)), ('side_2t', (lens[1], 0, 0.02)), ('side_2b', (lens[1], 0, -0.02))], '        ')}
-        <body name="mid" pos="{lens[1]} 0 0">
+        {seg("prox_g", 0.009, lens[1] - 0.006, sg["prox"]["W"], sg["prox"]["H"], fin.masses[1])}{wraps("prox", "        ")}{ss("prox", "        ")}
+        <body name="mid" pos="{f(lens[1])} 0 0">
           <joint name="{names[2]}" type="hinge" axis="0 -1 0" range="{rng[2,0]} {rng[2,1]}" limited="true" damping="0.001" armature="1e-6"/>
-          <geom type="capsule" fromto="0 0 0 {lens[2]} 0 0" size="{seg_r[2]}" rgba="{SKIN} 1" mass="{fin.masses[2]}"/>
-          {wrapcyl('pul_2', R[2], 'y')}{ss([('end_2t', (a2t[0], 0, a2t[1])), ('end_2b', (a2b[0], 0, a2b[1])), ('axis_2', (0, 0, 0)), ('via_2t', (lens[2] / 2, 0, zv)), ('via_2b', (lens[2] / 2, 0, -zv)), ('side_3t', (lens[2], 0, 0.02)), ('side_3b', (lens[2], 0, -0.02))], '          ')}
-          <body name="dist" pos="{lens[2]} 0 0">
+          {seg("mid_g", 0.009, lens[2] - 0.006, sg["mid"]["W"], sg["mid"]["H"], fin.masses[2])}{wraps("mid", "          ")}{ss("mid", "          ")}
+          <body name="dist" pos="{f(lens[2])} 0 0">
             <joint name="{names[3]}" type="hinge" axis="0 -1 0" range="{rng[3,0]} {rng[3,1]}" limited="true" damping="0.001" armature="1e-6"/>
-            <geom type="capsule" fromto="0 0 0 {lens[3] - seg_r[3]} 0 0" size="{seg_r[3]}" rgba="{SKIN} 1" mass="{fin.masses[3]}"/>
-            {wrapcyl('pul_3', R[3], 'y')}{ss([('end_3t', (a3t[0], 0, a3t[1])), ('end_3b', (a3b[0], 0, a3b[1])), ('tip', (lens[3], 0, 0))], '            ')}
+            {seg("dist_g", 0.009, lens[3] - 0.001, sg["dist"]["W"], sg["dist"]["H"], fin.masses[3])}{wraps("dist", "            ")}{ss("dist", "            ")}
+            <site name="tip" pos="{f(lens[3])} 0 0" size="0.0006" rgba="0.2 0.2 0.2 0.6"/>
           </body>
         </body>
       </body>
@@ -306,18 +300,10 @@ def build(cfg: dict):
     # ------------------------------------------------------------ tendons
     tendons = []
     for j in range(fin.n):
-        for s, tag in ((1, "t"), (-1, "b")):
-            path = [f'<site site="sl_{j}_{tag}"/>', f'<site site="wg_{j}_{tag}"/>']
-            if j == 0:
-                ab = "p" if s > 0 else "n"
-                path += [f'<site site="guide_a{s}"/>', f'<geom geom="pul_0" sidesite="side_0{ab}"/>', f'<site site="end_0{ab}"/>']
-            else:
-                path += [f'<site site="guide_f{s}"/>', f'<site site="eye_{tag}"/>']
-                if j > 1:
-                    path += [f'<site site="yvia_{tag}"/>']
-                for i in range(1, j):
-                    path += [f'<site site="axis_{i}"/>', f'<site site="via_{i}{tag}"/>']
-                path += [f'<geom geom="pul_{j}" sidesite="side_{j}{tag}"/>', f'<site site="end_{j}{tag}"/>']
+        for tag in ("t", "b"):
+            path = []
+            for el in fT[(j, tag)]:
+                path.append(f'<site site="{el[1]}"/>' if el[0] == "site" else f'<geom geom="{el[1]}" sidesite="{el[2]}"/>')
             tendons.append(f'    <spatial name="ten_{j}_{tag}" stiffness="{f(k_ten)}" damping="{sim["tendon"]["damping"]}" '
                            f'springlength="0 1" width="0.0004" rgba="0.08 0.16 0.55 1">\n      ' + "\n      ".join(path) + "\n    </spatial>")
 
@@ -354,7 +340,7 @@ def build(cfg: dict):
   </actuator>
 </mujoco>
 """
-    meta = dict(n=fin.n, names=names, N=N, N2=N2, G_ri=G_ri, G_mr=G_mr, r_drum=r_d, r_joint=float(R[1]),
+    meta = dict(n=fin.n, names=names, N=N, N2=N2, G_ri=G_ri, G_mr=G_mr, r_drum=r_d, r_joint=float(fin.r[1]),
                 k_tendon=k_ten, gain=gain, bias=bias, eta=eta, motor=mot, J_ring=J_ring, layers=L,
                 z_ring=z_r, z_small=z_s, r_lay_gear=r_lg, r_c_gear=r_cg, shapes=shp, cam=cam_p, geneva=gen,
                 module_angles=angs, x_back=x_back)

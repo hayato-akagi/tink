@@ -1,0 +1,216 @@
+{
+ "parts": {
+  "yoke": {
+   "volume": 2425.9,
+   "solids": 1
+  },
+  "mcp_pin": {
+   "volume": 135.0,
+   "solids": 1
+  },
+  "prox": {
+   "volume": 9706.5,
+   "solids": 1
+  },
+  "pip_pin": {
+   "volume": 139.1,
+   "solids": 1
+  },
+  "mid": {
+   "volume": 4114.2,
+   "solids": 1
+  },
+  "dip_pin": {
+   "volume": 119.8,
+   "solids": 1
+  },
+  "dist": {
+   "volume": 2215.0,
+   "solids": 1
+  },
+  "palm": {
+   "volume": 32360.3,
+   "solids": 1
+  },
+  "abd_pin_top": {
+   "volume": 32.5,
+   "solids": 1
+  },
+  "abd_pin_bottom": {
+   "volume": 30.4,
+   "solids": 1
+  },
+  "wrist_plate": {
+   "volume": 7108.3,
+   "solids": 1
+  }
+ },
+ "channels": {
+  "yoke": {
+   "tubes": 636,
+   "fill_tubes": 0,
+   "skipped": [],
+   "centres_inside": 0
+  },
+  "mcp_pin": {
+   "tubes": 148,
+   "fill_tubes": 0,
+   "skipped": [],
+   "centres_inside": 0
+  },
+  "prox": {
+   "tubes": 945,
+   "fill_tubes": 0,
+   "skipped": [
+    [
+     5.153,
+     0.0,
+     6.119
+    ],
+    [
+     5.153,
+     0.0,
+     6.119
+    ]
+   ],
+   "centres_inside": 1
+  },
+  "pip_pin": {
+   "tubes": 114,
+   "fill_tubes": 0,
+   "skipped": [],
+   "centres_inside": 0
+  },
+  "mid": {
+   "tubes": 578,
+   "fill_tubes": 0,
+   "skipped": [
+    [
+     -0.627,
+     -0.845,
+     7.975
+    ],
+    [
+     -0.627,
+     -0.845,
+     7.975
+    ]
+   ],
+   "centres_inside": 1
+  },
+  "dip_pin": {
+   "tubes": 0,
+   "fill_tubes": 0,
+   "skipped": [],
+   "centres_inside": 0
+  },
+  "dist": {
+   "tubes": 152,
+   "fill_tubes": 0,
+   "skipped": [
+    [
+     0.253,
+     0.275,
+     -7.988
+    ]
+   ],
+   "centres_inside": 0
+  },
+  "palm": {
+   "tubes": 246,
+   "fill_tubes": 0,
+   "skipped": [],
+   "centres_inside": 0
+  },
+  "abd_pin_top": {
+   "tubes": 17,
+   "fill_tubes": 0,
+   "skipped": [],
+   "centres_inside": 0
+  },
+  "abd_pin_bottom": {
+   "tubes": 0,
+   "fill_tubes": 0,
+   "skipped": [],
+   "centres_inside": 0
+  },
+  "wrist_plate": {
+   "tubes": 16,
+   "fill_tubes": 0,
+   "skipped": [],
+   "centres_inside": 0
+  }
+ },
+ "check": {
+  "configs": 205,
+  "with_overlap": 0,
+  "overlaps": [],
+  "min_strand_gap": 0.529,
+  "min_gap_at": {
+   "ABD": -19.375
+  },
+  "min_gap_pair": [
+   "ten_2_b",
+   "ten_3_b"
+  ],
+  "ok": true
+ },
+ "lengths": {
+  "ABD -20°": {
+   "ten_0_t": 2.793,
+   "ten_0_b": -2.793,
+   "ten_1_t": -0.104,
+   "ten_1_b": -0.104,
+   "ten_2_t": -0.104,
+   "ten_2_b": -0.104,
+   "ten_3_t": -0.104,
+   "ten_3_b": -0.104
+  },
+  "ABD 20°": {
+   "ten_0_t": -2.793,
+   "ten_0_b": 2.793,
+   "ten_1_t": -0.104,
+   "ten_1_b": -0.104,
+   "ten_2_t": -0.104,
+   "ten_2_b": -0.104,
+   "ten_3_t": -0.104,
+   "ten_3_b": -0.104
+  },
+  "MCP 90°": {
+   "ten_0_t": 0.0,
+   "ten_0_b": 0.0,
+   "ten_1_t": -12.566,
+   "ten_1_b": 12.566,
+   "ten_2_t": 0.334,
+   "ten_2_b": 0.334,
+   "ten_3_t": 0.334,
+   "ten_3_b": 0.334
+  },
+  "PIP 100°": {
+   "ten_0_t": 0.0,
+   "ten_0_b": 0.0,
+   "ten_1_t": 0.0,
+   "ten_1_b": 0.0,
+   "ten_2_t": -13.943,
+   "ten_2_b": 13.943,
+   "ten_3_t": 0.448,
+   "ten_3_b": 0.448
+  },
+  "DIP 80°": {
+   "ten_0_t": 0.0,
+   "ten_0_b": 0.0,
+   "ten_1_t": 0.0,
+   "ten_1_b": 0.0,
+   "ten_2_t": 0.0,
+   "ten_2_b": 0.0,
+   "ten_3_t": -11.125,
+   "ten_3_b": 11.125
+  }
+ },
+ "loop_max": {
+  "ABD": 0.0,
+  "MCP": 0.208,
+  "PIP": 0.669,
+  "DIP": 1.566
+ }
+}

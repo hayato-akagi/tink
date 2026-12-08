@@ -85,5 +85,13 @@ uv venv .venv && uv pip install -p .venv -e ".[sim,dev]"
 - 動力の道すじも CAD で描く（`config/module.yaml` の `cad_train`）：リングギア（内歯83）→ 入力歯車（18）→ 入力軸 → 入力の爪 ｜ スリーブ（出力軸のスプライン、キー3本）→ 出力軸 → 遊星（太陽12・遊星12×3・固定の内歯36、N2 = 4、キャリア出力）→ ドラム（半径5）→ ガイド滑車 → 腱。歯車はインボリュート（`orf/involute.py`、バックラッシ 0.1 mm）で、かみ合いの位相は `Mech._train` が決める。腱は `viz/web/train.js` が描き、白い印がドラムの回転といっしょに動く。軸受とエンコーダは描いていない
 - 反映の仕組みの解説アニメーション：`python -m cad.commit_explainer` → `viz/web/parts/commit_anim.json`、`viz/web/commit.html`（章ごとに止まる。関係する部品だけ色付き、動く部品に矢印、押す順の表示、リング角度とロックピンのグラフ）
 - シミュレーションの再生（`viz/web/index.html#preselect`）も同じ部品で描く：`RevolverSim` は記録の各コマに部品の状態（ターレット・カム・ボタン・ラッチ・スリーブ・入出力の角度）を残し、`viz.record_web --preselect` が `orf.preselect_mech.state_from_sim` で全部の部品の位置にする。予約方式では、シミュレーションの押し棒の上がり方も CAD の平らな先端のもの（`FlatRodCam`）を使う。そのコマで部品が重ならないことは `python -m cad.check_sim`（→ `results/checkpoint2/preselect_sim_check.json`）
-- 比較：`python -m viz.record_web --all` のあと `python -m analysis.preselect_compare` → `results/checkpoint2/preselect.csv`。デモでは仕様＋案1・案2 39.2 s、仕様 42.0 s、予約方式 54.6 s（1回の動作が短く、予約が間に合わない）
+- 比較：`python -m viz.record_web --all` のあと `python -m analysis.preselect_compare` → `results/checkpoint2/preselect.csv`。通常のデモでは仕様＋案1・案2 38.4 s、仕様 42.0 s。予約方式のデモ（指が動いている間に書く）では予約方式 35.6 s、同じデモを仕様＋案1・案2 で 36.6 s（指の機構を厳密にした後の値。前は 32.1 s と 36.7 s）
 - 同時に直したこと：動力モーターの位置ループの巻き上がり（電流制限中に目標が先に行き、止めるときに引き戻されていた）。仕様の機構でも速くなった
+
+## 指の機構（腱の通り道まで厳密に）
+
+- 形と腱の道すじ：`orf/finger_mech.py`（関節ごとのプーリー・ピンの切り欠き・はとめの位置）。MuJoCo のモデル（`orf/mjcf.py`）も CAD（`cad/build_finger.py`）もここから作る。数値は `config/finger.yaml` の `mech`
+- 腱の入口：手首プレート面（`sim.x_wrist`）の、モジュールのガイドプーリーから出るワイヤーの線上。シミュレーションの腱と CAD の動力の道すじ（`config/module.yaml` の `cad_train.tendon`）が同じ線になる
+- 関節：各関節の先の節に半径 `finger.r` のプーリー。t は上側を回って曲げ、b は下側を回って伸ばす。先の関節へ行く腱は、手前の関節の回転軸の上を、ピンの切り欠きの縁で曲がって通る（関節どうしの干渉なし。曲げたときの伸びは角の丸みの分だけで、t・b 同じ）。左右振り（ABD）の軸は、曲げの腱が軸線の上を高さを変えて横切る（±20°で1本あたり -0.10 mm）
+- 部品：`python -m cad.build_finger` → `cad/out/finger/*.step, *.stl`、`viz/web/finger/`（`viz/web/finger.html` で動かして見る）。腱の溝は、各関節を動かしたときの腱の道すじ（MuJoCo の経路）をそのまま削る。各関節の範囲と 3⁴ の組み合わせで、部品どうし・腱と部品の重なりと腱どうしのすきまを確かめる → `results/checkpoint2/finger_mech.json`（約15分。`--reuse` で削った部品を使い回す）
+- `abd_offset` は 6 → 13 mm（MCP のプーリー半径 8 mm が ABD の軸の後ろにはみ出さないように）

@@ -1,9 +1,9 @@
-kind,variant,total_s,wait_writer_s,knocks,index_turns,commits,early_commits,write_while_moving_s,T_forward_peak_mNm,margin_forward,g12,t_index_s
-demo,"direct + ideas 1,2",39.2,19.7,46,57,0,0,,,,,
-demo,"direct, spec 6.2",41.97,22.3,46,53,0,0,,,,,
-demo,"preselect, its demo",32.13,16.37,34,123,21,0,8.87,,,,
-demo,"direct + ideas 1,2, same demo",36.67,17.77,40,55,0,0,4.87,,,,
-g12_8slot,25:25,,,,,,,,3.18,52.44,1.0,0.196
-g12_8slot,32:16,,,,,,,,10.52,15.84,2.0,0.1
-g12_8slot,36:12,,,,,,,,27.14,6.14,3.0,0.07
-g12_8slot,40:10,,,,,,,,51.49,3.24,4.0,0.057
+kind,variant,total_s,wait_writer_s,knocks,index_turns,commits,early_commits,write_while_moving_s,g12,t_index_s,T_forward_peak_mNm,margin_forward
+demo,"direct + ideas 1,2",38.43,18.53,46,53,0,0,5.2,,,,
+demo,"direct, spec 6.2",41.97,22.37,46,53,0,0,1.7,,,,
+demo,"preselect, its demo",35.63,19.33,38,139,23,1,8.87,,,,
+demo,"direct + ideas 1,2, same demo",36.63,17.07,42,51,0,0,5.37,,,,
+g12_8slot,25:25,,,,,,,,1.0,0.196,3.18,52.44
+g12_8slot,32:16,,,,,,,,2.0,0.1,10.52,15.84
+g12_8slot,36:12,,,,,,,,3.0,0.07,27.14,6.14
+g12_8slot,40:10,,,,,,,,4.0,0.057,51.49,3.24
