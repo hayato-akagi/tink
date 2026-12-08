@@ -149,7 +149,7 @@ class RevolverSim:
         ps = c["writer"].get("preselect", {})
         pp = ps.get("plunger", {})
         self.c_rest, self.c_need, self.c_bot = pp.get("rest", 13.5), pp.get("needed", 15.0), pp.get("bottom", 16.2)
-        self.c_ring_k = math.radians(pp.get("stroke_to_ring_deg", 4.0))
+        self.c_ring_k = math.radians(pp.get("ring_deg_per_mm", 5.0))   # the window shape makes this exact (orf/preselect_mech.py)
         th = np.linspace(0, self.cam_press, 4000)
         need = self.c_need - ps.get("pre_press_margin", 0.4)
         self.cam_precommit = float(th[np.argmax(self.tip_rest + cm.y(th) >= need)])

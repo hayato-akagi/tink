@@ -1,0 +1,403 @@
+"""Preselect / commit mechanism: exact geometry and kinematics (no CAD here).
+
+One source for the shapes (cad/build_preselect.py builds the solids from the paths
+below) and for the motion (the same functions place every part in every frame), so the
+picture cannot drift away from the mechanism. Values: config/writer.yaml (preselect),
+config/module.yaml, config/forearm.yaml.
+
+Frames
+  world   z along the forearm (+ toward the wrist), z = 0 at the push-rod plane (face 2),
+          x toward module 0. Angles in degrees, + = counter-clockwise seen from the wrist.
+  station u along the station's radial line, v tangential (+ = ccw), for the commit
+          plungers at s_k = module angle + 45.
+  module  origin on the module axis, x away from the forearm axis, y tangential (ccw),
+          z as world. ON moves the fork / sleeve toward -z by the sleeve travel.
+
+Chain (all exact, all driven by the writer motor angle):
+  motor -> G1:G2 -> Geneva driver -> turret angle            (forward)
+  motor -> cam (one-way B) -> push rod (flat face on the cam) (reverse)
+  rod -> button (heart cam) -> preselect slider               (knock: stage)
+  rod -> plunger -> pin in the ring's window -> ring angle    (commit)
+  ring angle -> groove under each lock pin's peg -> pin radius -> fork free or held
+"""
+from __future__ import annotations
+
+import copy
+import math
+
+import numpy as np
+
+from orf.geneva import Geneva
+from orf.writer import Cam, LatchTrain
+
+
+def rot(deg):
+    a = math.radians(deg)
+    c, s = math.cos(a), math.sin(a)
+    return np.array([[c, -s], [s, c]])
+
+
+class Mech:
+    def __init__(self, c: dict):
+        self.c = c
+        ps = c["writer"]["preselect"]
+        self.ps = ps
+        self.angs = list(c["forearm"]["angles"]["modules"])
+        self.n = len(self.angs)
+        self.st_angs = [a + 180.0 / self.n for a in self.angs]           # commit stations
+        self.Rm = c["module"]["center_radius"]
+        self.lt = LatchTrain.from_config(c["module"])
+        self.s_travel = self.lt.s_travel
+        L = c["module"]["latch"]
+        self.b_off, self.b_on, self.b_bot, self.b_need = L["button_off"], L["button_on"], L["bottom"], L["needed"]
+        pp, rg = ps["plunger"], ps["ring"]
+        self.pp, self.rg = pp, rg
+        self.p_rest, self.p_need, self.p_bot = pp["rest"], pp["needed"], pp["bottom"]
+        self.d_max = self.p_bot - self.p_rest
+        self.g = pp["ring_deg_per_mm"]
+        self.pin_uv = np.array([pp["pin"]["u"], pp["pin"]["v"]])
+        self.pin_r = pp["pin"]["diameter"] / 2
+        self.drop_max = rg["drop"]
+        self.drop_deg = rg["drop_deg"]
+        self.R_lock = rg["groove"]["r_locked"]
+        mp = ps["module_parts"]
+        self.mp = mp
+        self.face_r = self.Rm + mp["fork_pad"]["x"][0]                    # fork face toward the forearm axis (world radius)
+        self.notch = ps["fork_notch"]
+        lp = ps["lock_pin"]
+        self.lp = lp
+        self.pin_in = self.R_lock - lp["peg"]["from_inner_end"]          # lock pin inner end, locked
+        self.pin_tip = self.face_r + self.notch["depth"]                  # lock pin tip, locked (bottom of the notch)
+        # writer
+        wr = c["writer"]
+        g = copy.deepcopy(wr["geneva"])
+        g.update(ps["geneva"])
+        self.gen = Geneva.from_config(g)
+        self.g12 = ps["gears_G1G2"]["teeth_G1"] / ps["gears_G1G2"]["teeth_G2"]
+        self.cam = Cam.from_config(wr["cam"], lift=wr["cam"].get("lift_proposed", wr["cam"]["lift"]))
+        self.rod = wr["push_rod"]
+        self.tip_rest = self.rod["tip_rest"]
+        self.r_base = self.cam.r_base
+        self.rod_w = self.rod["width"]
+        self._cam_poly()
+
+    # ------------------------------------------------------------ writer: cam and Geneva
+    def _cam_poly(self, m: int = 1440):
+        """Cam outline in its own frame: r(phi) = base + lift law (phi from the rest point)."""
+        phi = np.linspace(0, 2 * math.pi, m, endpoint=False)
+        r = self.r_base + self.cam.y(phi)
+        self.cam_xy = np.stack([r * np.cos(phi), r * np.sin(phi)], 1)
+
+    def rod_lift(self, cam_rel: float) -> float:
+        """Exact rise of the flat rod face over the cam (support function over the rod's
+        width), in the rod's direction. The cam point under the rod is at cam angle cam_rel."""
+        R = rot(-math.degrees(cam_rel))                   # cam frame -> rod frame (rod along +x)
+        p = self.cam_xy @ R.T
+        m = np.abs(p[:, 1]) <= self.rod_w / 2
+        return float(np.max(p[m, 0])) - self.r_base
+
+    def turret_deg(self, theta_d: float, theta0: float = math.pi) -> float:
+        return math.degrees(float(self.gen.star_angle(theta_d)) - float(self.gen.star_angle(theta0)))
+
+    # ------------------------------------------------------------ commit: plunger -> ring
+    def theta(self, d: float) -> float:
+        """Ring angle [deg] that plunger travel d [mm] gives (the window is cut for this law)."""
+        return self.g * min(max(d, 0.0), self.d_max)
+
+    def ring_angle(self, ds) -> float:
+        return max(self.theta(d) for d in ds)
+
+    def pin_world_station(self, d: float) -> np.ndarray:
+        """Plunger pin centre in the station frame at travel d."""
+        return self.pin_uv + np.array([d, 0.0])
+
+    def window_path(self, m: int = 121, ext: float = 0.1) -> np.ndarray:
+        """Pin centre in the ring's frame (station at angle 0) over the stroke."""
+        ds = np.linspace(-ext, self.d_max + ext, m)
+        return np.array([rot(-self.g * d) @ self.pin_world_station(d) for d in ds]), ds
+
+    # ------------------------------------------------------------ ring -> lock pins
+    def drop(self, th: float) -> float:
+        a, b = self.drop_deg
+        return self.drop_max * min(max((th - a) / (b - a), 0.0), 1.0)
+
+    def groove_path(self, m: int = 161) -> np.ndarray:
+        """Peg centre in the ring's frame for the module at angle 0, over every ring angle
+        the ring can take (0 .. theta(d_max), a little beyond at both ends)."""
+        ths = np.linspace(-0.4, self.theta(self.d_max) + 0.4, m)
+        return np.array([rot(-t) @ np.array([self.R_lock - self.drop(t), 0.0]) for t in ths]), ths
+
+    def lock_tip(self, th: float) -> float:
+        return self.pin_tip - self.drop(th)
+
+    def engagement(self, th: float) -> float:
+        """How deep the lock pin is in the fork's notch [mm] (< 0: clear of the fork)."""
+        return self.lock_tip(th) - self.face_r
+
+    def fork_free(self, th: float) -> bool:
+        return self.engagement(th) < -0.05
+
+    # ------------------------------------------------------------ latch -> preselect slider
+    def slider_off(self, b: float) -> float:
+        """Slider offset [mm] (ON = -s_travel) for a button tip at b. The spec's bell crank
+        ratio; the travel past ON while knocking goes into the latch train's spring."""
+        return -self.lt.ratio * (min(max(b, self.b_off), self.b_on) - self.b_off)
+
+    # ------------------------------------------------------------ checks of the design numbers
+    def design_checks(self) -> dict:
+        """The numbers the design must keep, with the push-rod tip tolerance (writer.push_rod.tolerance):
+        held short of the commit the ring stays on the flat (no torque, the pins stay in);
+        at the bottom of the stroke every pin is clear of its fork; at rest fully in."""
+        tol = self.rod.get("tolerance", 0.0)
+        pre = self.p_need - self.ps["pre_press_margin"] - self.p_rest
+        need = self.p_need - self.p_rest
+        th_pre, th_need, th_bot = self.theta(pre), self.theta(need), self.theta(self.d_max)
+        th_pre_hi, th_bot_lo = self.theta(pre + tol), self.theta(self.d_max - tol)
+        a, b = self.drop_deg
+        ramp_arc = math.radians(b - a) * (self.R_lock - self.drop_max / 2)
+        gamma = math.degrees(math.atan2(self.drop_max, ramp_arc))      # groove slope against the ring's motion
+        k1 = math.radians(self.g) * float(np.hypot(*self.pin_world_station(need)))
+        out = dict(
+            tolerance_mm=tol,
+            pre_press_mm=pre, theta_pre_deg=th_pre, theta_pre_plus_tol_deg=th_pre_hi, ramp_starts_deg=a,
+            engagement_at_pre_mm=self.engagement(th_pre_hi),
+            needed_mm=need, theta_needed_deg=th_need, clearance_at_needed_mm=-self.engagement(th_need),
+            bottom_mm=self.d_max, theta_bottom_deg=th_bot, clearance_at_bottom_minus_tol_mm=-self.engagement(th_bot_lo),
+            groove_slope_deg=gamma, window_ratio=k1, window_angle_deg=math.degrees(math.atan(k1)))
+        out["ok"] = bool(th_pre_hi <= a - 0.1 and -self.engagement(th_need) >= 0.15
+                         and -self.engagement(th_bot_lo) >= 0.15
+                         and abs(self.engagement(0.0) - self.notch["depth"]) < 1e-9)
+        return out
+
+    def pin_push(self, mu: float = 0.3) -> float:
+        """Net radial force [N] on one lock pin from a fork whose preselect spring pushes it
+        (+ = toward the ring, out of the notch). Drafted notch wall (angle delta), friction on
+        the wall and in the module wall's hole that takes the axial load."""
+        de = math.radians(self.notch.get("draft_deg", 0.0))
+        pspr = self.ps["preselect_spring"]
+        F_ps = pspr["F0"] + pspr["k"] * self.s_travel
+        N = F_ps / (math.cos(de) - mu * math.sin(de))
+        return N * (math.sin(de) - 2 * mu * math.cos(de))
+
+    def commit_force(self, mu: float = 0.3, staged_differs: int = 4, m: int = 55) -> dict:
+        """Quasi-static estimate of the plunger force over the commit stroke (all four forks
+        to switch: the worst case). Each wedge (window, groove) loses to friction as
+        tan(a) / tan(a + phi). Springs: ring return, plunger return."""
+        phi = math.atan(mu)
+        rs = self.pp["return_spring"]
+        a, b = self.drop_deg
+        rr = self.R_lock - self.drop_max / 2
+        gam = math.atan2(self.drop_max, math.radians(b - a) * rr)
+        eta2 = math.tan(gam) / math.tan(gam + phi)
+        res = max(0.0, -self.pin_push(mu)) * staged_differs               # N, radial, resisting
+        ds = np.linspace(0, self.d_max, m)
+        F = []
+        for d in ds:
+            th = self.theta(d)
+            T = self.rg["return_torque"]                                   # N m
+            if a <= th <= b and self.engagement(th) > 0:
+                dr_dth = self.drop_max / math.radians(b - a) * 1e-3        # m / rad
+                T += res * dr_dth / eta2
+            rho = float(np.hypot(*self.pin_world_station(d))) * 1e-3
+            k1 = math.radians(self.g) * rho * 1e3                          # tangential mm per plunger mm
+            al = math.atan(k1)
+            eta1 = math.tan(al) / math.tan(al + phi)
+            F.append(T / rho * k1 / eta1 + rs["F0"] + rs["k"] * d)
+        F = np.array(F)
+        # the same with a square notch (draft 0), for comparison
+        de0 = dict(self.notch)
+        self.notch["draft_deg"], keep = 0.0, self.notch.get("draft_deg", 0.0)
+        sq = max(0.0, -self.pin_push(mu)) * staged_differs
+        self.notch["draft_deg"] = keep
+        Tsq = self.rg["return_torque"] + sq * self.drop_max / math.radians(b - a) * 1e-3 / eta2
+        rho = float(np.hypot(*self.pin_world_station(1.5))) * 1e-3
+        k1 = math.radians(self.g) * rho * 1e3
+        al = math.atan(k1)
+        F_sq = Tsq / rho * k1 / (math.tan(al) / math.tan(al + phi)) + rs["F0"] + rs["k"] * 1.5
+        return dict(d=ds.tolist(), F=F.tolist(), F_max=float(F.max()), F_square_notch=float(F_sq),
+                    pin_push_N=self.pin_push(mu), tip_spring=self.rod["tip_spring_force"],
+                    eta_groove=eta2, mu=mu)
+
+
+# ====================================================================== timeline
+class Timeline:
+    """Drives the mechanism from writer-motor operations and records every part's state.
+
+    Ops: ("wait", s), ("power", on), ("F", n) forward n stations, ("K",) knock the module
+    the rod faces, ("CP",) reverse to just short of the commit and hold, ("CL",) finish
+    the turn (the commit), ("C",) both. Speeds are slowed down for viewing (demo)."""
+
+    def __init__(self, mech: Mech, fps: int = 30, t_station: float = 0.55, t_rev: float = 2.2,
+                 fork_speed: float = 9.0, spin_rps: float = 0.5):
+        self.M, self.fps, self.dt = mech, fps, 1.0 / fps
+        self.t_station, self.t_rev = t_station, t_rev
+        self.fork_speed, self.spin = fork_speed, spin_rps * 360.0
+        n = mech.n
+        self.theta_d = math.pi                          # driver at the middle of its dwell
+        self.theta_d0 = math.pi
+        self.cam_rel = 0.0
+        self.power = True
+        self.w_in = self.spin                           # input dog speed [deg/s]
+        self.in_ang = 0.0
+        self.in_target = None
+        self.staged = [False, True, False, False]
+        self.fork = [(-mech.s_travel if s else 0.0) for s in self.staged]
+        self.sleeve_ang = [0.0] * n
+        self.b = [mech.b_on if s else mech.b_off for s in self.staged]
+        self.pressed = [False] * n
+        self.t = 0.0
+        self.frames = []
+        self.text = ""
+        self.errors = []
+        self.n_commit = 0
+
+    # ---- derived
+    def turret(self):
+        return self.M.turret_deg(self.theta_d, self.theta_d0)
+
+    def facing(self):
+        """('m', j) module, ('c', k) commit station, or None while the turret moves."""
+        T = self.turret()
+        k = T / 45.0
+        if abs(k - round(k)) * 45 > 0.5:
+            return None
+        k = int(round(k)) % (2 * self.M.n)
+        return ("m", k // 2) if k % 2 == 0 else ("c", k // 2)
+
+    def _step(self):
+        M = self.M
+        dt = self.dt
+        # input dogs (power)
+        if self.power:
+            self.w_in = min(self.spin, self.w_in + self.spin * dt / 0.3)
+            self.in_ang += self.w_in * dt
+        elif self.in_target is not None:
+            left = self.in_target - self.in_ang
+            step = min(left, max(20.0, self.w_in) * dt)
+            self.w_in = max(20.0, self.w_in * (1 - dt / 0.35))
+            self.in_ang += step
+            if left - step <= 1e-9:
+                self.in_ang = self.in_target
+                self.in_target = None
+                self.w_in = 0.0
+        # rod
+        e = M.rod_lift(self.cam_rel)
+        body_tip = self.tip_rest_val() + e
+        f = self.facing()
+        stop = M.b_bot if f is not None else math.inf
+        tip = min(body_tip, stop)
+        # buttons (heart cam)
+        for j in range(M.n):
+            rest = M.b_on if self.staged[j] else M.b_off
+            if f == ("m", j) and tip > rest:
+                self.b[j] = tip
+                if tip >= M.b_need:
+                    self.pressed[j] = True
+            else:
+                if self.pressed[j]:                     # released: the heart cam toggles
+                    self.staged[j] = not self.staged[j]
+                    self.pressed[j] = False
+                    rest = M.b_on if self.staged[j] else M.b_off
+                self.b[j] = max(rest, tip) if f == ("m", j) else rest
+        # plungers and ring
+        ds = [0.0] * M.n
+        if f is not None and f[0] == "c":
+            ds[f[1]] = max(0.0, tip - M.p_rest)
+        th = M.ring_angle(ds)
+        free = M.fork_free(th)
+        eng = M.engagement(th)
+        if any(d >= M.p_need - M.p_rest - 1e-9 for d in ds) and not getattr(self, "_c_on", False):
+            self._c_on = True
+            self.n_commit += 1
+        elif all(d < M.p_need - M.p_rest - 0.2 for d in ds):
+            self._c_on = False
+        # forks: free -> run to the slider's side
+        sl = [M.slider_off(self.b[j]) for j in range(M.n)]
+        for j in range(M.n):
+            target = -M.s_travel if self.staged[j] else 0.0
+            if free:
+                dz = target - self.fork[j]
+                self.fork[j] += math.copysign(min(abs(dz), self.fork_speed * dt), dz)
+            elif eng > 0:
+                fj = self.fork[j]
+                if min(abs(fj), abs(fj + M.s_travel)) > 0.05:
+                    self.errors.append((round(self.t, 3), j, "lock pin came up while the fork was between notches"))
+            if abs(self.fork[j] + M.s_travel) < 1e-6:
+                if self.power or self.in_target is not None:
+                    self.sleeve_ang[j] = self.in_ang
+                else:
+                    self.sleeve_ang[j] = self.in_ang
+        st = dict(t=self.t, tur=self.turret(), theta_d=self.theta_d, cam_rel=self.cam_rel,
+                  body_tip=body_tip, tip=tip, facing=f, b=list(self.b), d=ds, th=th, eng=eng, free=free,
+                  slider=sl, fork=list(self.fork), staged=list(self.staged),
+                  active=[abs(x + M.s_travel) < 1e-6 for x in self.fork],
+                  in_ang=self.in_ang, sleeve_ang=list(self.sleeve_ang), power=self.power, text=self.text,
+                  n_commit=self.n_commit)
+        self.frames.append(st)
+        self.t += dt
+
+    def tip_rest_val(self):
+        return self.M.tip_rest
+
+    # ---- ops
+    def run(self, ops):
+        M = self.M
+        for op in ops:
+            k = op[0]
+            if k == "text":
+                self.text = op[1]
+            elif k == "wait":
+                for _ in range(int(round(op[1] * self.fps))):
+                    self._step()
+            elif k == "power":
+                self.power = op[1]
+                if not op[1]:                            # stop the input dogs on a pin pitch (30 deg)
+                    self.in_target = (math.floor(self.in_ang / 30.0) + 2) * 30.0
+                else:
+                    self.in_target = None
+            elif k == "F":
+                n_fr = int(round(op[1] * self.t_station * self.fps))
+                d_th = 2 * math.pi * op[1] / n_fr
+                for _ in range(n_fr):
+                    self.theta_d += d_th
+                    self._step()
+            elif k in ("K", "CP", "CL", "C"):
+                cm = M.cam
+                if k == "CP":
+                    need = M.p_need - M.ps["pre_press_margin"]
+                    th = np.linspace(0, cm.dwell + cm.rise, 4000)
+                    lift = np.array([M.rod_lift(x) for x in th[::20]])
+                    i = int(np.argmax(M.tip_rest + lift >= need))
+                    end = float(th[::20][i])
+                else:
+                    end = 2 * math.pi
+                n_fr = max(1, int(round((end - self.cam_rel) / (2 * math.pi) * self.t_rev * self.fps)))
+                da = (end - self.cam_rel) / n_fr
+                for _ in range(n_fr):
+                    self.cam_rel += da
+                    self._step()
+                if end >= 2 * math.pi - 1e-9:
+                    self.cam_rel = 0.0
+            else:
+                raise ValueError(op)
+        return self.frames
+
+
+DEMO = [
+    ("text", "指が動いている（MCP が ON）。書き込みモーターは止まっている"), ("wait", 1.0),
+    ("text", "予約：ABD のボタンをノック。予約スライダだけが動き、予約ばねが縮む（フォークはロックピンが止めている）"), ("K",), ("wait", 0.6),
+    ("text", "正転：ターレットを MCP へ"), ("F", 2),
+    ("text", "予約：MCP をノック（OFF の予約）。MCP はまだ動き続けている"), ("K",), ("wait", 0.6),
+    ("text", "正転：反映の位置（MCP と PIP の間）へ"), ("F", 1),
+    ("text", "逆転：反映の手前まで押して待つ（リングは少し回るが、ロックピンはまだフォークの溝の中）"), ("CP",), ("wait", 1.2),
+    ("text", "動作が終わり、動力が止まる"), ("power", False), ("wait", 1.2),
+    ("text", "反映：残りを押す → リングが回り、溝がロックピンを引き下げる → 全部のフォークが一度に予約の側へ"), ("CL",),
+    ("text", "ロックし直した。次の動作へ（ABD が ON、MCP が OFF）"), ("power", True), ("wait", 1.5),
+    ("text", "正転：ターレットを PIP へ"), ("F", 1),
+    ("text", "予約：PIP をノック（ON の予約）"), ("K",), ("wait", 0.4),
+    ("text", "正転：反映の位置（PIP と DIP の間）へ"), ("F", 1),
+    ("text", "逆転：反映の手前まで押して待つ"), ("CP",), ("wait", 0.8),
+    ("text", "動力が止まる"), ("power", False), ("wait", 1.0),
+    ("text", "反映：PIP が ON になる"), ("CL",),
+    ("text", "次の動作へ"), ("power", True), ("wait", 1.5),
+]

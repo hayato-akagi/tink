@@ -78,8 +78,9 @@ uv venv .venv && uv pip install -p .venv -e ".[sim,dev]"
 ノックはハートカムを切り替えるだけ（予約）にし、モジュールの間の反映プランジャで共通の反映リングを回して、全部のクラッチを一度に切り替える機構。仕様6.2とラッチの変更なので `config/sim.yaml` の `writer.mechanism`（`direct` = 仕様、`preselect` = 提案）で切り替える。寸法と力の見込みは `config/writer.yaml` の `preselect`。
 
 - ターレット：ゼネバ8溝（偶数の駅 = モジュール、奇数 = 反映）、G1:G2 = 36:12 の3:1増速で1駅0.07 s
-- 反映：リングの谷にロックピンが落ちてフォークを放し、予約ばねがフォークを予約の側へ動かす（反映の力はロックピンを外す分だけ）
+- 反映：プランジャのピンがリングの窓の縁を押してリングを回し、リング上面の溝がロックピンを引き下げてフォークを放す。予約ばねがフォークを予約の側へ動かす。溝はロックピンを両向きに押すので、ばねなしで勝手に抜けない。フォークの溝は30°の傾き（反映の力 1.6 N、角形なら 17.8 N）
+- 形と動き：`orf/preselect_mech.py`（窓と溝の道すじ、カム・ゼネバから全部の部品の位置を計算）。`tests/test_preselect_mech.py` が設計の余裕（押し棒の誤差 ±0.3 mm）と動きの順番を確かめる
 - 制御：`RevolverSim.prestage(on)`（止まっている間・動いている間に予約）、`move_to(..., then=...)`（次の動作のONを最後の反映に含める）、`set_pipeline(stage_ahead=...)`
-- 部品：`python -m cad.build_preselect` → `cad/out/preselect/*.step, *.stl`、`viz/web/parts/`（`viz/web/parts.html` で動きを見る）
+- 部品：`python -m cad.build_preselect` → `cad/out/preselect/*.step, *.stl`、`viz/web/parts/`（`viz/web/parts.html` で動きを見る）。各コマの部品を CAD の実体で置き、重なり（体積 0）と案内とのすきまを確かめる（結果は `results/checkpoint2/preselect_mech.json`）。`--quick` で6コマおき
 - 比較：`python -m viz.record_web --all` のあと `python -m analysis.preselect_compare` → `results/checkpoint2/preselect.csv`。デモでは仕様＋案1・案2 39.2 s、仕様 42.0 s、予約方式 54.6 s（1回の動作が短く、予約が間に合わない）
 - 同時に直したこと：動力モーターの位置ループの巻き上がり（電流制限中に目標が先に行き、止めるときに引き戻されていた）。仕様の機構でも速くなった

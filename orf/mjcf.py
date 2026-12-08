@@ -238,7 +238,7 @@ def build(cfg: dict):
         z0, z1 = rgc["z"]
         xr = xc["f2"] + 0.004 + 0.5 * (z0 + z1) * MM
         bodies.append(f"""<body name="cring" pos="{f(xr)} 0 0">{inert}<joint name="cring" type="hinge" axis="1 0 0"/></body>""")
-        ext("cring", shapes.valley_ring(rgc["r_outer"] * MM, rgc["valley_depth"] * MM, angs, rgc["valley_deg"]),
+        ext("cring", shapes.valley_ring(rgc["r_outer"] * MM, 0.0, angs, [0, 1, 2, 3]),   # plain ring here: the exact parts are in cad/build_preselect.py
             [shapes.circle(rgc["r_inner"] * MM, 96)[::-1]], 0, (z1 - z0) * MM, "0.85 0.2 0.75 1", "commitring")
         for k, a in enumerate(angs):
             ap = a + 180 / len(angs)
