@@ -113,6 +113,10 @@ class RevolverSim:
         self.t_settle = c["writer"]["timing"]["settle_s"]
         self.t_reverse = c["writer"]["timing"]["reverse_s"]
         self.gen, self.cam = meta["geneva"], meta["cam"]
+        if self.pre:                                          # the CAD's flat-faced rod (cad/build_preselect.py)
+            from .preselect_mech import FlatRodCam, Mech
+            self.mech = Mech(c)
+            self.cam = FlatRodCam(self.mech)
         self.theta_d = math.pi                           # driver at the middle of its dwell
         self.psi0 = float(self.gen.star_angle(self.theta_d))
         self.S = self.gen.n                                   # turret stations
@@ -405,7 +409,30 @@ class RevolverSim:
             wdir=self.wdir, nf=self.n_fwd, nr=self.n_rev, tur=(-1 if fk is None else fk),
             st=[int(x) for x in self.staged] if self.pre else None, nc=self.n_commit,
             sta=(-1 if self.station() is None else self.station()),
-            ph=self.phase, wr=self.writer_text, F=self.tip_force)))
+            ph=self.phase, wr=self.writer_text, F=self.tip_force, pm=self._pm() if self.pre else None)))
+
+    def _pm(self):
+        """Preselect parts state for the CAD replay (orf.preselect_mech.state_from_sim)."""
+        d, qa = self.d, self.qa
+        st = self.station()
+        # the sleeve as drawn: the frame the dogs are found engaged they may still be turned a little
+        # (the chamfers turn them as the sleeve goes in), so it stays at the tooth tips until the
+        # error is within the pins' clearance
+        dc = self.cfg["module"]["dog_clutch"]
+        tol = 0.05 / dc["mean_radius"]                     # pin clearance 0.05 mm (cad/build_preselect.py dog holes)
+        slv = []
+        for j in range(self.n):
+            x = self.sleeve[j]
+            if self.mode[j] == "in" and self.teeth:
+                e = wrap(d.qpos[qa[f"out_{j}"]] - d.qpos[qa[f"inp_{j}"]] - self.rho0[j], self.pitch)
+                if abs(e) > tol:
+                    x = min(x, self.g)
+            slv.append(x)
+        return dict(tur=math.degrees(self.turret), cam=self.cam_rel, st=-1 if st is None else st,
+                    xb=list(self.xb), latch=[bool(x) for x in self.latch], sleeve=slv,
+                    inp=[math.degrees(d.qpos[qa[f"inp_{j}"]]) for j in range(self.n)],
+                    out=[math.degrees(d.qpos[qa[f"out_{j}"]]) for j in range(self.n)],
+                    rho=np.degrees(self.rho0).tolist(), staged=[bool(x) for x in self.staged])
 
     # ------------------------------------------------------------ power motor
     def stop_motor(self):

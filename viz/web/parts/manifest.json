@@ -47,11 +47,11 @@
   {
    "name": "button",
    "file": "parts/button.json",
-   "note": "ラッチのボタン（ハートカムは未作図）",
+   "note": "ラッチのボタン（長さ6）。横の耳に予約スライダを動かす溝カム。ON/OFF の位置はハートカム（仕様、未作図）が持つ",
    "size_mm": [
-    4.0,
-    4.0,
-    3.0
+    6.0,
+    4.8,
+    3.8
    ],
    "count": 4
   },
@@ -60,9 +60,9 @@
    "file": "parts/case.json",
    "note": "モジュールのケース（簡略）。ケースの爪（ピン12本）、ボタンとロックピンの穴",
    "size_mm": [
-    20.0,
-    20.0,
-    34.0
+    20.1,
+    20.1,
+    31.6
    ],
    "count": 4
   },
@@ -73,7 +73,7 @@
    "size_mm": [
     6.0,
     6.0,
-    11.2
+    17.2
    ],
    "count": 4
   },
@@ -100,24 +100,46 @@
    "count": 4
   },
   {
+   "name": "shifter",
+   "file": "parts/shifter.json",
+   "note": "シフタ ×4。スリーブの溝に入る半円。軸がフォークの窓を通り、上下のばねでフォークにつながる（仕様のフォークのばね。爪が山当たりしてもフォークは止まらない）",
+   "size_mm": [
+    7.9,
+    14.0,
+    1.2
+   ],
+   "count": 4
+  },
+  {
    "name": "fork",
    "file": "parts/fork.json",
-   "note": "シフトフォーク ×4（仕様のフォークに、案内の板・ロックの溝2つ・予約ばねの軸とつめを足したもの）",
+   "note": "シフトフォーク ×4。モジュールの壁に沿う板（シフタの窓）、ロックの台（30°の溝2つ）、予約ばねのつめ",
    "size_mm": [
-    8.7,
-    14.0,
-    21.7
+    3.8,
+    9.4,
+    17.3
    ],
    "count": 4
   },
   {
    "name": "slider",
    "file": "parts/slider.json",
-   "note": "予約スライダ ×4。ベルクランク（仕様、ここでは未作図）が耳を動かす。中に予約ばね2本",
+   "note": "予約スライダ ×4。腕のピンがボタンの溝カムに入り、ボタンの動きで上下する（ON から先は溝が平らで止まる）。かごの2枚の壁が、フォークのつめを予約ばね2本ではさむ",
    "size_mm": [
-    1.8,
-    3.6,
-    9.0
+    1.1,
+    2.0,
+    11.5
+   ],
+   "count": 4
+  },
+  {
+   "name": "slider_pin",
+   "file": "parts/slider_pin.json",
+   "note": "予約スライダのピン ×4（鋼 φ0.8）",
+   "size_mm": [
+    0.8,
+    1.5,
+    0.8
    ],
    "count": 4
   },
@@ -262,6 +284,18 @@
    "group": "move"
   },
   {
+   "name": "shifter_0",
+   "part": "shifter",
+   "index": 0,
+   "rgba": [
+    0.5,
+    0.52,
+    0.58,
+    1
+   ],
+   "group": "move"
+  },
+  {
    "name": "fork_0",
    "part": "fork",
    "index": 0,
@@ -281,6 +315,18 @@
     0.15,
     0.35,
     0.9,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "spin_0",
+   "part": "slider_pin",
+   "index": 0,
+   "rgba": [
+    0.75,
+    0.75,
+    0.78,
     1
    ],
    "group": "move"
@@ -358,6 +404,18 @@
    "group": "move"
   },
   {
+   "name": "shifter_1",
+   "part": "shifter",
+   "index": 1,
+   "rgba": [
+    0.5,
+    0.52,
+    0.58,
+    1
+   ],
+   "group": "move"
+  },
+  {
    "name": "fork_1",
    "part": "fork",
    "index": 1,
@@ -377,6 +435,18 @@
     0.15,
     0.35,
     0.9,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "spin_1",
+   "part": "slider_pin",
+   "index": 1,
+   "rgba": [
+    0.75,
+    0.75,
+    0.78,
     1
    ],
    "group": "move"
@@ -454,6 +524,18 @@
    "group": "move"
   },
   {
+   "name": "shifter_2",
+   "part": "shifter",
+   "index": 2,
+   "rgba": [
+    0.5,
+    0.52,
+    0.58,
+    1
+   ],
+   "group": "move"
+  },
+  {
    "name": "fork_2",
    "part": "fork",
    "index": 2,
@@ -473,6 +555,18 @@
     0.15,
     0.35,
     0.9,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "spin_2",
+   "part": "slider_pin",
+   "index": 2,
+   "rgba": [
+    0.75,
+    0.75,
+    0.78,
     1
    ],
    "group": "move"
@@ -550,6 +644,18 @@
    "group": "move"
   },
   {
+   "name": "shifter_3",
+   "part": "shifter",
+   "index": 3,
+   "rgba": [
+    0.5,
+    0.52,
+    0.58,
+    1
+   ],
+   "group": "move"
+  },
+  {
    "name": "fork_3",
    "part": "fork",
    "index": 3,
@@ -569,6 +675,18 @@
     0.15,
     0.35,
     0.9,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "spin_3",
+   "part": "slider_pin",
+   "index": 3,
+   "rgba": [
+    0.75,
+    0.75,
+    0.78,
     1
    ],
    "group": "move"
@@ -880,17 +998,26 @@
     "moving": "fork",
     "guide": "case",
     "what": "フォーク：モジュールの壁",
-    "max_gap": 0.1,
+    "max_gap": 0.0999,
     "limit": 0.12,
     "ok": true,
     "frame": 0
    },
    {
-    "moving": "fork",
+    "moving": "shifter",
     "guide": "sleeve",
-    "what": "フォーク：スリーブの溝",
+    "what": "シフタ：スリーブの溝",
     "max_gap": 0.05,
     "limit": 0.07,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "moving": "shifter",
+    "guide": "fork",
+    "what": "シフタの軸：フォークの窓",
+    "max_gap": 0.0663,
+    "limit": 0.12,
     "ok": true,
     "frame": 0
    },
@@ -904,13 +1031,13 @@
     "frame": 0
    },
    {
-    "moving": "slider",
-    "guide": "fork",
-    "what": "予約スライダ：フォークの軸",
-    "max_gap": 0.1,
-    "limit": 0.12,
+    "moving": "spin",
+    "guide": "button",
+    "what": "予約スライダのピン：ボタンの溝カム",
+    "max_gap": 0.05,
+    "limit": 0.07,
     "ok": true,
-    "frame": 0
+    "frame": 42
    },
    {
     "moving": "sleeve",

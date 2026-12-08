@@ -205,7 +205,6 @@ class Mech:
             F.append(T / rho * k1 / eta1 + rs["F0"] + rs["k"] * d)
         F = np.array(F)
         # the same with a square notch (draft 0), for comparison
-        de0 = dict(self.notch)
         self.notch["draft_deg"], keep = 0.0, self.notch.get("draft_deg", 0.0)
         sq = max(0.0, -self.pin_push(mu)) * staged_differs
         self.notch["draft_deg"] = keep
@@ -220,6 +219,26 @@ class Mech:
 
 
 # ====================================================================== timeline
+class FlatRodCam:
+    """The cam as the flat-faced push rod sees it (Mech.rod_lift, exact, not tabulated): drop-in
+    for Cam.y in the simulation, so that the replay and the CAD parts agree exactly."""
+
+    def __init__(self, mech: "Mech"):
+        self.base, self.mech, self._last = mech.cam, mech, (None, 0.0)
+
+    def y(self, th):
+        a = np.asarray(th, dtype=float)
+        if a.ndim == 0 or a.size == 1:
+            t = float(a.ravel()[0])
+            if self._last[0] != t:
+                self._last = (t, self.mech.rod_lift(t))
+            return np.full(a.shape, self._last[1])
+        return np.array([self.mech.rod_lift(float(t)) for t in a.ravel()]).reshape(a.shape)
+
+    def __getattr__(self, k):
+        return getattr(self.base, k)
+
+
 class Timeline:
     """Drives the mechanism from writer-motor operations and records every part's state.
 
@@ -331,7 +350,8 @@ class Timeline:
                   body_tip=body_tip, tip=tip, facing=f, b=list(self.b), d=ds, th=th, eng=eng, free=free,
                   slider=sl, fork=list(self.fork), staged=list(self.staged),
                   active=[abs(x + M.s_travel) < 1e-6 for x in self.fork],
-                  in_ang=self.in_ang, sleeve_ang=list(self.sleeve_ang), power=self.power, text=self.text,
+                  in_ang=[self.in_ang] * M.n, out_ang=list(self.sleeve_ang), rho=[0.0] * M.n, sleeve=list(self.fork),
+                  power=self.power, text=self.text,
                   n_commit=self.n_commit)
         self.frames.append(st)
         self.t += dt
@@ -401,3 +421,134 @@ DEMO = [
     ("text", "反映：PIP が ON になる"), ("CL",),
     ("text", "次の動作へ"), ("power", True), ("wait", 1.5),
 ]
+
+
+# ====================================================================== placing the parts
+# Shared by the parts page (cad/build_preselect.py), the simulation replay (viz/record_web.py)
+# and the check. A pose (x, y, z, rz) places a part's mesh: world = T(x, y, z) . Rz(rz) . local.
+PINK, BLUE, GREY, ORANGE = [0.85, 0.2, 0.75], [0.15, 0.35, 0.9], [0.6, 0.62, 0.66], [0.95, 0.55, 0.15]
+YELLOW, DARK, STEEL, FRAME = [0.95, 0.75, 0.1], [0.35, 0.36, 0.4], [0.75, 0.75, 0.78], [0.55, 0.58, 0.62]
+
+
+def instance_list(M):
+    """(name, part, index, colour, alpha, group) for every placed solid."""
+    L = [("housing", "housing", 0, FRAME, 0.10, "fixed"), ("plate", "plate", 0, FRAME, 0.55, "fixed")]
+    for j in range(M.n):
+        L += [(f"case_{j}", "case", j, GREY, 0.22, "fixed"), (f"shaft_{j}", "shaft", j, STEEL, 1, "fixed"),
+              (f"input_{j}", "input_disc", j, ORANGE, 1, "move"), (f"sleeve_{j}", "sleeve", j, DARK, 1, "move"),
+              (f"shifter_{j}", "shifter", j, [0.5, 0.52, 0.58], 1, "move"),
+              (f"fork_{j}", "fork", j, [0.42, 0.44, 0.5], 1, "move"), (f"slider_{j}", "slider", j, BLUE, 1, "move"),
+              (f"spin_{j}", "slider_pin", j, STEEL, 1, "move"),
+              (f"button_{j}", "button", j, [0.55, 0.57, 0.62], 1, "move"), (f"lockpin_{j}", "lock_pin", j, YELLOW, 1, "move")]
+    for k in range(M.n):
+        L += [(f"plunger_{k}", "plunger", k, PINK, 1, "move"), (f"ppin_{k}", "plunger_pin", k, STEEL, 1, "move")]
+    L += [("ring", "ring", 0, PINK, 1, "move"), ("cup", "cup", 0, BLUE, 0.35, "move"), ("cam", "cam", 0, [0.25, 0.5, 1], 1, "move"),
+          ("rod_body", "rod_body", 0, [0.05, 0.25, 0.85], 1, "move"), ("rod_cap", "rod_cap", 0, [0.05, 0.25, 0.85], 1, "move")]
+    return L
+
+
+JOINED = [("plunger_{k}", "ppin_{k}"), ("slider_{j}", "spin_{j}")]
+
+
+def _module_pose(M, j, dz=0.0, spin=0.0):
+    a = M.angs[j]
+    return [M.Rm * math.cos(math.radians(a)), M.Rm * math.sin(math.radians(a)), dz, a + spin]
+
+
+def _radial_pose(a, u, z=0.0):
+    return [u * math.cos(math.radians(a)), u * math.sin(math.radians(a)), z, a]
+
+
+def poses(M, st):
+    """Pose of every instance for one state. st keys: tur [deg], cam_rel [rad], body_tip, tip,
+    b[j], d[k], th, fork[j] (mm, ON = -s_travel), sleeve[j] (mm, as fork), slider[j],
+    in_ang[j], out_ang[j] [deg], rho[j] [deg] (input-dog phase)."""
+    P = {"housing": [0, 0, 0, 0], "plate": [0, 0, 0, 0]}
+    A = M.angs[0] + st["tur"]
+    for j in range(M.n):
+        P[f"case_{j}"] = _module_pose(M, j)
+        P[f"shaft_{j}"] = _module_pose(M, j)
+        P[f"input_{j}"] = _module_pose(M, j, 0.0, st["in_ang"][j] + st["rho"][j])
+        P[f"sleeve_{j}"] = _module_pose(M, j, st["sleeve"][j], st["out_ang"][j])
+        P[f"shifter_{j}"] = _module_pose(M, j, st["sleeve"][j])
+        P[f"fork_{j}"] = _module_pose(M, j, st["fork"][j])
+        P[f"slider_{j}"] = _module_pose(M, j, st["slider"][j])
+        P[f"spin_{j}"] = _module_pose(M, j, st["slider"][j])
+        P[f"button_{j}"] = _radial_pose(M.angs[j], st["b"][j] - M.b_off)
+        P[f"lockpin_{j}"] = _radial_pose(M.angs[j], -M.drop(st["th"]))
+    for k in range(M.n):
+        P[f"plunger_{k}"] = _radial_pose(M.st_angs[k], st["d"][k])
+        P[f"ppin_{k}"] = _radial_pose(M.st_angs[k], st["d"][k])
+    P["ring"] = [0, 0, 0, st["th"]]
+    P["cup"] = [0, 0, 0, A]
+    P["cam"] = [0, 0, 0, A - math.degrees(st["cam_rel"])]
+    P["rod_body"] = _radial_pose(A, st["body_tip"] - M.tip_rest)
+    P["rod_cap"] = _radial_pose(A, st["tip"] - M.tip_rest)
+    return P
+
+
+def cage_z(M):
+    """Preselect slider's spring cage (slider frame, OFF): lower wall (z0, z1), upper wall (z0, z1)."""
+    mp, s, so = M.mp, M.s_travel, M.mp["spring_solid"]
+    tb, t = mp["fork_tab"], mp["slider"]["wall"]["t"]
+    lo1 = tb["z"][0] - s - so
+    hi0 = tb["z"][1] + s + so
+    return (lo1 - t, lo1), (hi0, hi0 + t)
+
+
+def springs(M, st):
+    """End points and radius of the springs (drawn as coils, not solids)."""
+    out = []
+    mp = M.mp
+    tb = mp["fork_tab"]
+    (_, lo1), (hi0, _) = cage_z(M)
+    xs, ys = sum(tb["x"]) / 2, 2.15
+    rl, sh = mp["fork_rail"], mp["shifter"]
+    am = math.radians(sum(sh["stem_deg"]) / 2)
+    rr = sum(rl["r"]) / 2
+    for j in range(M.n):
+        a = math.radians(M.angs[j])
+        ca, sa = math.cos(a), math.sin(a)
+        cx, cy = M.Rm * ca, M.Rm * sa
+        X, Y = cx + xs * ca - ys * sa, cy + xs * sa + ys * ca
+        fz, sz, vz = st["fork"][j], st["slider"][j], st["sleeve"][j]
+        out.append([X, Y, lo1 + sz, X, Y, tb["z"][0] + fz, 0.4])          # preselect springs
+        out.append([X, Y, tb["z"][1] + fz, X, Y, hi0 + sz, 0.4])
+        lx, ly = rr * math.cos(am), rr * math.sin(am)                       # fork springs (shifter <-> fork)
+        X2, Y2 = cx + lx * ca - ly * sa, cy + lx * sa + ly * ca
+        z0, z1 = _sleeve_mid(M), _sleeve_mid(M)
+        out.append([X2, Y2, z0 - rl["window_half"] + fz, X2, Y2, z0 - sh["half"] + vz, 0.35])
+        out.append([X2, Y2, z1 + sh["half"] + vz, X2, Y2, z1 + rl["window_half"] + fz, 0.35])
+    pp, tn = M.pp, M.ps["frame"]["tunnel"]
+    for k in range(M.n):
+        s = math.radians(M.st_angs[k])
+        u0 = pp["collar"]["u"][1] + st["d"][k]
+        out.append([u0 * math.cos(s), u0 * math.sin(s), 0, tn["u"][0] * math.cos(s), tn["u"][0] * math.sin(s), 0, 1.9])
+    tbr, post = M.rg["tab"], M.ps["frame"]["spring_post"]
+    r = sum(tbr["r"]) / 2
+    a0 = math.radians(tbr["deg"] + math.degrees(tbr["width"] / 2 / tbr["r"][0]) + st["th"])
+    a1 = math.radians(post["deg"] - math.degrees(post["width"] / 2 / post["r"][0]))
+    z = sum(tbr["z"]) / 2
+    out.append([r * math.cos(a0), r * math.sin(a0), z, r * math.cos(a1), r * math.sin(a1), z, 0.6])
+    return out
+
+
+def _sleeve_mid(M):
+    zi, zc = M.mp["input_disc"]["z"][1], M.mp["case_disc"]["z"][0]
+    return 0.5 * ((zc - (zc - zi - M.s_travel)) + zc)
+
+
+def state_from_sim(M, pm: dict) -> dict:
+    """The same state dict from the simulation's record (RevolverSim frame info 'pm')."""
+    tip_body = M.tip_rest + M.rod_lift(pm["cam"])
+    st = pm["st"]
+    facing = None if st < 0 else (("m", st // 2) if st % 2 == 0 else ("c", st // 2))
+    tip = min(tip_body, M.b_bot) if facing is not None else tip_body
+    d = [0.0] * M.n
+    if facing is not None and facing[0] == "c":
+        d[facing[1]] = min(max(0.0, tip - M.p_rest), M.d_max)
+    th = M.ring_angle(d)
+    return dict(tur=pm["tur"], cam_rel=pm["cam"], body_tip=tip_body, tip=tip, b=pm["xb"], d=d, th=th,
+                fork=[-M.s_travel if x else 0.0 for x in pm["latch"]], sleeve=[-x for x in pm["sleeve"]],
+                slider=[M.slider_off(b) for b in pm["xb"]], in_ang=pm["inp"], out_ang=pm["out"], rho=pm["rho"],
+                staged=pm["staged"], eng=M.engagement(th), free=M.fork_free(th))

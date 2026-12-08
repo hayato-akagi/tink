@@ -50,3 +50,26 @@ def test_demo_sequence():
         if st["th"] > 0:
             assert st["facing"] is not None and st["facing"][0] == "c"
     assert math.isclose(max(st["th"] for st in fr), M.theta(M.d_max))
+
+
+def test_sim_frames_match_parts():
+    """The replay's exact parts follow the simulation: a fork changes side only in a frame
+    where the ring has pulled every lock pin clear, and the rod touches the cam's flat face."""
+    import copy
+    from orf.preselect_mech import state_from_sim
+    from orf.sim import RevolverSim
+    from viz.record_web import program_preselect
+    cfg = copy.deepcopy(load_config())
+    cfg["sim"]["writer"]["mechanism"] = "preselect"
+    s = RevolverSim(cfg, record_fps=30)
+    s.set_pipeline(index_ahead=True, press_hold=True, stage_ahead=True)
+    program_preselect(s)
+    M = s.mech
+    st = [state_from_sim(M, f.info["pm"]) for f in s.frames]
+    assert s.n_commit > 0
+    for a, b in zip(st[:-1], st[1:]):
+        if a["fork"] != b["fork"]:
+            assert b["free"] and b["eng"] < 0
+    for x in st:
+        assert x["tip"] <= M.b_bot + 1e-9
+        assert all(M.b_off - 1e-9 <= b <= M.b_bot + 1e-9 for b in x["b"])

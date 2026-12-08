@@ -82,5 +82,6 @@ uv venv .venv && uv pip install -p .venv -e ".[sim,dev]"
 - 形と動き：`orf/preselect_mech.py`（窓と溝の道すじ、カム・ゼネバから全部の部品の位置を計算）。`tests/test_preselect_mech.py` が設計の余裕（押し棒の誤差 ±0.3 mm）と動きの順番を確かめる
 - 制御：`RevolverSim.prestage(on)`（止まっている間・動いている間に予約）、`move_to(..., then=...)`（次の動作のONを最後の反映に含める）、`set_pipeline(stage_ahead=...)`
 - 部品：`python -m cad.build_preselect` → `cad/out/preselect/*.step, *.stl`、`viz/web/parts/`（`viz/web/parts.html` で動きを見る）。各コマの部品を CAD の実体で置き、重なり（体積 0）と案内とのすきまを確かめる（結果は `results/checkpoint2/preselect_mech.json`）。`--quick` で6コマおき
+- シミュレーションの再生（`viz/web/index.html#preselect`）も同じ部品で描く：`RevolverSim` は記録の各コマに部品の状態（ターレット・カム・ボタン・ラッチ・スリーブ・入出力の角度）を残し、`viz.record_web --preselect` が `orf.preselect_mech.state_from_sim` で全部の部品の位置にする。予約方式では、シミュレーションの押し棒の上がり方も CAD の平らな先端のもの（`FlatRodCam`）を使う。そのコマで部品が重ならないことは `python -m cad.check_sim`（→ `results/checkpoint2/preselect_sim_check.json`）
 - 比較：`python -m viz.record_web --all` のあと `python -m analysis.preselect_compare` → `results/checkpoint2/preselect.csv`。デモでは仕様＋案1・案2 39.2 s、仕様 42.0 s、予約方式 54.6 s（1回の動作が短く、予約が間に合わない）
 - 同時に直したこと：動力モーターの位置ループの巻き上がり（電流制限中に目標が先に行き、止めるときに引き戻されていた）。仕様の機構でも速くなった

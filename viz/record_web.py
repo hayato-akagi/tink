@@ -119,6 +119,37 @@ def qi(a, scale=1e4):
     return np.round(np.asarray(a, dtype=float) * scale).astype(int).ravel().tolist()
 
 
+# the simple stand-ins that the exact CAD parts (viz/web/parts/*.json) replace in the replay
+CAD_HIDE_GEOMS = ("modcase_", "casedog_", "indog_", "sleeve_", "slvmark_", "button_", "crankA_", "crankB_",
+                  "plunger_", "plungerlug_", "pushrod", "bulkhead", "outshaft_")
+CAD_HIDE_SHAPES = ("commitring", "cam", "cup")
+
+
+def cad_section(s: RevolverSim) -> dict:
+    """Pose of every exact part (cad/build_preselect.py) in every recorded frame, from the
+    simulation's own state. Part frame -> sim: (X, Y, Z) mm -> (y, z, x) m, Z = 0 at x0."""
+    import base64
+    from orf.preselect_mech import JOINED, instance_list, poses, springs, state_from_sim
+    M = s.mech
+    inst = [i for i in instance_list(M) if i[0] != "housing"]          # the forearm shell is the sim's casing
+    states = [state_from_sim(M, f.info["pm"]) for f in s.frames]
+    P = [poses(M, st) for st in states]
+    names = [i[0] for i in inst]
+    arr = np.array([[P[k][n] for n in names] for k in range(len(P))], np.float32)
+    moving = [i for i in range(len(names)) if np.ptp(arr[:, i], axis=0).max() > 1e-6]
+    still = [i for i in range(len(names)) if i not in set(moving)]
+    spr = np.array([springs(M, st) for st in states], np.float32)
+    b64 = lambda a: base64.b64encode(np.ascontiguousarray(a, "<f4").tobytes()).decode()
+    xc_f2 = 0.5 * sum(s.meta["layers"]["f2"])
+    return dict(x0=round(xc_f2 + 0.004, 6), parts=sorted({i[1] for i in inst}),
+                instances=[dict(name=n, part=p_, rgba=[*map(float, c), float(a)], group=g) for n, p_, _, c, a, g in inst],
+                movers=[names[i] for i in moving], pose=b64(arr[:, moving]),
+                fixed={names[i]: [round(float(v), 4) for v in arr[0, i]] for i in still},
+                springs=b64(spr), n_springs=int(spr.shape[1]), joined=[list(j) for j in JOINED],
+                hide_geoms=list(CAD_HIDE_GEOMS), hide_shapes=list(CAD_HIDE_SHAPES),
+                ring=[round(st["th"], 2) for st in states], drop=[round(M.drop(st["th"]), 3) for st in states])
+
+
 def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json", mechanism: str | None = None,
          prog=None):
     t0 = time.time()
@@ -176,8 +207,9 @@ def main(fps: int = 30, pipeline: bool | None = None, out: str = "data.json", me
         wait_writer_s=round(sum(s.record_dt for f in s.frames if abs(f.info["rpm"]) < 20 and f.info["wdir"] != 0), 2),
         write_while_moving_s=round(sum(s.record_dt for f in s.frames if abs(f.info["rpm"]) >= 20 and f.info["wdir"] != 0), 2),
         program="preselect" if prog is program_preselect else "spec")
+    cad = cad_section(s) if s.pre else None
     OUT.mkdir(parents=True, exist_ok=True)
-    txt = json.dumps(dict(meta=m_out, geoms=geoms, shapes=shapes, frames=frames), ensure_ascii=False,
+    txt = json.dumps(dict(meta=m_out, geoms=geoms, shapes=shapes, frames=frames, **({"cad": cad} if cad else {})), ensure_ascii=False,
                      separators=(",", ":"))
     (OUT / out).write_text(txt)
     print(f"{len(frames)} frames, {s.frames[-1].t:.1f} s simulated in {t_sim:.1f} s, "

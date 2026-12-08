@@ -203,17 +203,26 @@
     "moving": "fork",
     "guide": "case",
     "what": "フォーク：モジュールの壁",
-    "max_gap": 0.1,
+    "max_gap": 0.0999,
     "limit": 0.12,
     "ok": true,
     "frame": 0
    },
    {
-    "moving": "fork",
+    "moving": "shifter",
     "guide": "sleeve",
-    "what": "フォーク：スリーブの溝",
+    "what": "シフタ：スリーブの溝",
     "max_gap": 0.05,
     "limit": 0.07,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "moving": "shifter",
+    "guide": "fork",
+    "what": "シフタの軸：フォークの窓",
+    "max_gap": 0.0663,
+    "limit": 0.12,
     "ok": true,
     "frame": 0
    },
@@ -227,13 +236,13 @@
     "frame": 0
    },
    {
-    "moving": "slider",
-    "guide": "fork",
-    "what": "予約スライダ：フォークの軸",
-    "max_gap": 0.1,
-    "limit": 0.12,
+    "moving": "spin",
+    "guide": "button",
+    "what": "予約スライダのピン：ボタンの溝カム",
+    "max_gap": 0.05,
+    "limit": 0.07,
     "ok": true,
-    "frame": 0
+    "frame": 42
    },
    {
     "moving": "sleeve",

@@ -34,7 +34,7 @@ import numpy as np
 
 from orf import shapes
 from orf.params import load_config
-from orf.preselect_mech import DEMO, Mech, Timeline, rot
+from orf.preselect_mech import DEMO, JOINED, Mech, Timeline, instance_list, poses, rot, springs
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "cad" / "out" / "preselect"
@@ -179,8 +179,29 @@ class Parts:
 
     # ---- button (world frame of module 0, along +x), OFF position
     def button(self):
+        """World frame of module 0 (x = radius), OFF position. A lug on its +y side carries the
+        cam slot for the preselect slider's pin: the slot follows the pin's path exactly
+        (slider = -ratio * button travel up to ON, then flat, so pushing to the bottom does not
+        move the slider further)."""
         M, b = self.M, self.mp["button"]
-        return box(M.b_off, M.b_off + b["length"], -b["width"] / 2, b["width"] / 2, -b["height"] / 2, b["height"] / 2)
+        w = box(M.b_off, M.b_off + b["length"], -b["width"] / 2, b["width"] / 2, -b["height"] / 2, b["height"] / 2)
+        lg = b["lug"]
+        R = M.Rm
+        w = w.union(box(R + lg["x"][0], R + lg["x"][1], b["width"] / 2 - 0.01, lg["y"][1], *lg["z"]))
+        sp = self.mp["slider"]["pin"]
+        x_pin = R + sum(self.mp["slider"]["arm"]["x"]) / 2
+        db = np.linspace(-0.15, M.b_bot - M.b_off + 0.15, 40)
+        path = np.array([[x_pin - u, sp["z"] + M.slider_off(M.b_off + u)] for u in db])
+        r = sp["diameter"] / 2 + lg["slot_clearance"]
+        slot = None
+        for p0, p1 in zip(path[:-1], path[1:]):                       # swept disc in the x-z plane, cut along y
+            L_ = float(np.hypot(*(p1 - p0)))
+            ang = math.degrees(math.atan2(p1[1] - p0[1], p1[0] - p0[0]))
+            m = (p0 + p1) / 2
+            seg = (cq.Workplane("XZ").slot2D(L_ + 2 * r, 2 * r, ang).extrude(-(lg["y"][1] - lg["y"][0] + 0.2))
+                   .translate((float(m[0]), lg["y"][0] - 0.1, float(m[1]))))
+            slot = seg if slot is None else slot.union(seg)
+        return w.cut(slot)
 
     # ---- module frame parts
     def case(self):
@@ -194,6 +215,8 @@ class Parts:
         w = w.union(disc).union(self.dog_pins(cd["z"][0] - M.c["module"]["dog_clutch"]["engage_depth"], cd["z"][0]))
         b = mp_["button"]
         w = w.cut(box(-c["r"][1] - 0.5, -c["r"][0] + 0.5, -b["width"] / 2 - 0.1, b["width"] / 2 + 0.1, -b["height"] / 2 - 0.1, b["height"] / 2 + 0.1))
+        lg = b["lug"]
+        w = w.cut(box(-c["r"][1] - 0.5, -c["r"][0] + 0.5, b["width"] / 2 - 0.2, lg["y"][1] + 0.1, lg["z"][0] - 0.1, lg["z"][1] + 0.1))
         lp = M.lp
         w = w.cut(box(-c["r"][1] - 0.5, -c["r"][0] + 0.5, -lp["size"] / 2 - 0.05, lp["size"] / 2 + 0.05, lp["z"][0] - 0.05, lp["z"][1] + 0.05))
         return w
@@ -232,24 +255,32 @@ class Parts:
         return w.cut(tube(g["r"], s["r"] + 0.1, zm - g["half"], zm + g["half"]))
 
     def fork(self):
+        """Rail along the module wall (with a window for the shifter's stem), the lock block
+        with its two notches, and the tab the preselect springs push."""
         mp_, M = self.mp, self.M
-        z0, z1 = self.sleeve_z()
-        zm = (z0 + z1) / 2
-        ar, rl, pd = mp_["fork_arm"], mp_["fork_rail"], mp_["fork_pad"]
-        za = (zm - ar["half"], zm + ar["half"])
-        w = sector(ar["r"][0], ar["r"][1], 90, 270, *za)
-        w = w.union(sector(ar["r"][0], rl["r"][1], rl["deg"][0], rl["deg"][1], *za))
+        zm = sum(self.sleeve_z()) / 2
+        rl, pd, tb = mp_["fork_rail"], mp_["fork_pad"], mp_["fork_tab"]
         z_top_rail = pd["z"][0] + 0.7
-        w = w.union(sector(rl["r"][0], rl["r"][1], rl["deg"][0], rl["deg"][1], za[0], z_top_rail))
-        w = w.union(sector(rl["r"][0], rl["r"][1], 176, rl["deg"][1], pd["z"][0], z_top_rail))
+        z_bot = zm - rl["window_half"] - 0.6
+        w = sector(rl["r"][0], rl["r"][1], rl["deg"][0], rl["deg"][1], z_bot, z_top_rail)
+        w = w.cut(sector(rl["r"][0] - 0.1, rl["r"][1] + 0.1, *rl["window_deg"], zm - rl["window_half"], zm + rl["window_half"], 16))
+        w = w.union(sector(rl["r"][0], rl["r"][1], 176, rl["deg"][0] + 1, pd["z"][0], z_top_rail))
         lim = tube(0, -pd["x"][0], pd["z"][0] - 1, pd["z"][1] + 1)
         w = w.union(box(pd["x"][0] - 0.2, pd["x"][1], -pd["y"], pd["y"], *pd["z"]).intersect(lim))
-        st, tb = mp_["fork_stem"], mp_["fork_tab"]
-        w = w.union(box(*st["x"], -st["y"], st["y"], pd["z"][1] - 0.1, tb["z"][0] + 0.1))
-        w = w.union(box(*tb["x"], -tb["y"], tb["y"], *tb["z"]).intersect(tube(0, -pd["x"][0], tb["z"][0] - 1, tb["z"][1] + 1)))
+        w = w.union(box(tb["x"][0], tb["x"][1], tb["y"][0], tb["y"][1], *tb["z"]).intersect(lim))
         for zn in (M.notch["z_off"], M.notch["z_off"] + M.s_travel):
             w = w.cut(self.notch_cut(zn))
         return w
+
+    def shifter(self):
+        """Half ring in the sleeve's groove; its stem goes out through the fork's window, where
+        a spring above and below joins it to the fork (the spec's fork spring)."""
+        mp_ = self.mp
+        zm = sum(self.sleeve_z()) / 2
+        sh, rl = mp_["shifter"], mp_["fork_rail"]
+        za = (zm - sh["half"], zm + sh["half"])
+        w = sector(sh["r"][0], sh["r"][1], 90, 270, *za)
+        return w.union(sector(sh["r"][0], rl["r"][1], *sh["stem_deg"], *za, 16))
 
     def notch_cut(self, zn):
         M, nt = self.M, self.M.notch
@@ -263,17 +294,25 @@ class Parts:
             cq.Workplane("XZ").polyline(prof).close().extrude(hy).translate((0, hy, 0)).mirror("XZ"))
 
     def slider(self):
-        sl, st = self.mp["slider"], self.mp["fork_stem"]
-        x0, x1 = sl["x"]
-        z0, z1 = sl["z"]
-        wl = sl["wall"]
-        lim = tube(0, -self.mp["fork_pad"]["x"][0], z0 - 1, z1 + 3)
-        w = box(x0, x1, -sl["y"], sl["y"], z0, z1).intersect(lim)
-        w = w.cut(box(x0 - 0.5, x1 - 0.25, -sl["y"] + 0.5, sl["y"] - 0.5, z0 + wl, z1 - wl))
-        w = w.cut(box(x0 - 0.5, st["x"][1] + 0.15, -st["y"] - 0.1, st["y"] + 0.1, z0 - 0.1, z0 + wl + 0.1))
-        ear = box(x1 - 1.0, x1, -sl["ear"] / 2, sl["ear"] / 2, z1, z1 + 1.4)
-        ear = ear.cut(cq.Workplane("XZ").center(x1 - 0.5, z1 + 0.8).circle(0.3).extrude(2).translate((0, 1, 0)))
-        return w.union(ear)
+        """Arm along the module wall (its pin runs in the button's cam slot) and the cage whose
+        two walls hold the preselect springs either side of the fork's tab."""
+        from orf.preselect_mech import cage_z
+        sl = self.mp["slider"]
+        ar, wl, pn = sl["arm"], sl["wall"], sl["pin"]
+        (l0, l1), (h0, h1) = cage_z(self.M)
+        z_arm0 = pn["z"] - pn["diameter"] / 2 - 0.4
+        w = box(ar["x"][0], ar["x"][1], ar["y"][0], ar["y"][1], z_arm0, h1)
+        for z0, z1 in ((l0, l1), (h0, h1)):
+            w = w.union(box(wl["x"][0], wl["x"][1], wl["y"][0], ar["y"][1], z0, z1))
+        r_in = self.mp["case"]["r"][0] - 0.1                            # outer face follows the module wall
+        w = w.intersect(tube(0, r_in, z_arm0 - 1, h1 + 1))
+        return w.cut(cq.Workplane("XZ").center(sum(ar["x"]) / 2, pn["z"]).circle(pn["diameter"] / 2).extrude(-5).translate((0, ar["y"][0] - 1, 0)))
+
+    def slider_pin(self):
+        sl = self.mp["slider"]
+        pn = sl["pin"]
+        return (cq.Workplane("XZ").center(sum(sl["arm"]["x"]) / 2, pn["z"]).circle(pn["diameter"] / 2)
+                .extrude(-(pn["y"][1] - pn["y"][0])).translate((0, pn["y"][0], 0)))
 
     # ---- frame (fixed)
     def plate(self):
@@ -336,85 +375,6 @@ class Parts:
 
 
 # ---------------------------------------------------------------------- instances and poses
-def module_pose(M, j, dz=0.0, spin=0.0):
-    a = M.angs[j]
-    return [M.Rm * math.cos(math.radians(a)), M.Rm * math.sin(math.radians(a)), dz, a + spin]
-
-
-def radial_pose(a, u, z=0.0):
-    return [u * math.cos(math.radians(a)), u * math.sin(math.radians(a)), z, a]
-
-
-def instance_list(M):
-    """(name, part, index, colour, alpha, group) for every placed solid."""
-    L = []
-    L.append(("housing", "housing", 0, FRAME, 0.10, "fixed"))
-    L.append(("plate", "plate", 0, FRAME, 0.55, "fixed"))
-    for j in range(M.n):
-        L += [(f"case_{j}", "case", j, GREY, 0.22, "fixed"), (f"shaft_{j}", "shaft", j, STEEL, 1, "fixed"),
-              (f"input_{j}", "input_disc", j, ORANGE, 1, "move"), (f"sleeve_{j}", "sleeve", j, DARK, 1, "move"),
-              (f"fork_{j}", "fork", j, [0.42, 0.44, 0.5], 1, "move"), (f"slider_{j}", "slider", j, BLUE, 1, "move"),
-              (f"button_{j}", "button", j, [0.55, 0.57, 0.62], 1, "move"), (f"lockpin_{j}", "lock_pin", j, YELLOW, 1, "move")]
-    for k in range(M.n):
-        L += [(f"plunger_{k}", "plunger", k, PINK, 1, "move"), (f"ppin_{k}", "plunger_pin", k, STEEL, 1, "move")]
-    L += [("ring", "ring", 0, PINK, 1, "move"), ("cup", "cup", 0, BLUE, 0.35, "move"), ("cam", "cam", 0, [0.25, 0.5, 1], 1, "move"),
-          ("rod_body", "rod_body", 0, [0.05, 0.25, 0.85], 1, "move"), ("rod_cap", "rod_cap", 0, [0.05, 0.25, 0.85], 1, "move")]
-    return L
-
-
-def poses(M, st):
-    """Pose of every instance in one frame of the Timeline."""
-    P = {"housing": [0, 0, 0, 0], "plate": [0, 0, 0, 0]}
-    A = M.angs[0] + st["tur"]
-    for j in range(M.n):
-        P[f"case_{j}"] = module_pose(M, j)
-        P[f"shaft_{j}"] = module_pose(M, j)
-        P[f"input_{j}"] = module_pose(M, j, 0.0, st["in_ang"])
-        fz = st["fork"][j]
-        P[f"sleeve_{j}"] = module_pose(M, j, fz, st["sleeve_ang"][j])
-        P[f"fork_{j}"] = module_pose(M, j, fz)
-        P[f"slider_{j}"] = module_pose(M, j, st["slider"][j])
-        P[f"button_{j}"] = radial_pose(M.angs[j], st["b"][j] - M.b_off)
-        P[f"lockpin_{j}"] = radial_pose(M.angs[j], -M.drop(st["th"]))
-    for k in range(M.n):
-        P[f"plunger_{k}"] = radial_pose(M.st_angs[k], st["d"][k])
-        P[f"ppin_{k}"] = radial_pose(M.st_angs[k], st["d"][k])
-    P["ring"] = [0, 0, 0, st["th"]]
-    P["cup"] = [0, 0, 0, A]
-    P["cam"] = [0, 0, 0, A - math.degrees(st["cam_rel"])]
-    P["rod_body"] = radial_pose(A, st["body_tip"] - M.tip_rest)
-    P["rod_cap"] = radial_pose(A, st["tip"] - M.tip_rest)
-    return P
-
-
-def springs(M, st, parts: Parts):
-    """End points of the springs (drawn as coils, not solids)."""
-    out = []
-    mp_ = M.mp
-    tb, sl = mp_["fork_tab"], mp_["slider"]
-    xm = sum(mp_["fork_stem"]["x"]) / 2
-    for j in range(M.n):
-        a = math.radians(M.angs[j])
-        cx, cy = M.Rm * math.cos(a), M.Rm * math.sin(a)
-        X = cx + xm * math.cos(a)
-        Y = cy + xm * math.sin(a)
-        fz, sz = st["fork"][j], st["slider"][j]
-        out.append([X, Y, sl["z"][0] + sl["wall"] + sz, X, Y, tb["z"][0] + fz, 0.45])     # below the tab
-        out.append([X, Y, tb["z"][1] + fz, X, Y, sl["z"][1] - sl["wall"] + sz, 0.45])     # above the tab
-    pp, tn = M.pp, M.ps["frame"]["tunnel"]
-    for k in range(M.n):
-        s = math.radians(M.st_angs[k])
-        u0 = pp["collar"]["u"][1] + st["d"][k]
-        out.append([u0 * math.cos(s), u0 * math.sin(s), 0, tn["u"][0] * math.cos(s), tn["u"][0] * math.sin(s), 0, 1.9])
-    tbr, post = M.rg["tab"], M.ps["frame"]["spring_post"]
-    r = sum(tbr["r"]) / 2
-    a0 = math.radians(tbr["deg"] + math.degrees(tbr["width"] / 2 / tbr["r"][0]) + st["th"])
-    a1 = math.radians(post["deg"] - math.degrees(post["width"] / 2 / post["r"][0]))
-    z = sum(tbr["z"]) / 2
-    out.append([r * math.cos(a0), r * math.sin(a0), z, r * math.cos(a1), r * math.sin(a1), z, 0.6])
-    return out
-
-
 # ---------------------------------------------------------------------- check
 GUIDES = [  # (moving, guide, max gap [mm], what it means)
     ("ring", "plate", 0.12, "リング：隔壁の軸・つめ・ピンの案内の壁"),
@@ -424,9 +384,10 @@ GUIDES = [  # (moving, guide, max gap [mm], what it means)
     ("lockpin_{j}", "case_{j}", 0.07, "ロックピン：モジュールの穴"),
     ("lockpin_{j}", "ring", 0.07, "ロックピンの足：リングの溝"),
     ("fork_{j}", "case_{j}", 0.12, "フォーク：モジュールの壁"),
-    ("fork_{j}", "sleeve_{j}", 0.07, "フォーク：スリーブの溝"),
+    ("shifter_{j}", "sleeve_{j}", 0.07, "シフタ：スリーブの溝"),
+    ("shifter_{j}", "fork_{j}", 0.12, "シフタの軸：フォークの窓"),
     ("slider_{j}", "case_{j}", 0.12, "予約スライダ：モジュールの壁"),
-    ("slider_{j}", "fork_{j}", 0.12, "予約スライダ：フォークの軸"),
+    ("spin_{j}", "button_{j}", 0.07, "予約スライダのピン：ボタンの溝カム"),
     ("sleeve_{j}", "shaft_{j}", 0.07, "スリーブ：軸"),
     ("button_{j}", "case_{j}", 0.12, "ボタン：モジュールの穴"),
     ("rod_body", "cup", 0.12, "押し棒：ターレットのカップ"),
@@ -434,7 +395,7 @@ GUIDES = [  # (moving, guide, max gap [mm], what it means)
     ("rod_cap", "rod_body", 0.12, "押し棒の先：押し棒"),
     ("input_{j}", "shaft_{j}", 0.12, "入力の爪：軸"),
 ]
-JOINED = {frozenset(("plunger_%d" % k, "ppin_%d" % k)) for k in range(4)}
+JOINED_SET = {frozenset((a.format(k=k, j=k), b.format(k=k, j=k))) for a, b in JOINED for k in range(4)}
 _W = {}
 
 
@@ -468,7 +429,7 @@ def check_frame(args):
     for x in range(len(names)):
         for y in range(x + 1, len(names)):
             a, b = names[x], names[y]
-            if frozenset((a, b)) in JOINED or not _hit(B[a], B[b]):
+            if frozenset((a, b)) in JOINED_SET or not _hit(B[a], B[b]):
                 continue
             if _W["inst"][a] in ("case", "shaft", "plate", "housing") and _W["inst"][b] in ("case", "shaft", "plate", "housing") and i > 0:
                 continue                                              # fixed-fixed: checked in frame 0
@@ -496,7 +457,7 @@ def check_frame(args):
 def build_all(M):
     P = Parts(M)
     return {k: getattr(P, k)() for k in ("ring", "plunger", "plunger_pin", "lock_pin", "button", "case", "shaft",
-                                         "input_disc", "sleeve", "fork", "slider", "plate", "housing", "cup", "cam",
+                                         "input_disc", "sleeve", "shifter", "fork", "slider", "slider_pin", "plate", "housing", "cup", "cam",
                                          "rod_body", "rod_cap")}
 
 
@@ -538,14 +499,16 @@ NOTES = {
     "plunger": "反映プランジャ ×4（PETG）。トンネルで案内。頭とつばが止め（行程 2.7）。耳にピンを圧入",
     "plunger_pin": "プランジャのピン ×4（鋼の平行ピン φ1.5×5.7。爪と同じ径）",
     "lock_pin": "ロックピン ×4（PETG か 真ちゅう）。下の足がリングの溝に入る。先は溝と同じ30°のくさび",
-    "fork": "シフトフォーク ×4（仕様のフォークに、案内の板・ロックの溝2つ・予約ばねの軸とつめを足したもの）",
-    "slider": "予約スライダ ×4。ベルクランク（仕様、ここでは未作図）が耳を動かす。中に予約ばね2本",
+    "fork": "シフトフォーク ×4。モジュールの壁に沿う板（シフタの窓）、ロックの台（30°の溝2つ）、予約ばねのつめ",
+    "slider": "予約スライダ ×4。腕のピンがボタンの溝カムに入り、ボタンの動きで上下する（ON から先は溝が平らで止まる）。かごの2枚の壁が、フォークのつめを予約ばね2本ではさむ",
+    "slider_pin": "予約スライダのピン ×4（鋼 φ0.8）",
+    "shifter": "シフタ ×4。スリーブの溝に入る半円。軸がフォークの窓を通り、上下のばねでフォークにつながる（仕様のフォークのばね。爪が山当たりしてもフォークは止まらない）",
     "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ、ロックピンの案内、プランジャのトンネル、外筒への腕",
     "case": "モジュールのケース（簡略）。ケースの爪（ピン12本）、ボタンとロックピンの穴",
     "sleeve": "スリーブ（簡略）。両端に爪の穴12、中央にフォークの溝",
     "input_disc": "入力の爪（簡略。ピン12本）",
     "shaft": "モジュールの軸（簡略）",
-    "button": "ラッチのボタン（ハートカムは未作図）",
+    "button": "ラッチのボタン（長さ6）。横の耳に予約スライダを動かす溝カム。ON/OFF の位置はハートカム（仕様、未作図）が持つ",
     "cup": "ターレットのカップ（面1の十字車まで続く筒）",
     "cam": "カム（ワンウェイB 内蔵）。押し棒の平らな端が乗る",
     "rod_body": "押し棒",
@@ -614,7 +577,7 @@ def main():
     # animation file: moving instances only, float32 base64
     movers = [n for n, *_r, g in inst if g == "move"]
     arr = np.array([[FP[f][n] for n in movers] for f in range(len(fr))], float)
-    spr = np.array([springs(M, st, P) for st in fr], float)
+    spr = np.array([springs(M, st) for st in fr], float)
     state = [dict(t=round(st["t"], 3), text=st["text"], staged=st["staged"], active=st["active"], th=round(st["th"], 3),
                   eng=round(st["eng"], 3), free=st["free"], d=[round(x, 3) for x in st["d"]], tip=round(st["tip"], 3),
                   power=st["power"], facing=st["facing"], fork=[round(x, 3) for x in st["fork"]],

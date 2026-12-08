@@ -1,0 +1,145 @@
+{
+ "frames_checked": 606,
+ "frames_total": 966,
+ "frames_with_overlap": 0,
+ "overlaps": [],
+ "guides": [
+  {
+   "what": "リング：隔壁の軸・つめ・ピンの案内の壁",
+   "max_gap": 0.1,
+   "limit": 0.12,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "プランジャ：トンネル",
+   "max_gap": 0.05,
+   "limit": 0.07,
+   "ok": true,
+   "frame": 58,
+   "t": 1.93
+  },
+  {
+   "what": "プランジャのピン：リングの窓の縁",
+   "max_gap": 0.02,
+   "limit": 0.03,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "ロックピン：隔壁の案内の壁",
+   "max_gap": 0.05,
+   "limit": 0.07,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "ロックピン：モジュールの穴",
+   "max_gap": 0.05,
+   "limit": 0.07,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "ロックピンの足：リングの溝",
+   "max_gap": 0.0501,
+   "limit": 0.07,
+   "ok": true,
+   "frame": 371,
+   "t": 12.37
+  },
+  {
+   "what": "フォーク：モジュールの壁",
+   "max_gap": 0.0999,
+   "limit": 0.12,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "シフタ：スリーブの溝",
+   "max_gap": 0.05,
+   "limit": 0.07,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "シフタの軸：フォークの窓",
+   "max_gap": 0.0663,
+   "limit": 0.12,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "予約スライダ：モジュールの壁",
+   "max_gap": 0.1,
+   "limit": 0.12,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "予約スライダのピン：ボタンの溝カム",
+   "max_gap": 0.05,
+   "limit": 0.07,
+   "ok": true,
+   "frame": 10,
+   "t": 0.33
+  },
+  {
+   "what": "スリーブ：軸",
+   "max_gap": 0.05,
+   "limit": 0.07,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "ボタン：モジュールの穴",
+   "max_gap": 0.1,
+   "limit": 0.12,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "押し棒：ターレットのカップ",
+   "max_gap": 0.1,
+   "limit": 0.12,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "押し棒：カム",
+   "max_gap": 0.0004,
+   "limit": 0.02,
+   "ok": true,
+   "frame": 326,
+   "t": 10.87
+  },
+  {
+   "what": "押し棒の先：押し棒",
+   "max_gap": 0.1,
+   "limit": 0.12,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  },
+  {
+   "what": "入力の爪：軸",
+   "max_gap": 0.1,
+   "limit": 0.12,
+   "ok": true,
+   "frame": 0,
+   "t": 0.0
+  }
+ ],
+ "ok": true
+}

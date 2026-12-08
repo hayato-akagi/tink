@@ -111,6 +111,10 @@ def build(cfg: dict):
     # ------------------------------------------------------------ static forearm
     x0, x1 = x_back, cfg["sim"]["x_wrist"]
     R_out, R_in = cfg["forearm"]["outer_diameter"] / 2 * MM, cfg["forearm"]["inner_diameter"] / 2 * MM
+    pre = sim.get("writer", {}).get("mechanism", "direct") == "preselect"
+    # input dog face. Preselect: where the CAD parts put it (cad/build_preselect.py: the module
+    # frame's z = 0 is the push-rod plane xc["f2"] + 4 mm, the input disc's face is at z = module_parts.input_disc.z[1])
+    x_dog = (xc["f2"] + 0.004 + wr["preselect"]["module_parts"]["input_disc"]["z"][1] * MM) if pre else L["f2"][0] + 0.010
     st = [cyl_x("casing", R_out, x0, x1, rgba="0.80 0.82 0.86 0.10", group=1)]
     st.append(cyl_x("pmotor", parts["power_motor"]["body_diameter_mm"] / 2 * MM, *L["pm"], rgba="0.72 0.72 0.75 1", group=3))
     st.append(cyl_x("gearhead", 0.018, *L["gh"], rgba=ORANGE + " 0.85", group=3))
@@ -121,7 +125,7 @@ def build(cfg: dict):
     for j, a in enumerate(angs):
         y, z = P(rc, a)
         st.append(cyl_x(f"modcase_{j}", mod["diameter"] / 2 * MM, L["f2"][0], L["f2"][1], y, z, rgba=GREY + " 0.28", group=4))
-        xd = L["f2"][0] + 0.010                              # input dog face (same as x_dog below)
+        xd = x_dog
         st.append(cyl_x(f"casedog_{j}", 0.0075, xd + 0.0074, xd + 0.0094, y, z, rgba="0.45 0.46 0.5 1", group=4))
     # wrist guides for the strands (sites)
     sites = []
@@ -149,7 +153,6 @@ def build(cfg: dict):
 
     # ------------------------------------------------------------ modules
     dc = mod["dog_clutch"]
-    x_dog = L["f2"][0] + 0.010                            # input dog face
     for j, a in enumerate(angs):
         y, z = P(rc, a)
         ux, uz = math.cos(math.radians(a)), math.sin(math.radians(a))
