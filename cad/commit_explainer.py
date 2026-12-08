@@ -14,7 +14,7 @@ import pathlib
 import numpy as np
 
 from orf.params import load_config
-from orf.preselect_mech import Mech, Timeline, instance_list, poses, springs
+from orf.preselect_mech import Mech, Timeline, instance_list, poses, springs, tendon_spec
 
 WEB = pathlib.Path(__file__).resolve().parents[1] / "viz" / "web" / "parts"
 
@@ -34,6 +34,10 @@ CHAIN = [
     ("fspring", "フォークのばね → シフタ"),
     ("sleeve", "スリーブ（爪がかみ合う・外れる）"),
     ("rspring", "リングの戻しばね"),
+    ("power", "リングギア → 入力歯車 → 入力の爪（いつも回る）"),
+    ("outshaft", "スリーブ → 出力軸（スプライン）→ 太陽歯車"),
+    ("planet", "遊星（固定の内歯車の上を転がる）→ キャリア"),
+    ("drum", "ドラム（出力軸の 1/4）→ 腱 → ガイド滑車 → 指の関節"),
 ]
 
 M0, M1 = "ABD", "MCP"          # module 0 (OFF -> ON) and module 1 (ON -> OFF) in this story
@@ -41,7 +45,11 @@ M0, M1 = "ABD", "MCP"          # module 0 (OFF -> ON) and module 1 (ON -> OFF) i
 KEY_PARTS = {
     "ring": ["ring"], "plunger": ["plunger_1", "ppin_1"], "lock": [f"lockpin_{j}" for j in range(4)],
     "fork0": ["fork_0", "shifter_0", "sleeve_0", "slider_0", "spin_0"], "fork1": ["fork_1", "shifter_1", "sleeve_1", "slider_1", "spin_1"],
-    "button0": ["button_0"], "button1": ["button_1"], "rod": ["rod_body", "rod_cap", "cam", "cup"], "input": ["input_0", "input_1"],
+    "button0": ["button_0"], "button1": ["button_1"], "rod": ["rod_body", "rod_cap", "cam", "cup"],
+    "input": ["input_0", "input_1"],
+    "train0": ["ingear_0", "input_0", "sleeve_0", "oshaft_0", "planet_0_0", "planet_0_1", "planet_0_2", "drum_0", "pulleys_0", "pghouse_0"],
+    "train1": ["ingear_1", "input_1", "sleeve_1", "oshaft_1", "planet_1_0", "planet_1_1", "planet_1_2", "drum_1", "pulleys_1", "pghouse_1"],
+    "power": ["ringgear", "pinion"],
 }
 
 
@@ -62,6 +70,8 @@ CAM = {
     "ring": dict(pos=[-26, -36, 56], target=[-3, 11, 4]),
     "lock": dict(pos=[24, -34, 22], target=[17, 2, 4.5]),
     "both": dict(pos=[60, -55, 45], target=[14, 14, 2]),
+    "train": dict(pos=[100, 100, 40], target=[10, 10, 5]),
+    "drum0": dict(pos=[44, -40, 44], target=[26, 0, 22]),
 }
 
 
@@ -87,6 +97,11 @@ def build():
     lab_sv = ["sleeve_0", "スリーブ", [-4, -8, -6]]
     lab_in = ["input_0", "入力の爪", [-4, -8, -12]]
     lab_rod = ["rod_cap", "押し棒", [0, 0, -3]]
+    lab_rg = ["ringgear", "リングギア（動力）", [0, -37.5, -25]]
+    lab_ig = ["ingear_0", "入力歯車", [9, -4, -25]]
+    lab_d0 = ["drum_0", f"{M0} のドラム", [0, -8.5, 24]]
+    lab_d1 = ["drum_1", f"{M1} のドラム", [-8.5, 0, 24]]
+    lab_os = ["oshaft_0", "出力軸と遊星", [0, -11, 16]]
     lab_bt1 = ["button_1", "ボタン", [0, 13.5, -3]]
     lab_sl1 = ["slider_1", "予約スライダ", [3, -8, 16]]
     lab_fk1 = ["fork_1", "フォーク", [2, -9, 10]]
@@ -100,6 +115,9 @@ def build():
         (["shifter_0", "sleeve_0", "shifter_1", "sleeve_1"], "シフタとスリーブ：フォークがばね越しに押す。スリーブの爪が入力の爪かケースの爪にかみ合う"),
         (["button_0", "button_1"], "ボタン：押し棒がノックする。ON/OFF の位置はハートカムが覚える"),
         (["rod_body", "rod_cap", "cam", "cup"], "押し棒とカム：書き込みモーターの逆転でカムが押し棒を押す。正転でターレットごと向きを変える"),
+        (["ringgear", "pinion", "ingear_0", "ingear_1", "ingear_2", "ingear_3"], "リングギアと入力歯車：動力モーターのピニオンがリングギアを回し、4つの入力歯車と入力の爪をいつも同時に回す"),
+        (["oshaft_0", "planet_0_0", "planet_0_1", "planet_0_2", "drum_0", "pulleys_0", "oshaft_1", "planet_1_0", "planet_1_1", "planet_1_2", "drum_1", "pulleys_1"],
+         "クラッチの先：出力軸 → 遊星（1/4 に減速）→ ドラム → 腱。スリーブが入力の爪にかみ合ったときだけ回る"),
     ]
     chap([("wait", 1.6 * len(tour) + 0.6)], title="0. 関係する部品",
          body=f"この例では、{M1} が ON で動いています。次の動作で {M0} を ON に、{M1} を OFF にします。関係する部品を順に光らせます。",
@@ -167,10 +185,15 @@ def build():
     for a, b, title, body, why, cam, fo, ch, lb in commit:
         chapters.append(dict(a=a, b=b, title=title, body=body, why=why, cam=cam, cut=cam in ("mod0", "lock"), focus=fo, chain=ch,
                              labels=lb, rate=rate.get(title[:2], 1.0)))
-    chap([("power", True), ("wait", 3.0)], title=f"6. 動力が戻る：{M0} が動き、{M1} は止まったまま",
-         body=f"{M0} のスリーブは入力の爪といっしょに回り（緑）、{M1} はケースの爪で固定されています。",
-         why="次の動作の予約は、この動作中にまたボタンをノックして行えます。",
-         cam="both", cut=False, focus=focus("input", "fork0", "fork1"), chain=[], labels=[lab_in])
+    chap([("power", True), ("wait", 4.0)], title=f"6. 動力が戻る：{M0} のドラムが回り、{M1} のドラムは止まる",
+         body=f"リングギアが4つの入力歯車をいつも同時に回します。{M0} はスリーブが入力の爪にかみ合ったので、出力軸・遊星・ドラムが回り、腱（白い印）が動きます。{M1} はスリーブがケースの爪にかみ合ったので、出力軸が止められ、ドラムも腱も動きません。",
+         why="ロックピンがフォークを止める位置（溝）が、スリーブがどちらの爪にかみ合うかを決め、それがドラムを回すか止めるかを決めます。",
+         cam="train", cut=False, focus=focus("power", "train0", "train1"), chain=["power", "outshaft", "planet", "drum"],
+         labels=[lab_rg, lab_ig, lab_d0, lab_d1])
+    chap([("wait", 5.0)], title=f"7. {M0} のクラッチの先（断面）",
+         body="スリーブは出力軸のキーに沿って動き、回るときは出力軸と一緒です。出力軸の先の太陽歯車が遊星3つを回し、遊星は固定の内歯車の上を転がるので、キャリア（ドラムと一体）は出力軸の 1/4 で回ります。ドラムの腱はガイド滑車で手首へ向きを変えます。",
+         why="N2 = 4 の減速で、関節のずれとガタが 1/4 になります（REPORT 1.5）。",
+         cam="drum0", cut=True, focus=focus("train0"), chain=["outshaft", "planet", "drum"], labels=[lab_d0, lab_os])
     assert not T.errors, T.errors
     return M, T, chapters
 
@@ -188,7 +211,7 @@ def main():
                   d=round(max(st["d"]), 3), b=[round(x, 3) for x in st["b"]], fork=[round(x, 3) for x in st["fork"]],
                   staged=st["staged"], active=st["active"], power=st["power"]) for st in fr]
     lo, hi = M.drop_deg
-    out = dict(fps=T.fps, n=len(fr), movers=movers, pose=b64(arr), springs=b64(spr), n_springs=int(spr.shape[1]),
+    out = dict(tendons=tendon_spec(M), fps=T.fps, n=len(fr), movers=movers, pose=b64(arr), springs=b64(spr), n_springs=int(spr.shape[1]),
                fixed={n: [round(float(v), 4) for v in FP[0][n]] for n, *_r, g in inst if g == "fixed"},
                instances=[dict(name=n, part=p, rgba=[*map(float, c), float(a)], group=g) for n, p, _, c, a, g in inst],
                chapters=chapters, cams=CAM, chain=CHAIN, state=state, st_ang=M.st_angs[1],

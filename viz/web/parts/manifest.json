@@ -67,13 +67,101 @@
    "count": 4
   },
   {
-   "name": "shaft",
-   "file": "parts/shaft.json",
-   "note": "モジュールの軸（簡略）",
+   "name": "input_gear",
+   "file": "parts/input_gear.json",
+   "note": "入力歯車 ×4（インボリュート、歯数18、m 0.8）と入力軸。入力の爪の円板に入る",
    "size_mm": [
-    6.0,
-    6.0,
-    17.2
+    16.0,
+    15.8,
+    16.7
+   ],
+   "count": 4
+  },
+  {
+   "name": "pinion",
+   "file": "parts/pinion.json",
+   "note": "動力のピニオン（歯数18、225° の中間軸）",
+   "size_mm": [
+    16.0,
+    15.8,
+    13.5
+   ],
+   "count": 1
+  },
+  {
+   "name": "ring_gear",
+   "file": "parts/ring_gear.json",
+   "note": "動力のリングギア（内歯83、m 0.8）。4つの入力歯車をいつも同時に回す",
+   "size_mm": [
+    72.0,
+    72.1,
+    6.1
+   ],
+   "count": 1
+  },
+  {
+   "name": "out_shaft",
+   "file": "parts/out_shaft.json",
+   "note": "出力軸 ×4：スリーブが乗るスプライン（キー3本）と、先端の太陽歯車（歯数12、m 0.5）",
+   "size_mm": [
+    7.1,
+    7.0,
+    29.3
+   ],
+   "count": 4
+  },
+  {
+   "name": "planet",
+   "file": "parts/planet.json",
+   "note": "遊星歯車 ×12（歯数12、m 0.5、各モジュール3つ）。キャリアのピン（鋼 φ1.5）で回る",
+   "size_mm": [
+    7.0,
+    7.0,
+    5.0
+   ],
+   "count": 12
+  },
+  {
+   "name": "pg_housing",
+   "file": "parts/pg_housing.json",
+   "note": "遊星の内歯車（歯数36、固定）。モジュールのケースの上につながる",
+   "size_mm": [
+    21.2,
+    21.2,
+    6.2
+   ],
+   "count": 4
+  },
+  {
+   "name": "drum",
+   "file": "parts/drum.json",
+   "note": "遊星キャリアと巻き取りドラム（一体、半径5）。出力軸の 1/4 で回る（N2 = 4）",
+   "size_mm": [
+    15.2,
+    15.2,
+    19.8
+   ],
+   "count": 4
+  },
+  {
+   "name": "bracket",
+   "file": "parts/bracket.json",
+   "note": "ドラムの軸の受けの板と、ガイド滑車の軸。腱を通す穴",
+   "size_mm": [
+    19.6,
+    19.6,
+    13.8
+   ],
+   "count": 4
+  },
+  {
+   "name": "pulleys",
+   "file": "parts/pulleys.json",
+   "note": "ガイド滑車 ×2（半径1.5、溝つき）。腱の向きを手首へ90°変える（絵では回転を止めて描いている）",
+   "size_mm": [
+    11.6,
+    4.2,
+    7.0
    ],
    "count": 4
   },
@@ -248,13 +336,73 @@
    "group": "fixed"
   },
   {
-   "name": "shaft_0",
-   "part": "shaft",
+   "name": "ingear_0",
+   "part": "input_gear",
    "index": 0,
    "rgba": [
-    0.75,
-    0.75,
-    0.78,
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "oshaft_0",
+   "part": "out_shaft",
+   "index": 0,
+   "rgba": [
+    0.08,
+    0.55,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "pghouse_0",
+   "part": "pg_housing",
+   "index": 0,
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.35
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "drum_0",
+   "part": "drum",
+   "index": 0,
+   "rgba": [
+    0.08,
+    0.55,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "bracket_0",
+   "part": "bracket",
+   "index": 0,
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.45
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulleys_0",
+   "part": "pulleys",
+   "index": 0,
+   "rgba": [
+    0.8,
+    0.8,
+    0.82,
     1
    ],
    "group": "fixed"
@@ -356,6 +504,42 @@
    "group": "move"
   },
   {
+   "name": "planet_0_0",
+   "part": "planet",
+   "index": 0,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "planet_0_1",
+   "part": "planet",
+   "index": 0,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "planet_0_2",
+   "part": "planet",
+   "index": 0,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
    "name": "case_1",
    "part": "case",
    "index": 1,
@@ -368,13 +552,73 @@
    "group": "fixed"
   },
   {
-   "name": "shaft_1",
-   "part": "shaft",
+   "name": "ingear_1",
+   "part": "input_gear",
    "index": 1,
    "rgba": [
-    0.75,
-    0.75,
-    0.78,
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "oshaft_1",
+   "part": "out_shaft",
+   "index": 1,
+   "rgba": [
+    0.08,
+    0.55,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "pghouse_1",
+   "part": "pg_housing",
+   "index": 1,
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.35
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "drum_1",
+   "part": "drum",
+   "index": 1,
+   "rgba": [
+    0.08,
+    0.55,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "bracket_1",
+   "part": "bracket",
+   "index": 1,
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.45
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulleys_1",
+   "part": "pulleys",
+   "index": 1,
+   "rgba": [
+    0.8,
+    0.8,
+    0.82,
     1
    ],
    "group": "fixed"
@@ -476,6 +720,42 @@
    "group": "move"
   },
   {
+   "name": "planet_1_0",
+   "part": "planet",
+   "index": 1,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "planet_1_1",
+   "part": "planet",
+   "index": 1,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "planet_1_2",
+   "part": "planet",
+   "index": 1,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
    "name": "case_2",
    "part": "case",
    "index": 2,
@@ -488,13 +768,73 @@
    "group": "fixed"
   },
   {
-   "name": "shaft_2",
-   "part": "shaft",
+   "name": "ingear_2",
+   "part": "input_gear",
    "index": 2,
    "rgba": [
-    0.75,
-    0.75,
-    0.78,
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "oshaft_2",
+   "part": "out_shaft",
+   "index": 2,
+   "rgba": [
+    0.08,
+    0.55,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "pghouse_2",
+   "part": "pg_housing",
+   "index": 2,
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.35
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "drum_2",
+   "part": "drum",
+   "index": 2,
+   "rgba": [
+    0.08,
+    0.55,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "bracket_2",
+   "part": "bracket",
+   "index": 2,
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.45
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulleys_2",
+   "part": "pulleys",
+   "index": 2,
+   "rgba": [
+    0.8,
+    0.8,
+    0.82,
     1
    ],
    "group": "fixed"
@@ -596,6 +936,42 @@
    "group": "move"
   },
   {
+   "name": "planet_2_0",
+   "part": "planet",
+   "index": 2,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "planet_2_1",
+   "part": "planet",
+   "index": 2,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "planet_2_2",
+   "part": "planet",
+   "index": 2,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
    "name": "case_3",
    "part": "case",
    "index": 3,
@@ -608,13 +984,73 @@
    "group": "fixed"
   },
   {
-   "name": "shaft_3",
-   "part": "shaft",
+   "name": "ingear_3",
+   "part": "input_gear",
    "index": 3,
    "rgba": [
-    0.75,
-    0.75,
-    0.78,
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "oshaft_3",
+   "part": "out_shaft",
+   "index": 3,
+   "rgba": [
+    0.08,
+    0.55,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "pghouse_3",
+   "part": "pg_housing",
+   "index": 3,
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.35
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "drum_3",
+   "part": "drum",
+   "index": 3,
+   "rgba": [
+    0.08,
+    0.55,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "bracket_3",
+   "part": "bracket",
+   "index": 3,
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.45
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulleys_3",
+   "part": "pulleys",
+   "index": 3,
+   "rgba": [
+    0.8,
+    0.8,
+    0.82,
     1
    ],
    "group": "fixed"
@@ -711,6 +1147,66 @@
     0.95,
     0.75,
     0.1,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "planet_3_0",
+   "part": "planet",
+   "index": 3,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "planet_3_1",
+   "part": "planet",
+   "index": 3,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "planet_3_2",
+   "part": "planet",
+   "index": 3,
+   "rgba": [
+    0.3,
+    0.72,
+    0.74,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "ringgear",
+   "part": "ring_gear",
+   "index": 0,
+   "rgba": [
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "pinion",
+   "part": "pinion",
+   "index": 0,
+   "rgba": [
+    0.95,
+    0.55,
+    0.15,
     1
    ],
    "group": "move"
@@ -1041,8 +1537,71 @@
    },
    {
     "moving": "sleeve",
-    "guide": "shaft",
-    "what": "スリーブ：軸",
+    "guide": "oshaft",
+    "what": "スリーブ：出力軸のスプライン",
+    "max_gap": 0.05,
+    "limit": 0.07,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "moving": "ingear",
+    "guide": "ringgear",
+    "what": "入力歯車：リングギア",
+    "max_gap": 0.0464,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 4
+   },
+   {
+    "moving": "pinion",
+    "guide": "ringgear",
+    "what": "動力のピニオン：リングギア",
+    "max_gap": 0.0464,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 308
+   },
+   {
+    "moving": "planet",
+    "guide": "oshaft",
+    "what": "遊星：太陽歯車",
+    "max_gap": 0.0481,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 141
+   },
+   {
+    "moving": "planet",
+    "guide": "pghouse",
+    "what": "遊星：内歯車",
+    "max_gap": 0.0465,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "moving": "planet",
+    "guide": "drum",
+    "what": "遊星：キャリアのピン",
+    "max_gap": 0.05,
+    "limit": 0.07,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "moving": "drum",
+    "guide": "bracket",
+    "what": "ドラムの軸：受けの板",
+    "max_gap": 0.05,
+    "limit": 0.07,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "moving": "pulleys",
+    "guide": "bracket",
+    "what": "ガイド滑車：軸",
     "max_gap": 0.05,
     "limit": 0.07,
     "ok": true,
@@ -1086,10 +1645,10 @@
    },
    {
     "moving": "input",
-    "guide": "shaft",
-    "what": "入力の爪：軸",
-    "max_gap": 0.1,
-    "limit": 0.12,
+    "guide": "ingear",
+    "what": "入力の爪：入力軸",
+    "max_gap": 0.05,
+    "limit": 0.07,
     "ok": true,
     "frame": 0
    }

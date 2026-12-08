@@ -82,11 +82,12 @@ svg text{font:11px system-ui,sans-serif;fill:var(--mute)}
     <div class="st" id="state"></div>
     <p class="note">ロックピンの下がり量は、リング上面の溝の形そのものです。0〜7.2° は溝が同じ半径なので動かず、7.2〜11° で 1 mm 内へ動き、11° を越えるとフォークから 0.2 mm 離れて自由になります。プランジャを 1 mm 押すとリングは 5° 回ります。</p>
     <h2>この絵について</h2>
-    <p class="note">部品の形は cad/build_preselect.py の CAD（STEP と同じもの）、位置は orf/preselect_mech.py がカム・ゼネバ・窓・溝の形から計算したものです。見やすいように、モーターとフォークの動きを遅くしています。部品どうしが重ならないことは parts.html と指のシミュレーションの全コマで確かめています。ハートカムは描いていません（ボタンの ON/OFF の位置は計算で置いています）。</p>
+    <p class="note">クラッチの先は、出力軸（スプライン）→ 遊星（太陽12・遊星12×3・内歯36、N2 = 4）→ ドラム（半径5）→ ガイド滑車 → 腱です。腱の白い印が、ドラムといっしょに動きます（ガイド滑車は形が回転対称なので、回転を止めて描いています）。部品の形は cad/build_preselect.py の CAD（STEP と同じもの）、位置は orf/preselect_mech.py がカム・ゼネバ・窓・溝の形から計算したものです。見やすいように、モーターとフォークの動きを遅くしています。部品どうしが重ならないことは parts.html と指のシミュレーションの全コマで確かめています。ハートカムは描いていません（ボタンの ON/OFF の位置は計算で置いています）。</p>
   </aside>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="train.js"></script>
 <script>
 {
 const NAMES = ['ABD', 'MCP', 'PIP', 'DIP'];
@@ -94,8 +95,9 @@ const f32 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const rad = d => d * Math.PI / 180;
 const ARROWED = /^(rod_cap|button_\d|slider_\d|fork_\d|sleeve_\d|lockpin_\d|plunger_\d)$/;
-const CUT = /^(case|shaft|input|sleeve|shifter|fork|slider|spin|button)_0$|^plate$/;
+const CUT = /^(case|ingear|input|sleeve|shifter|fork|slider|spin|button|oshaft|pghouse|drum|bracket|pulleys)_0$|^planet_0_\d$|^plate$/;
 let A, pose, spr, renderer, scene, camera, controls, G = {}, geo = {}, springLines = [], tags = [], arrows = {}, ringArrow;
+let TT = null, iDrum = [];
 let f = 0, fpos = 0, playing = false, speed = 0.5, last = null, cur = -1, camAnim = null, tourIdx = -1;
 const opt = {stop:true, fade:true, cut:true, lab:true, arw:true};
 const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -150,6 +152,7 @@ function build() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 161), 3));
     const ln = new THREE.Line(g, new THREE.LineBasicMaterial({color:0x2b2f36, clippingPlanes:[]})); scene.add(ln); springLines.push(ln);
   }
+  TT = Tendons(A.tendons, scene, THREE); iDrum = A.tendons.drums.map(n => A.movers.indexOf(n));
   resize(); addEventListener('resize', resize);
 }
 function place(g, p) { g.position.set(p[0], p[1], p[2]); g.rotation.set(0, 0, rad(p[3])); }
@@ -187,7 +190,7 @@ function enterChapter(i, now) {
   for (const t of tags) t.el.remove(); tags = [];
   for (const [name, text, off] of ch.labels) {
     const el = document.createElement('div'); el.textContent = text;
-    el.className = 'tag ' + (/lockpin/.test(name) ? 'y' : /ring|plunger/.test(name) ? 'n' : /rod/.test(name) ? 'w' : '');
+    el.className = 'tag ' + (/lockpin/.test(name) ? 'y' : /^ring$|plunger/.test(name) ? 'n' : /rod/.test(name) ? 'w' : '');
     document.getElementById('tags').appendChild(el); tags.push({el, name, off});
   }
   tourIdx = -2; style();
@@ -214,6 +217,7 @@ function show(k) {
   A.movers.forEach((n, i) => { if (G[n]) place(G[n], poseAt(k, i)); });
   const ns = A.n_springs;
   springLines.forEach((ln, i) => { const o = (k * ns + i) * 7; helix(ln, spr.subarray(o, o + 7)); });
+  TT.update(j => poseAt(k, iDrum[j])[3] - A.tendons.angs[j]);
   const ch = A.chapters[cur];
   if (ch.tour) { const ti = Math.min(ch.tour.length - 1, Math.floor((k - ch.a) / A.fps / 1.6));
     if (ti !== tourIdx) { tourIdx = ti; style();
@@ -241,13 +245,20 @@ function forkText(st, j) {
   const fk = st.fork[j], on = Math.abs(fk + 2.2) < 1e-3, off = Math.abs(fk) < 1e-3;
   return (on ? 'ON の側（入力の爪）' : off ? 'OFF の側（ケースの爪）' : `動いている ${(-fk).toFixed(2)} mm`) + `・予約 ${st.staged[j] ? 'ON' : 'OFF'}`;
 }
+function drumText(j) {
+  const k0 = Math.max(0, f - 3), k1 = Math.min(A.n - 1, f + 3), i = iDrum[j];
+  const w = (poseAt(k1, i)[3] - poseAt(k0, i)[3]) / ((k1 - k0) / A.fps);
+  const a = poseAt(f, i)[3] - A.tendons.angs[j];
+  return (Math.abs(w) > 0.5 ? `回っている ${w.toFixed(0)}°/s` : '止まっている') + `（${a.toFixed(0)}°、腱 ${(a * Math.PI / 180 * A.tendons.r_drum).toFixed(1)} mm）`;
+}
 function stateBox(st) {
   document.getElementById('state').innerHTML =
     `<span>リング</span><b>${st.th.toFixed(2)}°（プランジャ ${st.d.toFixed(2)} mm）</b>` +
     `<span>ロックピン</span><b>${lockText(st)}</b>` +
     `<span>${NAMES[0]} のフォーク</span><b>${forkText(st, 0)}</b>` +
     `<span>${NAMES[1]} のフォーク</span><b>${forkText(st, 1)}</b>` +
-    `<span>動力</span><b>${st.power ? '回っている' : '止まっている'}</b>`;
+    `<span>動力</span><b>${st.power ? '回っている' : '止まっている'}</b>` +
+    `<span>${NAMES[0]} のドラム</span><b>${drumText(0)}</b><span>${NAMES[1]} のドラム</span><b>${drumText(1)}</b>`;
 }
 
 // ---- graph: lock pin drop against ring angle

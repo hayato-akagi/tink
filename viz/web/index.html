@@ -121,6 +121,8 @@ ol li.now{color:var(--accent);font-weight:700}
         <dt>フォーク</dt><dd>ロックピンが溝に入っている間は動けない。ロックピンが下がると、予約ばねに押されて予約の側へ動く</dd>
         <dt>シフタ・フォークのばね</dt><dd>フォークがシフタをばね越しに押し、シフタがスリーブを押す。爪の山どうしが当たったときは、ばねが縮んで待つ</dd>
         <dt>スリーブ</dt><dd>シフタが軸方向に動かす。入力の爪（オレンジ）とかみ合えば回る（関節が動く）。ケースの爪とかみ合えば固定</dd>
+        <dt style="color:#c07a10">リングギア・入力歯車</dt><dd>動力モーターのピニオンがリングギアを回し、リングギアが4つの入力歯車と入力の爪をいつも同時に回す</dd>
+        <dt style="color:#13868d">出力軸・遊星・ドラム</dt><dd>スリーブは出力軸のキーに沿って動き、回るときは出力軸と一緒。入力の爪にかみ合うと出力軸が回り、遊星で 1/4 に減速してドラムが回る。ドラムの腱（白い印）がガイド滑車を通って指へ。ケースの爪にかみ合うと全部止まる</dd>
         <dt style="color:#c02aa8">反映プランジャ</dt><dd>押し棒が反映の位置で押す。上に立つピンが、リングの窓の縁を押してリングを回す（1 mm で 5°）</dd>
         <dt style="color:#c02aa8">反映リング</dt><dd>プランジャのピンだけが回す。戻しばねで戻る。上面の溝がロックピンの足を動かす（7.2〜11° で 1 mm 内へ）</dd>
         <dt style="color:#a88a00">ロックピン</dt><dd>足がリングの溝に入っている。溝が内にも外にも押すので、ばねなしで位置が決まる。外にあるとき先がフォークの溝に入る</dd>
@@ -133,6 +135,7 @@ ol li.now{color:var(--accent);font-weight:700}
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="train.js"></script>
 <script>
 const MODE = {in:'駆動', case:'固定', free:'移行中', stuck:'抜けない'};
 const GREEN = new THREE.Color(0x1f9d4c);
@@ -251,7 +254,7 @@ function tubeUpdate(mesh, pts) {
 }
 // ---- exact parts (preselect): meshes from cad/build_preselect.py, poses from the simulation's state
 const f32 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Float32Array(u.buffer); };
-let cadGeo = {}, cadG = {}, cadPose = null, cadSpr = null, cadSprLines = [];
+let cadGeo = {}, cadG = {}, cadPose = null, cadSpr = null, cadSprLines = [], cadTT = null, cadDrum = [];
 async function loadCad() {
   const C = D.cad; let n = 0;
   await Promise.all(C.parts.map(async p => {
@@ -278,6 +281,7 @@ function buildCad(world) {
     if ((k = /^case_(\d)$/.exec(ins.name))) modCase[+k[1]] = g.children[0];
     if ((k = /^button_(\d)$/.exec(ins.name))) buttons[+k[1]] = g.children[0];
   }
+  if (C.tendons) { cadTT = Tendons(C.tendons, root, THREE, m => allMats.push(m)); cadDrum = C.tendons.drums.map(n => C.movers.indexOf(n)); }
   for (let i = 0; i < C.n_springs; i++) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * 161), 3));
     const lm = new THREE.LineBasicMaterial({color:0x2b2f36}); allMats.push(lm);
@@ -289,6 +293,7 @@ function cadApply(i) {
   const C = D.cad, nm = C.movers.length;
   C.movers.forEach((n, k) => { const o = (i * nm + k) * 4; cadPlace(cadG[n], cadPose.subarray(o, o + 4)); });
   cadSprLines.forEach((ln, k) => { const o = (i * C.n_springs + k) * 7; helix(ln, cadSpr.subarray(o, o + 7)); });
+  if (cadTT) cadTT.update(j => cadPose[(i * nm + cadDrum[j]) * 4 + 3] - C.tendons.angs[j]);
 }
 function helix(ln, s) {
   const p0 = new THREE.Vector3(s[0], s[1], s[2]), p1 = new THREE.Vector3(s[3], s[4], s[5]), r = s[6];

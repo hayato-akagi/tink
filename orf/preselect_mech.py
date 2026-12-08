@@ -27,6 +27,8 @@ import math
 
 import numpy as np
 
+from orf import involute
+from orf.drive import size_ring
 from orf.geneva import Geneva
 from orf.writer import Cam, LatchTrain
 
@@ -80,6 +82,71 @@ class Mech:
         self.r_base = self.cam.r_base
         self.rod_w = self.rod["width"]
         self._cam_poly()
+        self._train(c)
+
+    # ------------------------------------------------------------ power path and output (module CAD)
+    def _train(self, c):
+        """Ring gear -> input gears (and the power pinion), and after the clutch the output
+        shaft -> planetary N2 (fixed ring, carrier out) -> drum. Phases that make every pair
+        mesh; angles in radians."""
+        mod = c["module"]
+        self.ct = ct = mod["cad_train"]
+        rg = mod["ring_gear"]
+        rs = next(s for s in size_ring([rg["module"]], mod["center_radius"], rg["pitch_radius_target"],
+                                       mod["pinion_and_input"]["pitch_radius_target"]) if s["ok"])
+        self.m_ring, self.z_ring, self.z_in = rs["m"], rs["z_ring"], rs["z_small"]
+        self.alpha = rg["pressure_angle_deg"]
+        self.pin_ang = c["forearm"]["angles"]["pinion"]
+        pg = ct["planetary"]
+        self.N2 = mod["drum"]["post_reduction"]
+        assert abs(1 + pg["z_ring"] / pg["z_sun"] - self.N2) < 1e-9, "planetary teeth do not give drum.post_reduction"
+        assert pg["z_ring"] == pg["z_sun"] + 2 * pg["z_planet"] and (pg["z_sun"] + pg["z_ring"]) % pg["n"] == 0
+        self.pg = pg
+        self.r_drum = mod["drum"]["radius"]
+        self.a_pl = pg["m"] * (pg["z_sun"] + pg["z_planet"]) / 2          # sun-planet centre distance
+        # input gears and pinion against the ring at ring angle 0 (their tooth angle when the input is at 0)
+        self.c_in = [involute.phase_external_in_ring(self.z_ring, 0.0, self.z_in, math.radians(a)) for a in self.angs]
+        self.c_pin = involute.phase_external_in_ring(self.z_ring, 0.0, self.z_in, math.radians(self.pin_ang))
+        # planets at sun angle 0, and the fixed ring's tooth angle (module frame)
+        self.b0 = [involute.phase_external_pair(pg["z_sun"], 0.0, pg["z_planet"], 2 * math.pi * k / pg["n"]) for k in range(pg["n"])]
+        g = [involute.phase_internal(pg["z_planet"], self.b0[k], pg["z_ring"], 2 * math.pi * k / pg["n"]) for k in range(pg["n"])]
+        pr = 2 * math.pi / pg["z_ring"]
+        assert all(abs(involute.frac((x - g[0]) / pr + 0.5) - 0.5) < 1e-9 for x in g), "planets cannot all mesh"
+        self.g0 = g[0]
+
+    def ring_gear_deg(self, in_deg):
+        return in_deg * self.z_in / self.z_ring                           # internal mesh: same direction
+
+    def planetary(self, out_deg):
+        """Module-frame angles [deg] for an output-shaft angle: carrier (= drum), and per planet
+        its centre direction and its own tooth angle."""
+        pg = self.pg
+        q_s = math.radians(out_deg)
+        cr = q_s / self.N2
+        pl = []
+        for k in range(pg["n"]):
+            phi = cr + 2 * math.pi * k / pg["n"]
+            q = self.b0[k] + cr - pg["z_sun"] / pg["z_planet"] * (q_s - cr)
+            pl.append((math.degrees(phi), math.degrees(q)))
+        return math.degrees(cr), pl
+
+    def tendon_paths(self, m_arc=48):
+        """The two strands of the tendon loop in the module frame (mm), each from where it starts
+        on the drum to the wrist, and the sign of its motion for a positive drum turn
+        (+1: paid out toward the wrist)."""
+        ct = self.ct
+        dr, pu, td = ct["drum"], ct["pulley"], ct["tendon"]
+        R, w = self.r_drum, math.radians(dr["wrap_deg"])
+        out = []
+        for sgn, z in ((1, dr["strand_z"][0]), (-1, dr["strand_z"][1])):
+            x = sgn * pu["x"]
+            a0 = 0.0 if sgn > 0 else math.pi
+            arc = [(R * math.cos(a0 - sgn * w * (1 - t)), R * math.sin(a0 - sgn * w * (1 - t)), z) for t in np.linspace(0, 1, m_arc)]
+            yc, zc = pu["y"], z + pu["r"]
+            bend = [(x, yc + pu["r"] * math.sin(b), zc - pu["r"] * math.cos(b)) for b in np.linspace(0, math.pi / 2, 12)]
+            path = arc + [(x, 0.0, z)] + bend + [(x, yc + pu["r"], td["end_z"])]
+            out.append(dict(pts=[[round(v, 4) for v in p] for p in path], sign=sgn))
+        return out
 
     # ------------------------------------------------------------ writer: cam and Geneva
     def _cam_poly(self, m: int = 1440):
@@ -428,18 +495,24 @@ DEMO = [
 # and the check. A pose (x, y, z, rz) places a part's mesh: world = T(x, y, z) . Rz(rz) . local.
 PINK, BLUE, GREY, ORANGE = [0.85, 0.2, 0.75], [0.15, 0.35, 0.9], [0.6, 0.62, 0.66], [0.95, 0.55, 0.15]
 YELLOW, DARK, STEEL, FRAME = [0.95, 0.75, 0.1], [0.35, 0.36, 0.4], [0.75, 0.75, 0.78], [0.55, 0.58, 0.62]
+TEAL, TEAL2 = [0.08, 0.55, 0.6], [0.3, 0.72, 0.74]                       # the output side: output shaft, planets, drum
 
 
 def instance_list(M):
     """(name, part, index, colour, alpha, group) for every placed solid."""
     L = [("housing", "housing", 0, FRAME, 0.10, "fixed"), ("plate", "plate", 0, FRAME, 0.55, "fixed")]
     for j in range(M.n):
-        L += [(f"case_{j}", "case", j, GREY, 0.22, "fixed"), (f"shaft_{j}", "shaft", j, STEEL, 1, "fixed"),
+        L += [(f"case_{j}", "case", j, GREY, 0.22, "fixed"),
+              (f"ingear_{j}", "input_gear", j, ORANGE, 1, "move"), (f"oshaft_{j}", "out_shaft", j, TEAL, 1, "move"),
+              (f"pghouse_{j}", "pg_housing", j, GREY, 0.35, "fixed"), (f"drum_{j}", "drum", j, TEAL, 1, "move"),
+              (f"bracket_{j}", "bracket", j, GREY, 0.45, "fixed"), (f"pulleys_{j}", "pulleys", j, [0.8, 0.8, 0.82], 1, "fixed"),
               (f"input_{j}", "input_disc", j, ORANGE, 1, "move"), (f"sleeve_{j}", "sleeve", j, DARK, 1, "move"),
               (f"shifter_{j}", "shifter", j, [0.5, 0.52, 0.58], 1, "move"),
               (f"fork_{j}", "fork", j, [0.42, 0.44, 0.5], 1, "move"), (f"slider_{j}", "slider", j, BLUE, 1, "move"),
               (f"spin_{j}", "slider_pin", j, STEEL, 1, "move"),
               (f"button_{j}", "button", j, [0.55, 0.57, 0.62], 1, "move"), (f"lockpin_{j}", "lock_pin", j, YELLOW, 1, "move")]
+        L += [(f"planet_{j}_{p}", "planet", j, TEAL2, 1, "move") for p in range(M.pg["n"])]
+    L += [("ringgear", "ring_gear", 0, ORANGE, 1, "move"), ("pinion", "pinion", 0, ORANGE, 1, "move")]
     for k in range(M.n):
         L += [(f"plunger_{k}", "plunger", k, PINK, 1, "move"), (f"ppin_{k}", "plunger_pin", k, STEEL, 1, "move")]
     L += [("ring", "ring", 0, PINK, 1, "move"), ("cup", "cup", 0, BLUE, 0.35, "move"), ("cam", "cam", 0, [0.25, 0.5, 1], 1, "move"),
@@ -448,6 +521,13 @@ def instance_list(M):
 
 
 JOINED = [("plunger_{k}", "ppin_{k}"), ("slider_{j}", "spin_{j}")]
+
+
+def tendon_spec(M):
+    """What the viewers need to draw the tendon strands (viz/web/train.js)."""
+    td = M.ct["tendon"]
+    return dict(paths=M.tendon_paths(), r=td["r"], bead_pitch=td["bead_pitch"], r_drum=M.r_drum,
+                angs=list(M.angs), Rm=M.Rm, drums=[f"drum_{j}" for j in range(M.n)])
 
 
 def _module_pose(M, j, dz=0.0, spin=0.0):
@@ -467,7 +547,19 @@ def poses(M, st):
     A = M.angs[0] + st["tur"]
     for j in range(M.n):
         P[f"case_{j}"] = _module_pose(M, j)
-        P[f"shaft_{j}"] = _module_pose(M, j)
+        q_in = st["in_ang"][j]
+        P[f"ingear_{j}"] = [*_module_pose(M, j)[:3], math.degrees(M.c_in[j]) + q_in]       # world tooth angle
+        P[f"oshaft_{j}"] = _module_pose(M, j, 0.0, st["out_ang"][j])
+        cr, pl = M.planetary(st["out_ang"][j])
+        P[f"drum_{j}"] = _module_pose(M, j, 0.0, cr)
+        P[f"pghouse_{j}"] = _module_pose(M, j, 0.0, math.degrees(M.g0))
+        P[f"bracket_{j}"] = _module_pose(M, j)
+        P[f"pulleys_{j}"] = _module_pose(M, j)
+        a = M.angs[j]
+        for p, (phi, q) in enumerate(pl):
+            x, y = M.a_pl * math.cos(math.radians(a + phi)), M.a_pl * math.sin(math.radians(a + phi))
+            mp_ = _module_pose(M, j)
+            P[f"planet_{j}_{p}"] = [mp_[0] + x, mp_[1] + y, 0.0, a + q]
         P[f"input_{j}"] = _module_pose(M, j, 0.0, st["in_ang"][j] + st["rho"][j])
         P[f"sleeve_{j}"] = _module_pose(M, j, st["sleeve"][j], st["out_ang"][j])
         P[f"shifter_{j}"] = _module_pose(M, j, st["sleeve"][j])
@@ -479,6 +571,10 @@ def poses(M, st):
     for k in range(M.n):
         P[f"plunger_{k}"] = _radial_pose(M.st_angs[k], st["d"][k])
         P[f"ppin_{k}"] = _radial_pose(M.st_angs[k], st["d"][k])
+    q0 = st["in_ang"][0]
+    P["ringgear"] = [0, 0, 0, M.ring_gear_deg(q0)]
+    pa = math.radians(M.pin_ang)
+    P["pinion"] = [M.Rm * math.cos(pa), M.Rm * math.sin(pa), 0, math.degrees(M.c_pin) + q0]
     P["ring"] = [0, 0, 0, st["th"]]
     P["cup"] = [0, 0, 0, A]
     P["cam"] = [0, 0, 0, A - math.degrees(st["cam_rel"])]

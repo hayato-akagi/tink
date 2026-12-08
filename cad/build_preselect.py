@@ -32,9 +32,9 @@ import time
 import cadquery as cq
 import numpy as np
 
-from orf import shapes
+from orf import involute, shapes
 from orf.params import load_config
-from orf.preselect_mech import DEMO, JOINED, Mech, Timeline, instance_list, poses, rot, springs
+from orf.preselect_mech import DEMO, JOINED, Mech, Timeline, instance_list, poses, rot, springs, tendon_spec
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / "cad" / "out" / "preselect"
@@ -231,9 +231,96 @@ class Parts:
             w = p if w is None else w.union(p)
         return w
 
-    def shaft(self):
-        cd = self.mp["case_disc"]
-        return tube(0, self.mp["shaft_r"], self.mp["case"]["z"][0], cd["z"][1])
+    # ---- power path in front of the clutch, and the output behind it (module.cad_train)
+    def _gear(self, z, m, z0, z1, phase=0.0, nf=8):
+        b = self.M.ct["backlash"]
+        return poly(involute.external(z, m, self.M.alpha, b, phase, n_flank=nf), z0, z1)
+
+    def input_gear(self):
+        """Input gear (18 teeth) and the input shaft up into the input dog disc's bore."""
+        ig, M = self.M.ct["input_gear"], self.M
+        return self._gear(M.z_in, M.m_ring, *ig["z"]).union(tube(0, ig["shaft_r"], *ig["shaft_z"]))
+
+    def pinion(self):
+        pn, M = self.M.ct["pinion"], self.M
+        return self._gear(M.z_in, M.m_ring, *pn["z"]).union(tube(0, pn["shaft_r"], *pn["shaft_z"]))
+
+    def ring_gear(self):
+        """The power ring gear: internal teeth, turned by the pinion, turns every input gear."""
+        rg, M = self.M.ct["ring_gear"], self.M
+        hole = involute.internal_hole(M.z_ring, M.m_ring, M.alpha, M.ct["backlash"], 0.0, n_flank=6, n_arc=3)
+        return tube(0, rg["r_outer"], *rg["z"]).cut(poly(hole, rg["z"][0] - 0.1, rg["z"][1] + 0.1))
+
+    def out_shaft(self):
+        """Output shaft: the spline keys the sleeve slides on, and the sun gear at its end."""
+        os_, pg, M = self.M.ct["out_shaft"], self.M.pg, self.M
+        w = tube(0, os_["r"], *os_["z"])
+        k = os_["keys"]
+        for i in range(k["n"]):
+            w = w.union(rotz(box(os_["r"] - 0.3, k["r_outer"], -k["width"] / 2, k["width"] / 2, *k["z"]), 360 * i / k["n"]))
+        sun = self._gear(pg["z_sun"], pg["m"], os_["z"][1] - 0.01, pg["face"][1] + 0.2)
+        return w.union(sun)
+
+    def planet(self):
+        pg = self.M.pg
+        g = self._gear(pg["z_planet"], pg["m"], *pg["face"])
+        return g.cut(tube(0, pg["pin_d"] / 2 + pg["bore_clearance"], pg["face"][0] - 0.1, pg["face"][1] + 0.1))
+
+    def pg_housing(self):
+        """Fixed internal gear of the planetary, on top of the module case."""
+        pg, M = self.M.pg, self.M
+        h = pg["housing"]
+        hole = involute.internal_hole(pg["z_ring"], pg["m"], M.alpha, M.ct["backlash"], 0.0)
+        w = tube(0, h["r_outer"], h["flange_z"][1], h["z"][1]).cut(poly(hole, h["flange_z"][1] - 0.1, h["z"][1] + 0.1))
+        return w.union(tube(h["flange_r_inner"], h["r_outer"], *h["flange_z"]))
+
+    def drum(self):
+        """Planet carrier (with the planet pins) and the drum, one part; its axle runs in the bracket."""
+        ct, M = self.M.ct, self.M
+        ca, dr, pg = ct["carrier"], ct["drum"], M.pg
+        w = tube(0, ca["r"], *ca["z"])
+        for k in range(pg["n"]):
+            a = 2 * math.pi * k / pg["n"]
+            w = w.union(cyl(M.a_pl * math.cos(a), M.a_pl * math.sin(a), pg["pin_d"] / 2, ca["pin_z"][0], ca["z"][0] + 0.01))
+        core = M.r_drum - ct["tendon"]["r"]
+        z0, z1 = dr["z"]
+        w = w.union(tube(0, core, ca["z"][1] - 0.01, z1))
+        w = w.union(tube(0, dr["flange_r"], z0, z0 + dr["flange_t"])).union(tube(0, dr["flange_r"], z1 - dr["flange_t"], z1))
+        return w.union(tube(0, dr["axle_r"], z1 - 0.01, dr["axle_z"][1]))
+
+    def bracket(self):
+        """Wrist-side bearing plate for the drum axle, with the guide pulleys' cheeks and axles
+        and the holes the strands go through."""
+        ct, M = self.M.ct, self.M
+        bk, pu, dr = ct["bracket"], ct["pulley"], ct["drum"]
+        pz = bk["plate_z"]
+        w = tube(dr["axle_r"] + bk["axle_clearance"], bk["plate_r"], *pz)
+        for sgn in (1, -1):
+            w = w.cut(cyl(sgn * pu["x"], pu["y"] + pu["r"], bk["hole_r"], pz[0] - 0.1, pz[1] + 0.1))
+        z_bot = M.pg["housing"]["z"][1]
+        for sgn, zs in ((1, dr["strand_z"][0]), (-1, dr["strand_z"][1])):
+            x0, x1 = sorted((sgn * bk["cheek_x"][0], sgn * bk["cheek_x"][1]))
+            w = w.union(box(x0, x1, bk["cheek_y"][0], bk["cheek_y"][1], z_bot, pz[0] + 0.01))
+            zc = zs + pu["r"]
+            xa0, xa1 = sorted((sgn * (pu["x"] - pu["width"] / 2 - 0.6), sgn * bk["cheek_x"][0] + sgn * 0.01))
+            w = w.union(cq.Workplane("YZ").center(pu["y"], zc).circle(pu["axle_r"]).extrude(xa1 - xa0).translate((xa0, 0, 0)))
+        return w
+
+    def pulleys(self):
+        """The two guide pulleys (axes along the module frame's x), each turns one strand from
+        the drum's plane to the wrist."""
+        ct = self.M.ct
+        pu, dr = ct["pulley"], ct["drum"]
+        w = None
+        for sgn, zs in ((1, dr["strand_z"][0]), (-1, dr["strand_z"][1])):
+            zc = zs + pu["r"]
+            g = (cq.Workplane("YZ").center(pu["y"], zc).circle(pu["r"] + ct["tendon"]["r"] + 0.35).circle(pu["bore_r"])
+                 .extrude(pu["width"]).translate((sgn * pu["x"] - pu["width"] / 2, 0, 0)))
+            gr = (cq.Workplane("YZ").center(pu["y"], zc).circle(pu["r"] + ct["tendon"]["r"] + 0.4).circle(pu["r"] - ct["tendon"]["r"])
+                  .extrude(0.6).translate((sgn * pu["x"] - 0.3, 0, 0)))
+            g = g.cut(gr)                                                  # the groove the strand runs in
+            w = g if w is None else w.union(g)
+        return w
 
     def input_disc(self):
         d = self.mp["input_disc"]
@@ -252,7 +339,12 @@ class Parts:
         w = w.cut(self.dog_pins(z0 - 0.1, z0 + h, 0.05)).cut(self.dog_pins(z1 - h, z1 + 0.1, 0.05))
         g = s["groove"]
         zm = (z0 + z1) / 2
-        return w.cut(tube(g["r"], s["r"] + 0.1, zm - g["half"], zm + g["half"]))
+        w = w.cut(tube(g["r"], s["r"] + 0.1, zm - g["half"], zm + g["half"]))
+        os_ = self.M.ct["out_shaft"]                                    # slots for the output shaft's spline keys
+        k, c = os_["keys"], os_["sleeve_slot_clearance"]
+        for i in range(k["n"]):
+            w = w.cut(rotz(box(s["bore"] - 0.2, k["r_outer"] + c, -k["width"] / 2 - c, k["width"] / 2 + c, z0 - 0.1, z1 + 0.1), 360 * i / k["n"]))
+        return w
 
     def fork(self):
         """Rail along the module wall (with a window for the shifter's stem), the lock block
@@ -388,13 +480,21 @@ GUIDES = [  # (moving, guide, max gap [mm], what it means)
     ("shifter_{j}", "fork_{j}", 0.12, "シフタの軸：フォークの窓"),
     ("slider_{j}", "case_{j}", 0.12, "予約スライダ：モジュールの壁"),
     ("spin_{j}", "button_{j}", 0.07, "予約スライダのピン：ボタンの溝カム"),
-    ("sleeve_{j}", "shaft_{j}", 0.07, "スリーブ：軸"),
+    ("sleeve_{j}", "oshaft_{j}", 0.07, "スリーブ：出力軸のスプライン"),
+    ("ingear_{j}", "ringgear", 0.12, "入力歯車：リングギア"),
+    ("pinion", "ringgear", 0.12, "動力のピニオン：リングギア"),
+    *[(f"planet_{{j}}_{p}", "oshaft_{j}", 0.12, "遊星：太陽歯車") for p in range(3)],
+    *[(f"planet_{{j}}_{p}", "pghouse_{j}", 0.12, "遊星：内歯車") for p in range(3)],
+    *[(f"planet_{{j}}_{p}", "drum_{j}", 0.07, "遊星：キャリアのピン") for p in range(3)],
+    ("drum_{j}", "bracket_{j}", 0.07, "ドラムの軸：受けの板"),
+    ("pulleys_{j}", "bracket_{j}", 0.07, "ガイド滑車：軸"),
     ("button_{j}", "case_{j}", 0.12, "ボタン：モジュールの穴"),
     ("rod_body", "cup", 0.12, "押し棒：ターレットのカップ"),
     ("rod_body", "cam", 0.02, "押し棒：カム"),
     ("rod_cap", "rod_body", 0.12, "押し棒の先：押し棒"),
-    ("input_{j}", "shaft_{j}", 0.12, "入力の爪：軸"),
+    ("input_{j}", "ingear_{j}", 0.07, "入力の爪：入力軸"),
 ]
+FIXED_PARTS = ("case", "plate", "housing", "pg_housing", "bracket", "pulleys")
 JOINED_SET = {frozenset((a.format(k=k, j=k), b.format(k=k, j=k))) for a, b in JOINED for k in range(4)}
 _W = {}
 
@@ -431,7 +531,7 @@ def check_frame(args):
             a, b = names[x], names[y]
             if frozenset((a, b)) in JOINED_SET or not _hit(B[a], B[b]):
                 continue
-            if _W["inst"][a] in ("case", "shaft", "plate", "housing") and _W["inst"][b] in ("case", "shaft", "plate", "housing") and i > 0:
+            if _W["inst"][a] in FIXED_PARTS and _W["inst"][b] in FIXED_PARTS and i > 0:
                 continue                                              # fixed-fixed: checked in frame 0
             try:
                 v = S[a].intersect(S[b]).Volume()
@@ -456,7 +556,8 @@ def check_frame(args):
 
 def build_all(M):
     P = Parts(M)
-    return {k: getattr(P, k)() for k in ("ring", "plunger", "plunger_pin", "lock_pin", "button", "case", "shaft",
+    return {k: getattr(P, k)() for k in ("ring", "plunger", "plunger_pin", "lock_pin", "button", "case",
+                                         "input_gear", "pinion", "ring_gear", "out_shaft", "planet", "pg_housing", "drum", "bracket", "pulleys",
                                          "input_disc", "sleeve", "shifter", "fork", "slider", "slider_pin", "plate", "housing", "cup", "cam",
                                          "rod_body", "rod_cap")}
 
@@ -507,7 +608,15 @@ NOTES = {
     "case": "モジュールのケース（簡略）。ケースの爪（ピン12本）、ボタンとロックピンの穴",
     "sleeve": "スリーブ（簡略）。両端に爪の穴12、中央にフォークの溝",
     "input_disc": "入力の爪（簡略。ピン12本）",
-    "shaft": "モジュールの軸（簡略）",
+    "input_gear": "入力歯車 ×4（インボリュート、歯数18、m 0.8）と入力軸。入力の爪の円板に入る",
+    "pinion": "動力のピニオン（歯数18、225° の中間軸）",
+    "ring_gear": "動力のリングギア（内歯83、m 0.8）。4つの入力歯車をいつも同時に回す",
+    "out_shaft": "出力軸 ×4：スリーブが乗るスプライン（キー3本）と、先端の太陽歯車（歯数12、m 0.5）",
+    "planet": "遊星歯車 ×12（歯数12、m 0.5、各モジュール3つ）。キャリアのピン（鋼 φ1.5）で回る",
+    "pg_housing": "遊星の内歯車（歯数36、固定）。モジュールのケースの上につながる",
+    "drum": "遊星キャリアと巻き取りドラム（一体、半径5）。出力軸の 1/4 で回る（N2 = 4）",
+    "bracket": "ドラムの軸の受けの板と、ガイド滑車の軸。腱を通す穴",
+    "pulleys": "ガイド滑車 ×2（半径1.5、溝つき）。腱の向きを手首へ90°変える（絵では回転を止めて描いている）",
     "button": "ラッチのボタン（長さ6）。横の耳に予約スライダを動かす溝カム。ON/OFF の位置はハートカム（仕様、未作図）が持つ",
     "cup": "ターレットのカップ（面1の十字車まで続く筒）",
     "cam": "カム（ワンウェイB 内蔵）。押し棒の平らな端が乗る",
@@ -588,7 +697,7 @@ def main():
         for i, v in check.pop("per_frame").items():
             if v["hits"] or v["gaps"]:
                 pf[str(i)] = v
-    anim = dict(fps=a.fps, n=len(fr), movers=movers, pose=b64f(arr.ravel()), springs=b64f(spr.ravel()), n_springs=spr.shape[1],
+    anim = dict(tendons=tendon_spec(M), fps=a.fps, n=len(fr), movers=movers, pose=b64f(arr.ravel()), springs=b64f(spr.ravel()), n_springs=spr.shape[1],
                 fixed={n: FP[0][n] for n, *_r, g in inst if g == "fixed"}, state=state, check_frames=check["checked"] if check else [],
                 problems=pf)
     if check:

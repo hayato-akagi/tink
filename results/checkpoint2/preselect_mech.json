@@ -246,8 +246,71 @@
    },
    {
     "moving": "sleeve",
-    "guide": "shaft",
-    "what": "スリーブ：軸",
+    "guide": "oshaft",
+    "what": "スリーブ：出力軸のスプライン",
+    "max_gap": 0.05,
+    "limit": 0.07,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "moving": "ingear",
+    "guide": "ringgear",
+    "what": "入力歯車：リングギア",
+    "max_gap": 0.0464,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 4
+   },
+   {
+    "moving": "pinion",
+    "guide": "ringgear",
+    "what": "動力のピニオン：リングギア",
+    "max_gap": 0.0464,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 308
+   },
+   {
+    "moving": "planet",
+    "guide": "oshaft",
+    "what": "遊星：太陽歯車",
+    "max_gap": 0.0481,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 141
+   },
+   {
+    "moving": "planet",
+    "guide": "pghouse",
+    "what": "遊星：内歯車",
+    "max_gap": 0.0465,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "moving": "planet",
+    "guide": "drum",
+    "what": "遊星：キャリアのピン",
+    "max_gap": 0.05,
+    "limit": 0.07,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "moving": "drum",
+    "guide": "bracket",
+    "what": "ドラムの軸：受けの板",
+    "max_gap": 0.05,
+    "limit": 0.07,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "moving": "pulleys",
+    "guide": "bracket",
+    "what": "ガイド滑車：軸",
     "max_gap": 0.05,
     "limit": 0.07,
     "ok": true,
@@ -291,10 +354,10 @@
    },
    {
     "moving": "input",
-    "guide": "shaft",
-    "what": "入力の爪：軸",
-    "max_gap": 0.1,
-    "limit": 0.12,
+    "guide": "ingear",
+    "what": "入力の爪：入力軸",
+    "max_gap": 0.05,
+    "limit": 0.07,
     "ok": true,
     "frame": 0
    }

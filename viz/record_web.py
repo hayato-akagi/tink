@@ -121,15 +121,15 @@ def qi(a, scale=1e4):
 
 # the simple stand-ins that the exact CAD parts (viz/web/parts/*.json) replace in the replay
 CAD_HIDE_GEOMS = ("modcase_", "casedog_", "indog_", "sleeve_", "slvmark_", "button_", "crankA_", "crankB_",
-                  "plunger_", "plungerlug_", "pushrod", "bulkhead", "outshaft_")
-CAD_HIDE_SHAPES = ("commitring", "cam", "cup")
+                  "plunger_", "plungerlug_", "pushrod", "bulkhead", "outshaft_", "inshaft_", "drum_", "drummark_")
+CAD_HIDE_SHAPES = ("commitring", "cam", "cup", "ringgear", "pinion", "input_0", "input_1", "input_2", "input_3")
 
 
 def cad_section(s: RevolverSim) -> dict:
     """Pose of every exact part (cad/build_preselect.py) in every recorded frame, from the
     simulation's own state. Part frame -> sim: (X, Y, Z) mm -> (y, z, x) m, Z = 0 at x0."""
     import base64
-    from orf.preselect_mech import JOINED, instance_list, poses, springs, state_from_sim
+    from orf.preselect_mech import JOINED, instance_list, poses, springs, state_from_sim, tendon_spec
     M = s.mech
     inst = [i for i in instance_list(M) if i[0] != "housing"]          # the forearm shell is the sim's casing
     states = [state_from_sim(M, f.info["pm"]) for f in s.frames]
@@ -146,7 +146,7 @@ def cad_section(s: RevolverSim) -> dict:
                 movers=[names[i] for i in moving], pose=b64(arr[:, moving]),
                 fixed={names[i]: [round(float(v), 4) for v in arr[0, i]] for i in still},
                 springs=b64(spr), n_springs=int(spr.shape[1]), joined=[list(j) for j in JOINED],
-                hide_geoms=list(CAD_HIDE_GEOMS), hide_shapes=list(CAD_HIDE_SHAPES),
+                tendons=tendon_spec(M), hide_geoms=list(CAD_HIDE_GEOMS), hide_shapes=list(CAD_HIDE_SHAPES),
                 ring=[round(st["th"], 2) for st in states], drop=[round(M.drop(st["th"]), 3) for st in states])
 
 

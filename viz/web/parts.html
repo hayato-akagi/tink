@@ -75,6 +75,8 @@ ul{font-size:13px;margin:0;padding-left:1.3em}ul li{margin:3px 0}
     <div class="st" id="state"><span class="h">関節</span><span class="h">予約（ボタン）</span><span class="h">ロックピン</span><span class="h">クラッチ</span></div>
     <h2>なぜリングを回すまで反映されないか</h2>
     <p class="note big">ノックで動くのは予約スライダだけです。予約スライダとフォークの間の予約ばねが縮み、力をためます。フォークはロックピンが溝に入って止めています。ロックピンを持っているのはリング上面の溝で、溝はロックピンを内向きにも外向きにも押すので、ばねで支えるピンのように勝手に抜けることはありません。リングを回せるのは、書き込みモーターが反映プランジャを押したときだけです。だから、動いているクラッチが途中で外れることはありません。全部のクラッチは、動力が止まった後の反映の瞬間に一度に切り替わります。</p>
+    <h2>クラッチの先：ドラムが回るか止まるか</h2>
+    <p class="note big">動力モーターのピニオンがリングギア（オレンジ、内歯83）を回し、リングギアが4つの入力歯車（歯数18）と入力の爪を、いつも同時に回します。スリーブは出力軸のスプライン（キー3本）に乗っていて、軸方向にだけ動き、回るときは出力軸と一緒です。スリーブが入力の爪にかみ合うと（ON）、出力軸が回ります。出力軸の先の太陽歯車が遊星3つを回し、遊星は固定の内歯車の上を転がるので、キャリアとドラムが 1/4 の速さで回ります（N2 = 4）。ドラムの腱は、ガイド滑車で手首へ向きを変えて、指の関節へ行きます。白い印が腱と一緒に動きます。スリーブがケースの爪にかみ合うと（OFF）、出力軸が止められ、遊星・ドラム・腱も止まって、関節はその位置で保持されます。</p>
     <h2>動きの順番（クリックでそこへ）</h2>
     <ol id="chap"></ol>
     <h2>確かめたこと（CADの実体で）</h2>
@@ -95,12 +97,14 @@ ul{font-size:13px;margin:0;padding-left:1.3em}ul li{margin:3px 0}
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="train.js"></script>
 <script>
 {
 const NAMES = ['ABD', 'MCP', 'PIP', 'DIP'];
 let M, A, renderer, scene, camera, controls, pose, spr;
 const G = {}, meshes = {}, springLines = [];
 const tags = [];
+let TT = null, iDrum = [];
 let f = 0, playing = true, speed = 1, last = null, cutOn = false, hideOn = false;
 const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -131,6 +135,8 @@ async function load() {
     G[ins.name] = grp;
     if (ins.group === 'fixed') place(grp, A.fixed[ins.name]);
   }
+  TT = Tendons(A.tendons, scene, THREE, m => { m.clippingPlanes = []; });
+  iDrum = A.tendons.drums.map(n => A.movers.indexOf(n));
   document.getElementById('load').remove();
   tables(); ui(); setView('all'); show(0); requestAnimationFrame(loop);
 }
@@ -165,6 +171,7 @@ function show(fi) {
   for (let i = 0; i < nm; i++) { const o = (k * nm + i) * 4; place(G[A.movers[i]], [pose[o], pose[o + 1], pose[o + 2], pose[o + 3]]); }
   const ns = A.n_springs;
   springLines.forEach((ln, i) => { const o = (k * ns + i) * 7; helix(ln, spr.subarray(o, o + 7)); });
+  if (TT) TT.update(j => pose[(k * nm + iDrum[j]) * 4 + 3] - A.tendons.angs[j]);
   const s = A.state[k];
   const prob = A.problems[String(k)];
   for (const g of Object.values(G)) g.userData.mat.color.copy(g.userData.base);
@@ -231,15 +238,16 @@ function tables() {
 }
 const VIEWS = {all:['全体', [55, -95, 80], [0, 0, 0]], ring:['反映リング（上から）', [8, -2, 95], [8, 8, 2]],
   mod:['ABD の中（断面）', [26, -70, 20], [24, 0, 4], true], lock:['ロックピンとフォーク', [6, -26, 16], [17, 0, 5], true],
-  side:['横から', [0, -120, 4], [0, 0, 2]]};
+  side:['横から', [0, -120, 4], [0, 0, 2]],
+  drive:['ABD のクラッチの先（遊星・ドラム）', [30, -58, 42], [25, 0, 18], true], power:['リングギアと入力歯車', [10, -95, -70], [0, 0, -25]]};
 function setView(v) { const [, p, t, cut] = VIEWS[v]; camera.position.set(...p); controls.target.set(...t); controls.update();
   if (cut !== undefined || v === 'all') setCut(!!cut);
   document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
 function setCut(on) { cutOn = on; document.getElementById('cut').setAttribute('aria-pressed', on);
   for (const g of Object.values(G)) { const n = g.userData.ins.name;
-    g.userData.mat.clippingPlanes = on && /_(0)$/.test(n) && !/plunger|ppin/.test(n) || on && n === 'plate' ? [clip] : []; g.userData.mat.needsUpdate = true; } }
+    g.userData.mat.clippingPlanes = on && (/^(?!planet)[a-z]+_0$/.test(n) || /^planet_0_\d$/.test(n)) && !/plunger|ppin/.test(n) || on && n === 'plate' ? [clip] : []; g.userData.mat.needsUpdate = true; } }
 function setHide(on) { hideOn = on; document.getElementById('hide').setAttribute('aria-pressed', on);
-  for (const g of Object.values(G)) { const p = g.userData.ins.part; if (p === 'case' || p === 'plate' || p === 'housing') g.visible = !on; } }
+  for (const g of Object.values(G)) { const p = g.userData.ins.part; if (['case', 'plate', 'housing', 'pg_housing', 'bracket'].includes(p)) g.visible = !on; } }
 function ui() {
   const S = document.getElementById('scrub'); S.max = A.n - 1;
   S.oninput = e => { setPlay(false); show(+e.target.value); };

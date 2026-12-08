@@ -54,3 +54,39 @@ drum:
   J: 1.0e-6                 # ドラムと出力軸 [kg·m²]（推定）
   bearing_torque: 2.0e-3    # ドラム軸の摩擦 [N·m]（推定）
   eta: 0.95
+
+# 区切り2の CAD（cad/build_preselect.py）：リングギアから入力軸、クラッチの先の出力軸・N2 の遊星・ドラム・ガイド滑車・腱。
+# 座標はモジュールの座標（z = 面2の押し棒の面から手首へ、mm）。軸方向の層は config/forearm.yaml の axial に合わせる
+# （リングギアの層 z -29〜-21、面2 z -19〜11、ドラムの層 z 13〜35）。歯車はインボリュート（圧力角は ring_gear.pressure_angle_deg）。
+cad_train:
+  backlash: 0.1               # かみ合いごとのバックラッシ [mm]（印刷歯車。推定）
+  ring_gear: {z: [-28.0, -22.0], r_outer: 36.0}          # 動力のリングギア（内歯 83、m 0.8。歯数は analysis が決める）
+  input_gear: {z: [-27.5, -22.5], shaft_r: 3.05, shaft_z: [-27.5, -10.8]}   # 入力歯車と入力軸（入力の爪の円板に入る）
+  pinion: {z: [-27.5, -22.5], shaft_r: 2.5, shaft_z: [-36.0, -22.5]}       # 動力のピニオン（225° の中間軸）
+  out_shaft:                  # 出力軸：スリーブが乗るスプライン（キー3本）と、先端の太陽歯車
+    r: 3.0
+    z: [-10.6, 13.3]
+    keys: {n: 3, width: 1.2, r_outer: 3.6, z: [-10.5, -3.3]}   # ケースの爪の円板（z -3.0）には入らない
+    sleeve_slot_clearance: 0.05
+  planetary:                  # N2 = 1 + z_ring / z_sun（REPORT 1.5：モジュール0.5、外径約21mm、面6の層）。リングは固定、出力は遊星キャリア
+    m: 0.5
+    z_sun: 12
+    z_planet: 12
+    z_ring: 36
+    n: 3
+    face: [13.5, 18.5]
+    pin_d: 1.5                # 遊星の軸：鋼の平行ピン（爪のピンと同じ φ1.5）
+    bore_clearance: 0.05
+    housing: {r_outer: 10.6, z: [12.5, 18.7], flange_z: [12.5, 13.3], flange_r_inner: 8.8}   # ケースの上につながる（固定）
+  carrier: {r: 7.6, z: [19.4, 20.4], pin_z: [13.2, 19.4]}
+  drum:                       # ドラム（半径は drum.radius、腱の中心）。キャリアと一体
+    flange_r: 6.5
+    flange_t: 0.8
+    z: [20.6, 27.6]
+    axle_r: 1.5
+    axle_z: [27.6, 33.0]
+    strand_z: [22.6, 25.4]    # 2本の腱（曲げ側・伸ばし側）を巻く高さ。ずらして重ならないように
+    wrap_deg: 300             # ドラムに巻いてある角度（絵）
+  pulley: {r: 1.5, width: 1.6, x: 5.0, y: 7.5, bore_r: 0.55, axle_r: 0.5}   # ガイド滑車：腱の向きを径方向から軸方向（手首）へ90°変える
+  bracket: {plate_z: [31.0, 32.5], plate_r: 9.8, cheek_x: [6.8, 7.6], cheek_y: [6.2, 8.8], hole_r: 0.6, axle_clearance: 0.05}
+  tendon: {r: 0.25, end_z: 45.0, bead_pitch: 2.5}        # 腱（φ0.5、parts.tendon）。絵では印（ビーズ）が腱の動きを見せる
