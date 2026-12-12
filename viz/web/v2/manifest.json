@@ -1,0 +1,1965 @@
+{
+ "parts": [
+  {
+   "name": "plate",
+   "file": "v2/plate.json",
+   "note": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（はめ込み）、外筒への腕、リングのピンの円弧の穴（θ = 0 の止め）、戻しの板ばねの根元のあご",
+   "size_mm": [
+    55.1,
+    55.1,
+    12.4
+   ],
+   "count": 1
+  },
+  {
+   "name": "ring",
+   "file": "v2/ring.json",
+   "note": "反映リング（共通）。下面にロックピンの足の溝4本、反映の位置ごとに押し棒の先が押す歯（面は押し棒の先の通り道から削り出す）。歯とリングへの壁は1つのなめらかな塊（押し棒の上で歯の輪郭を 45° で絞って、角を丸めた −16〜+16° の扇形の壁へ。リングとの角に 45° のリブ。印刷で張り出しなし）。戻しの板ばねが押すピン（一体）",
+   "size_mm": [
+    30.6,
+    30.6,
+    21.0
+   ],
+   "count": 1
+  },
+  {
+   "name": "lock_pin",
+   "file": "v2/lock_pin.json",
+   "note": "ロックピン ×4。本体 3×3、足 φ3（一体）、先は 1.6×3.2 の板",
+   "size_mm": [
+    9.4,
+    3.2,
+    4.5
+   ],
+   "count": 4
+  },
+  {
+   "name": "case",
+   "file": "v2/case.json",
+   "note": "モジュールのケース ×4：肉厚 1.5、ケースの爪 10枚（一体）、ボタンの穴、ロックピンの案内（一体）",
+   "size_mm": [
+    23.2,
+    21.2,
+    41.1
+   ],
+   "count": 4
+  },
+  {
+   "name": "input",
+   "file": "v2/input.json",
+   "note": "入力歯車 ×4 と 動力のピニオン ×1（同じ部品）：12歯 m1.0、軸、入力の爪 10枚が一体。下に中間軸 φ5 の穴（深さ 5.5。ピニオンで使い、入力歯車では支えの軸に使える）",
+   "size_mm": [
+    14.8,
+    14.8,
+    16.7
+   ],
+   "count": 5
+  },
+  {
+   "name": "ring_gear",
+   "file": "v2/ring_gear.json",
+   "note": "動力のリングギア：内歯 64、m1.0",
+   "size_mm": [
+    72.0,
+    72.1,
+    6.1
+   ],
+   "count": 1
+  },
+  {
+   "name": "output",
+   "file": "v2/output.json",
+   "note": "出力軸とドラム（一体）：スリーブが乗る所は円弧三角形の断面（キーなし）。N2 = 1。腱の止めの穴 2本（φ0.9：巻き終わりから内向きに入り、上のつばの上面へ。上面でかしめ管を止める）",
+   "size_mm": [
+    13.0,
+    13.0,
+    50.6
+   ],
+   "count": 4
+  },
+  {
+   "name": "sleeve",
+   "file": "v2/sleeve.json",
+   "note": "スリーブ ×4：円弧三角形の穴、両端に爪 10枚、シフタの溝",
+   "size_mm": [
+    14.8,
+    14.8,
+    7.7
+   ],
+   "count": 4
+  },
+  {
+   "name": "shifter",
+   "file": "v2/shifter.json",
+   "note": "シフタ ×4：スリーブの溝に入る半円と、フォークの窓を通る軸",
+   "size_mm": [
+    12.5,
+    12.5,
+    1.5
+   ],
+   "count": 4
+  },
+  {
+   "name": "fork",
+   "file": "v2/fork.json",
+   "note": "シフトフォーク ×4：ケースの壁に沿うレール（-y 側、シフタの窓）、ロックの台（溝2つ）、C形の板ばねの先をはさむ柱（上下の山）",
+   "size_mm": [
+    6.1,
+    13.1,
+    32.5
+   ],
+   "count": 4
+  },
+  {
+   "name": "slider",
+   "file": "v2/slider.json",
+   "note": "予約スライダ ×4：ケースの壁に沿う厚い板（2.2〜3.7）と丸いピン（一体）。ピンがボタンの溝カムに入り、上のあごで C形の板ばねの根元をはさむ",
+   "size_mm": [
+    8.5,
+    5.6,
+    18.2
+   ],
+   "count": 4
+  },
+  {
+   "name": "button",
+   "file": "v2/button.json",
+   "note": "ラッチのボタン ×4：角を R1.2 で丸めた棒、溝カムの耳（一体）。ハートカムは仕様（未作図）",
+   "size_mm": [
+    16.3,
+    7.7,
+    11.9
+   ],
+   "count": 4
+  },
+  {
+   "name": "bracket",
+   "file": "v2/bracket.json",
+   "note": "ドラムの軸の受け ×4：脚 3本、腱のガイド滑車 2個のほお板（軸は鋼のピン φ1。穴のまわりは 1.5 mm）",
+   "size_mm": [
+    19.6,
+    20.2,
+    12.4
+   ],
+   "count": 4
+  },
+  {
+   "name": "cup",
+   "file": "v2/cup.json",
+   "note": "ターレット（1部品）：カップ・筒・ゼネバの十字車（8溝、中心距離 24、z -34.3〜-30.3、中心軸 φ3 に穴 φ3.2 で乗る）。押し棒の切り欠きは下のあごの下（z -4.3）まで。反対側に戻しの引きばねをかける舌（カムの上・ロックピンの下、縦の穴 φ1.2。印刷はサポート）。十字車の角は R0.76 で丸めて 1.5 以上",
+   "size_mm": [
+    42.8,
+    42.8,
+    39.6
+   ],
+   "count": 1
+  },
+  {
+   "name": "cam",
+   "file": "v2/cam.json",
+   "note": "カム（ワンウェイB 内蔵、基礎円 5.0）。ワンウェイB は幅 6 でカムより 1 長く、下へ 1 出る",
+   "size_mm": [
+    14.5,
+    14.9,
+    5.0
+   ],
+   "count": 1
+  },
+  {
+   "name": "rod",
+   "file": "v2/rod.json",
+   "note": "押し棒（1部品）：断面 6×3.8、先は半径 3 の半円、まわりの角は R1.2。内側の端はカムを上下のあご（厚さ 1.6、すきま 0.1）ではさみ（上下の止め）、引きばねをかける水平の舌（縦の穴 φ1.2）がある。横向きに印刷",
+   "size_mm": [
+    11.1,
+    6.0,
+    9.5
+   ],
+   "count": 1
+  },
+  {
+   "name": "c_spring",
+   "file": "v2/c_spring.json",
+   "note": "予約の板ばね ×4（鋼 SUS301-CSP 0.25、C形：半径 6.6、幅 3.5、270°）。根元はスライダ、先はフォーク。スライダが 5 mm 動いてもフォークが止められている間はたわんで待つ",
+   "size_mm": [
+    16.7,
+    16.7,
+    0.3
+   ],
+   "count": 4
+  },
+  {
+   "name": "ring_leaf",
+   "file": "v2/ring_leaf.json",
+   "note": "反映リングの戻しの板ばね ×1（鋼 SUS301-CSP 0.2×3×18、縦に立てる）。隔壁の上で、リングのピンを押し戻す",
+   "size_mm": [
+    22.0,
+    0.2,
+    3.0
+   ],
+   "count": 1
+  },
+  {
+   "name": "rod_spring",
+   "file": "v2/rod_spring.json",
+   "note": "押し棒の戻しの引張りコイルばね（購入品）：SUS304 線径 0.2・外径 3.0、自由長 7.5（フックの内側）、0.06 N/mm、初張力 0.05 N。カムの上で中心をまたぎ、押し棒の舌とカップの舌をつなぐ（z 3.0〜6.0、ロックピンの下）。力 0.18 N（静止）〜0.45 N（突き出し 4.5）",
+   "size_mm": [
+    10.9,
+    3.0,
+    3.0
+   ],
+   "count": 1
+  },
+  {
+   "name": "pulley",
+   "file": "v2/pulley.json",
+   "note": "腱のガイド滑車 ×8（玉軸受 681：1×3×1 をそのまま。軸はピアノ線 φ1。案1より 0.9 mm 外）",
+   "size_mm": [
+    1.0,
+    3.0,
+    3.0
+   ],
+   "count": 8
+  },
+  {
+   "name": "transfer_center",
+   "file": "v2/transfer_center.json",
+   "note": "受け渡しの歯車（中心）：34歯 m1.0。ギアヘッドの出力軸 φ6 に付ける（固定の方法は型番が決まってから）",
+   "size_mm": [
+    36.0,
+    35.9,
+    6.5
+   ],
+   "count": 1
+  },
+  {
+   "name": "transfer_lay",
+   "file": "v2/transfer_lay.json",
+   "note": "受け渡しの歯車（中間軸）：18歯 m1.0。中間軸 φ5 に付ける。34/18 で 1.89 倍に増速",
+   "size_mm": [
+    20.0,
+    19.8,
+    5.0
+   ],
+   "count": 1
+  },
+  {
+   "name": "layshaft",
+   "file": "v2/layshaft.json",
+   "note": "中間軸（鋼 φ5、約 76 mm）：受け渡しの歯車からピニオンまで（225°、r 26）。面1・G1・G2 の層を通る。書き込みモーターの隔壁の穴（すきま 0.05）が軸受を兼ねる。ほかの軸受は未作図",
+   "size_mm": [
+    5.0,
+    5.0,
+    76.0
+   ],
+   "count": 1
+  },
+  {
+   "name": "power_motor",
+   "file": "v2/power_motor.json",
+   "note": "動力モーター（購入品）：マブチ RS-540SH（φ35.8 × 50、軸 φ3.17）。形はデータシートの外形を簡単にしたもの",
+   "size_mm": [
+    35.8,
+    35.8,
+    57.0
+   ],
+   "count": 1
+  },
+  {
+   "name": "gearhead",
+   "file": "v2/gearhead.json",
+   "note": "遊星ギアヘッド（購入品）：540 用 φ36 × 30、約 1:100。出力軸 φ6 は仮の値",
+   "size_mm": [
+    36.0,
+    36.1,
+    38.0
+   ],
+   "count": 1
+  },
+  {
+   "name": "writer_motor",
+   "file": "v2/writer_motor.json",
+   "note": "書き込みモーター（購入品）：Pololu 100:1 HP 6V、12 CPR エンコーダ付き（12×10 × 24 ＋ エンコーダ 8、軸 φ3 D形）。ギアボックスの面を M1.6 ×2 で隔壁の下につるす。軸はカップリングで中心軸へ",
+   "size_mm": [
+    12.0,
+    11.0,
+    41.0
+   ],
+   "count": 1
+  },
+  {
+   "name": "writer_plate",
+   "file": "v2/writer_plate.json",
+   "note": "書き込みモーターの隔壁（z -57〜-54、外筒へ r 36.5）：モーターを M1.6 ×2 でつるす（頭は座ぐりの中）、中間軸の軸受の穴、G2 の鋼のピンを立てる柱（45°、r 24）が一体",
+   "size_mm": [
+    73.0,
+    73.1,
+    14.2
+   ],
+   "count": 1
+  },
+  {
+   "name": "screw",
+   "file": "v2/screw.json",
+   "note": "なべ小ねじ M1.6 × 4（購入品）×2：書き込みモーターを隔壁に止める",
+   "size_mm": [
+    3.0,
+    3.0,
+    5.0
+   ],
+   "count": 2
+  },
+  {
+   "name": "coupling",
+   "file": "v2/coupling.json",
+   "note": "固定カップリング φ3–φ3（購入品）：外径 7、長さ 10、止めねじ M2 ×2。モーターの軸（D形）5.8、中心軸 4.0 が入る",
+   "size_mm": [
+    7.0,
+    7.0,
+    10.0
+   ],
+   "count": 1
+  },
+  {
+   "name": "writer_shaft",
+   "file": "v2/writer_shaft.json",
+   "note": "書き込み係の中心軸（焼入れ軸 φ3 × 50.3）：カップリングから G1（ワンウェイA）・十字車の穴を通り、カム（ワンウェイB）まで。上の端はカムの上面",
+   "size_mm": [
+    3.0,
+    3.0,
+    50.3
+   ],
+   "count": 1
+  },
+  {
+   "name": "g1",
+   "file": "v2/g1.json",
+   "note": "G1（36歯、m1.0）：ハブにワンウェイA（下から）。正転で中心軸に回され、逆転では空回り",
+   "size_mm": [
+    38.0,
+    38.0,
+    7.5
+   ],
+   "count": 1
+  },
+  {
+   "name": "g2",
+   "file": "v2/g2.json",
+   "note": "G2（12歯、入力歯車と同じ歯形）＋ゼネバの駆動車（腕、ロックの三日月 r 5.5、ピン φ3）：1部品。鋼のピンにワンウェイC で乗る（逆に回らない＝逆転止め）。G1:G2 = 3：モーター 1/3 回転で1駅",
+   "size_mm": [
+    21.8,
+    21.8,
+    12.2
+   ],
+   "count": 1
+  },
+  {
+   "name": "g2_pin",
+   "file": "v2/g2_pin.json",
+   "note": "G2 の軸（鋼の平行ピン φ3 × 16.2、購入品）：隔壁の柱に圧入",
+   "size_mm": [
+    3.0,
+    3.0,
+    16.2
+   ],
+   "count": 1
+  },
+  {
+   "name": "oneway",
+   "file": "v2/oneway.json",
+   "note": "ワンウェイクラッチ INA HF0306（3 × 6.5 × 6、購入品）×3：A は G1、B はカム、C は G2",
+   "size_mm": [
+    6.5,
+    6.5,
+    6.0
+   ],
+   "count": 3
+  }
+ ],
+ "instances": [
+  {
+   "name": "plate",
+   "part": "plate",
+   "rgba": [
+    0.55,
+    0.58,
+    0.62,
+    0.55
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "case_0",
+   "part": "case",
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.25
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "input_0",
+   "part": "input",
+   "rgba": [
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "output_0",
+   "part": "output",
+   "rgba": [
+    0.1,
+    0.6,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "sleeve_0",
+   "part": "sleeve",
+   "rgba": [
+    0.35,
+    0.36,
+    0.4,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "shifter_0",
+   "part": "shifter",
+   "rgba": [
+    0.5,
+    0.52,
+    0.58,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "fork_0",
+   "part": "fork",
+   "rgba": [
+    0.42,
+    0.44,
+    0.5,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "slider_0",
+   "part": "slider",
+   "rgba": [
+    0.15,
+    0.35,
+    0.9,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "button_0",
+   "part": "button",
+   "rgba": [
+    0.55,
+    0.57,
+    0.62,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "lockpin_0",
+   "part": "lock_pin",
+   "rgba": [
+    0.95,
+    0.75,
+    0.1,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "cspring_0",
+   "part": "c_spring",
+   "rgba": [
+    0.86,
+    0.36,
+    0.1,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "bracket_0",
+   "part": "bracket",
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.45
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulley_0_0",
+   "part": "pulley",
+   "rgba": [
+    0.75,
+    0.76,
+    0.8,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulley_0_1",
+   "part": "pulley",
+   "rgba": [
+    0.75,
+    0.76,
+    0.8,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "case_1",
+   "part": "case",
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.25
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "input_1",
+   "part": "input",
+   "rgba": [
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "output_1",
+   "part": "output",
+   "rgba": [
+    0.1,
+    0.6,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "sleeve_1",
+   "part": "sleeve",
+   "rgba": [
+    0.35,
+    0.36,
+    0.4,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "shifter_1",
+   "part": "shifter",
+   "rgba": [
+    0.5,
+    0.52,
+    0.58,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "fork_1",
+   "part": "fork",
+   "rgba": [
+    0.42,
+    0.44,
+    0.5,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "slider_1",
+   "part": "slider",
+   "rgba": [
+    0.15,
+    0.35,
+    0.9,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "button_1",
+   "part": "button",
+   "rgba": [
+    0.55,
+    0.57,
+    0.62,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "lockpin_1",
+   "part": "lock_pin",
+   "rgba": [
+    0.95,
+    0.75,
+    0.1,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "cspring_1",
+   "part": "c_spring",
+   "rgba": [
+    0.86,
+    0.36,
+    0.1,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "bracket_1",
+   "part": "bracket",
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.45
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulley_1_0",
+   "part": "pulley",
+   "rgba": [
+    0.75,
+    0.76,
+    0.8,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulley_1_1",
+   "part": "pulley",
+   "rgba": [
+    0.75,
+    0.76,
+    0.8,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "case_2",
+   "part": "case",
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.25
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "input_2",
+   "part": "input",
+   "rgba": [
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "output_2",
+   "part": "output",
+   "rgba": [
+    0.1,
+    0.6,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "sleeve_2",
+   "part": "sleeve",
+   "rgba": [
+    0.35,
+    0.36,
+    0.4,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "shifter_2",
+   "part": "shifter",
+   "rgba": [
+    0.5,
+    0.52,
+    0.58,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "fork_2",
+   "part": "fork",
+   "rgba": [
+    0.42,
+    0.44,
+    0.5,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "slider_2",
+   "part": "slider",
+   "rgba": [
+    0.15,
+    0.35,
+    0.9,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "button_2",
+   "part": "button",
+   "rgba": [
+    0.55,
+    0.57,
+    0.62,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "lockpin_2",
+   "part": "lock_pin",
+   "rgba": [
+    0.95,
+    0.75,
+    0.1,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "cspring_2",
+   "part": "c_spring",
+   "rgba": [
+    0.86,
+    0.36,
+    0.1,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "bracket_2",
+   "part": "bracket",
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.45
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulley_2_0",
+   "part": "pulley",
+   "rgba": [
+    0.75,
+    0.76,
+    0.8,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulley_2_1",
+   "part": "pulley",
+   "rgba": [
+    0.75,
+    0.76,
+    0.8,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "case_3",
+   "part": "case",
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.25
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "input_3",
+   "part": "input",
+   "rgba": [
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "output_3",
+   "part": "output",
+   "rgba": [
+    0.1,
+    0.6,
+    0.6,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "sleeve_3",
+   "part": "sleeve",
+   "rgba": [
+    0.35,
+    0.36,
+    0.4,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "shifter_3",
+   "part": "shifter",
+   "rgba": [
+    0.5,
+    0.52,
+    0.58,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "fork_3",
+   "part": "fork",
+   "rgba": [
+    0.42,
+    0.44,
+    0.5,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "slider_3",
+   "part": "slider",
+   "rgba": [
+    0.15,
+    0.35,
+    0.9,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "button_3",
+   "part": "button",
+   "rgba": [
+    0.55,
+    0.57,
+    0.62,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "lockpin_3",
+   "part": "lock_pin",
+   "rgba": [
+    0.95,
+    0.75,
+    0.1,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "cspring_3",
+   "part": "c_spring",
+   "rgba": [
+    0.86,
+    0.36,
+    0.1,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "bracket_3",
+   "part": "bracket",
+   "rgba": [
+    0.6,
+    0.62,
+    0.66,
+    0.45
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulley_3_0",
+   "part": "pulley",
+   "rgba": [
+    0.75,
+    0.76,
+    0.8,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pulley_3_1",
+   "part": "pulley",
+   "rgba": [
+    0.75,
+    0.76,
+    0.8,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "ringgear",
+   "part": "ring_gear",
+   "rgba": [
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "pinion",
+   "part": "input",
+   "rgba": [
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "ring",
+   "part": "ring",
+   "rgba": [
+    0.85,
+    0.2,
+    0.75,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "cup",
+   "part": "cup",
+   "rgba": [
+    0.15,
+    0.35,
+    0.9,
+    0.35
+   ],
+   "group": "move"
+  },
+  {
+   "name": "cam",
+   "part": "cam",
+   "rgba": [
+    0.25,
+    0.5,
+    1,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "rod",
+   "part": "rod",
+   "rgba": [
+    0.05,
+    0.25,
+    0.85,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "ringleaf",
+   "part": "ring_leaf",
+   "rgba": [
+    0.86,
+    0.36,
+    0.1,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "rspring",
+   "part": "rod_spring",
+   "rgba": [
+    0.75,
+    0.76,
+    0.8,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "tr_center",
+   "part": "transfer_center",
+   "rgba": [
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "tr_lay",
+   "part": "transfer_lay",
+   "rgba": [
+    0.95,
+    0.55,
+    0.15,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "layshaft",
+   "part": "layshaft",
+   "rgba": [
+    0.7,
+    0.72,
+    0.76,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "gearhead",
+   "part": "gearhead",
+   "rgba": [
+    0.42,
+    0.44,
+    0.48,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "pmotor",
+   "part": "power_motor",
+   "rgba": [
+    0.62,
+    0.64,
+    0.68,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "wmotor",
+   "part": "writer_motor",
+   "rgba": [
+    0.78,
+    0.66,
+    0.3,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "wplate",
+   "part": "writer_plate",
+   "rgba": [
+    0.55,
+    0.58,
+    0.62,
+    0.55
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "gpin",
+   "part": "g2_pin",
+   "rgba": [
+    0.7,
+    0.72,
+    0.76,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "screw_0",
+   "part": "screw",
+   "rgba": [
+    0.45,
+    0.46,
+    0.5,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "screw_1",
+   "part": "screw",
+   "rgba": [
+    0.45,
+    0.46,
+    0.5,
+    1
+   ],
+   "group": "fixed"
+  },
+  {
+   "name": "coupling",
+   "part": "coupling",
+   "rgba": [
+    0.72,
+    0.74,
+    0.8,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "wshaft",
+   "part": "writer_shaft",
+   "rgba": [
+    0.7,
+    0.72,
+    0.76,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "g1",
+   "part": "g1",
+   "rgba": [
+    0.2,
+    0.62,
+    0.35,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "g2",
+   "part": "g2",
+   "rgba": [
+    0.15,
+    0.5,
+    0.3,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "oneway_a",
+   "part": "oneway",
+   "rgba": [
+    0.3,
+    0.3,
+    0.33,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "oneway_b",
+   "part": "oneway",
+   "rgba": [
+    0.3,
+    0.3,
+    0.33,
+    1
+   ],
+   "group": "move"
+  },
+  {
+   "name": "oneway_c",
+   "part": "oneway",
+   "rgba": [
+    0.3,
+    0.3,
+    0.33,
+    1
+   ],
+   "group": "move"
+  }
+ ],
+ "design": {
+  "knock_min": 16.2,
+  "knock_max": 16.8,
+  "needed": 16.0,
+  "bottom": 17.0,
+  "knock_ok": true,
+  "ring_deg": [
+   8.999999910000001,
+   9.9999999,
+   10.99999989
+  ],
+  "drop_deg": [
+   4.0,
+   8.0
+  ],
+  "commit_ok": true,
+  "clear_at_min": 0.30000000000000004,
+  "ratio": 2.3809523809523814,
+  "s_travel": 3.5,
+  "s_slider": 5.0,
+  "dog_hold_step_deg": 36.0,
+  "joint_per_drum": 0.625,
+  "c_spring": {
+   "k": 0.3580725211040555,
+   "F_end": 0.26855439082804167,
+   "F_start": 1.521808214692236,
+   "stress_max": 499.70594736221307,
+   "R": 6.6,
+   "w": 3.5,
+   "t": 0.25,
+   "arc": 270
+  },
+  "knock_force": 7.498364112392658,
+  "return_leaf": {
+   "k": 0.19855967078189304,
+   "F": [
+    0.19963102508733102,
+    0.5756544536644987
+   ],
+   "torque": [
+    1.8964947383296447,
+    5.468717309812738
+   ],
+   "stress_max": 518.0890082980487,
+   "L": 18.0,
+   "b": 3.0,
+   "t": 0.2
+  },
+  "rod_spring": {
+   "F": [
+    0.18199999999999994,
+    0.45199999999999996
+   ],
+   "F_max": 0.47,
+   "k": 0.06,
+   "L0": 7.5,
+   "Fi": 0.05,
+   "L": [
+    9.7,
+    14.2
+   ],
+   "tau_max": 461.4643707122612,
+   "od": 3.0,
+   "wire": 0.2
+  },
+  "ok": true
+ },
+ "check": {
+  "frames_checked": 272,
+  "frames_total": 731,
+  "frames_with_overlap": 3,
+  "overlaps": [
+   {
+    "frame": 192,
+    "t": 6.4,
+    "pairs": [
+     [
+      "cam",
+      "rod",
+      0.001
+     ]
+    ]
+   },
+   {
+    "frame": 393,
+    "t": 13.1,
+    "pairs": [
+     [
+      "cam",
+      "rod",
+      0.001
+     ]
+    ]
+   },
+   {
+    "frame": 591,
+    "t": 19.7,
+    "pairs": [
+     [
+      "cam",
+      "rod",
+      0.001
+     ]
+    ]
+   }
+  ],
+  "guides": [
+   {
+    "what": "反映リング：隔壁の軸・受けのつめ",
+    "max_gap": 0.1,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ロックピン：ケースの案内",
+    "max_gap": 0.1,
+    "limit": 0.25,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ロックピンの足：リングの溝",
+    "max_gap": 0.05,
+    "limit": 0.07,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ボタン：ケースの穴",
+    "max_gap": 0.1,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "予約スライダ：ケースの壁",
+    "max_gap": 0.1,
+    "limit": 0.15,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "予約スライダのピン：ボタンの溝カム",
+    "max_gap": 0.1,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 39
+   },
+   {
+    "what": "フォーク：ケースの壁",
+    "max_gap": 0.0997,
+    "limit": 0.15,
+    "ok": true,
+    "frame": 162
+   },
+   {
+    "what": "シフタ：スリーブの溝",
+    "max_gap": 0.0968,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "スリーブ：出力軸（円弧三角形）",
+    "max_gap": 0.0944,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "出力軸：ケースの爪の円板の穴",
+    "max_gap": 0.1,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "入力歯車：リングギア",
+    "max_gap": 0.045,
+    "limit": 0.15,
+    "ok": true,
+    "frame": 243
+   },
+   {
+    "what": "動力のピニオン：リングギア",
+    "max_gap": 0.045,
+    "limit": 0.15,
+    "ok": true,
+    "frame": 243
+   },
+   {
+    "what": "受け渡しの歯車：中間軸の歯車と中心の歯車",
+    "max_gap": 0.0479,
+    "limit": 0.15,
+    "ok": true,
+    "frame": 678
+   },
+   {
+    "what": "中間軸：ピニオンの穴",
+    "max_gap": 0.0,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "中間軸：受け渡しの歯車の穴",
+    "max_gap": 0.05,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "中心の歯車：ギアヘッドの出力軸",
+    "max_gap": 0.05,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "G1・G2 の噛み合い",
+    "max_gap": 0.0489,
+    "limit": 0.15,
+    "ok": true,
+    "frame": 21
+   },
+   {
+    "what": "カップリング：中心軸",
+    "max_gap": 0.02,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "カップリング：モーターの軸",
+    "max_gap": 0.02,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ターレット（十字車の穴）：中心軸",
+    "max_gap": 0.0999,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ワンウェイA：G1 の穴",
+    "max_gap": 0.0,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ワンウェイC：G2 の穴",
+    "max_gap": 0.0,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ワンウェイC：G2 のピン",
+    "max_gap": 0.02,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ワンウェイB：カムの穴",
+    "max_gap": 0.02,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "中間軸：書き込みモーターの隔壁の穴",
+    "max_gap": 0.05,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "押し棒：ターレットのカップ（静止時は先の丸みの所で 0.14）",
+    "max_gap": 0.1412,
+    "limit": 0.15,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "押し棒：カム",
+    "max_gap": 0.0,
+    "limit": 0.02,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "戻しの引きばね：押し棒の柱",
+    "max_gap": 0.0679,
+    "limit": 0.25,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "戻しの引きばね：カップの柱",
+    "max_gap": 0.068,
+    "limit": 0.25,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "C形の板ばねの根元：スライダのあご",
+    "max_gap": 0.03,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "C形の板ばねの先：フォークの山",
+    "max_gap": 0.03,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "戻しの板ばね：リングのピン",
+    "max_gap": 0.04,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "戻しの板ばねの根元：隔壁のあご",
+    "max_gap": 0.0386,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ゼネバのロック：止まっている間の三日月と十字車（すきま 0.3）",
+    "max_gap": 0.3,
+    "limit": 0.35,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "押し棒の先：リングの歯（回している間）",
+    "max_gap": 0.05,
+    "limit": 0.06,
+    "ok": true,
+    "frame": 141
+   }
+  ],
+  "ok": false,
+  "tendons": {
+   "frames": [
+    {
+     "what": "腱：pulley",
+     "a": "tendon_0b",
+     "b": "pulley_0_0",
+     "min": 0.2455,
+     "limit": 0.23,
+     "ok": true,
+     "frame": 0
+    },
+    {
+     "what": "腱：output",
+     "a": "tendon_0b",
+     "b": "output_0",
+     "min": 0.2492,
+     "limit": 0.23,
+     "ok": true,
+     "frame": 0
+    },
+    {
+     "what": "腱：bracket",
+     "a": "tendon_0b",
+     "b": "bracket_0",
+     "min": 0.6,
+     "limit": 0.23,
+     "ok": true,
+     "frame": 0
+    },
+    {
+     "what": "腱：腱どうし",
+     "a": "tendon_1t",
+     "b": "tendon_1t",
+     "min": 1.3386,
+     "limit": 0.5,
+     "ok": true,
+     "frame": 207
+    },
+    {
+     "what": "かしめ管：bracket",
+     "a": "tendon_0b_sleeve",
+     "b": "bracket_0",
+     "min": 1.4,
+     "limit": 0.05,
+     "ok": true,
+     "frame": 0
+    }
+   ],
+   "frames_bad": 0,
+   "bad_examples": [],
+   "range": {
+    "deg": [
+     -32.0,
+     160.0
+    ],
+    "step": 4.0,
+    "rows": [
+     {
+      "what": "腱：pulley",
+      "a": "tendon_0b",
+      "b": "pulley_0_0",
+      "min": 0.2455,
+      "limit": 0.23,
+      "ok": true,
+      "frame": "-32°"
+     },
+     {
+      "what": "腱：output",
+      "a": "tendon_0b",
+      "b": "output_0",
+      "min": 0.2492,
+      "limit": 0.23,
+      "ok": true,
+      "frame": "-32°"
+     },
+     {
+      "what": "腱：bracket",
+      "a": "tendon_0b",
+      "b": "bracket_0",
+      "min": 0.6,
+      "limit": 0.23,
+      "ok": true,
+      "frame": "-32°"
+     },
+     {
+      "what": "腱：腱どうし",
+      "a": "tendon_0b",
+      "b": "tendon_0b",
+      "min": 1.062,
+      "limit": 0.5,
+      "ok": true,
+      "frame": "-32°"
+     },
+     {
+      "what": "かしめ管：bracket",
+      "a": "tendon_0b_sleeve",
+      "b": "bracket_0",
+      "min": 1.4,
+      "limit": 0.05,
+      "ok": true,
+      "frame": "-32°"
+     }
+    ],
+    "n_bad": 0
+   },
+   "r": 0.25,
+   "tol": 0.02,
+   "wrap_deg": [
+    290,
+    150
+   ]
+  }
+ },
+ "bought": [
+  {
+   "name": "関節モジュール（×4）と反映リング",
+   "items": [
+    {
+     "name": "玉軸受 681（腱のガイド滑車）",
+     "spec": "内径1 × 外径3 × 幅1（NSK 681 など）。そのまま滑車にする",
+     "qty": 8,
+     "price_jpy": 300,
+     "link": "https://www.oss.nsk.com/products/bearings/ball-bearings/deep-groove-ball-bearings/extra-small-ball-bearings-and-miniature-ball-bearings-metric-series/681-esm-md.html",
+     "link_kind": "製品",
+     "note": "前の想定 1×3×1.5 は規格品にないので 681（幅1）に合わせた"
+    },
+    {
+     "name": "ピアノ線 φ1.0（滑車の軸）",
+     "spec": "SWP-A φ1.0 を長さ約 5 mm に切る",
+     "qty": 8,
+     "price_jpy": 20,
+     "link": "https://www.monotaro.com/s/?q=%E3%83%94%E3%82%A2%E3%83%8E%E7%B7%9A+1.0mm",
+     "link_kind": "検索",
+     "note": "焼入れの平行ピン φ1 は、ミスミの規格では見つからなかった（φ3 から）"
+    },
+    {
+     "name": "ばね用ステンレス薄板 0.25（予約の C 形板ばね）",
+     "spec": "SUS301-CSP（H）t0.25。C 形（半径 6.6、幅 3.5、270°）に切り出す",
+     "qty": 4,
+     "price_jpy": 300,
+     "link": "https://search.kakaku.com/SUS301-CSP/",
+     "link_kind": "検索",
+     "note": "1枚から買える店は確かめていない。切り出しはエッチングかレーザーの試作加工（日本金属はサンプル請求の窓口あり：https://www.nipponkinzoku.co.jp/prototype）"
+    },
+    {
+     "name": "ばね用ステンレス薄板 0.2（リングの戻しの板ばね）",
+     "spec": "SUS301-CSP（H）t0.2。0.2 × 3 × 約 22 の短冊（根元の押さえ込み分を含む）",
+     "qty": 1,
+     "price_jpy": 100,
+     "link": "https://search.kakaku.com/SUS301-CSP/",
+     "link_kind": "検索",
+     "note": "0.2 × 320 × 1000 の板の掲載がある。短冊は金切りばさみでも切れる"
+    },
+    {
+     "name": "腱（PE 編み糸、ダイニーマ）",
+     "spec": "φ0.5 前後。1関節に 1本（ドラムから指まで片側 約 0.25 m × 2）",
+     "qty": 4,
+     "price_jpy": 100,
+     "link": "https://www.liros.com/catalog/en/dc-35-p3399/",
+     "link_kind": "候補",
+     "note": "φ0.5 ちょうどの品は見つからなかった。LIROS DC 35 は約 0.38 mm・35 daN（穴 φ0.9・溝はそのまま使える）"
+    },
+    {
+     "name": "かしめ管 #2（腱の止め）",
+     "spec": "内径 1.3 × 外径 1.8 × 長さ 2。腱を折り返して通し、つぶす",
+     "qty": 8,
+     "price_jpy": 10,
+     "link": "https://cherrytreebeads.com/2-stainless-steel-crimp-tubes-20-pieces",
+     "link_kind": "候補",
+     "note": "アクセサリー用。国内ならつぶし玉 2 mm（真鍮）。PE 糸は滑りやすいので結び目＋接着も併用"
+    }
+   ]
+  },
+  {
+   "name": "動力と書き込み（案1・案2で共通）",
+   "items": [
+    {
+     "name": "動力モーター",
+     "spec": "Mabuchi RS-540SH-5045（12 V）",
+     "qty": 1,
+     "price_jpy": 900,
+     "link": "https://www.mikrocontroller.net/attachment/228490/rs_540rhsh.pdf",
+     "link_kind": "データシート",
+     "note": "メーカーの製品ページは見つからなかった"
+    },
+    {
+     "name": "遊星ギアヘッド",
+     "spec": "540 用 φ36、約 1:100",
+     "qty": 1,
+     "price_jpy": 3000,
+     "link": "",
+     "link_kind": "",
+     "note": "型番は未選定（出力軸の太さ・形も型番で決まる。図では φ6 の D 形と仮定）"
+    },
+    {
+     "name": "焼入れ軸 φ5（動力の中間軸）",
+     "spec": "SUJ2 焼入れ研削 φ5 × 約 76 mm（受け渡しの歯車からピニオンまで、225°・r 26）",
+     "qty": 1,
+     "price_jpy": 400,
+     "link": "https://www.monotaro.com/s/?q=%E7%84%BC%E5%85%A5%E3%82%8C+%E3%82%B7%E3%83%A3%E3%83%95%E3%83%88+5mm",
+     "link_kind": "検索",
+     "note": "歯車への固定（D カットか接着）と、軸受（MR85 など 2個）は未作図"
+    },
+    {
+     "name": "書き込みモーター",
+     "spec": "Pololu #5164（100:1 HP 6V、12 CPR エンコーダ）",
+     "qty": 1,
+     "price_jpy": 4500,
+     "link": "https://www.pololu.com/product/5164",
+     "link_kind": "製品",
+     "note": "エンコーダのケーブル（6ピン JST SH）は別売"
+    },
+    {
+     "name": "ワンウェイクラッチ",
+     "spec": "INA HF0306-KF-R（3 × 6.5 × 6）",
+     "qty": 3,
+     "price_jpy": 900,
+     "link": "https://medias-at.schaeffler.com/en/product/rotary/rolling-and-plain-bearings/roller-clutches/drawn-cup-roller-clutch-without-bearing-arrangement/hf0306-kf-r-l564/p/407359",
+     "link_kind": "製品",
+     "note": "A：G1、B：カム、C：G2（案2 で逆転止めに使う。案1 は 2個）"
+    },
+    {
+     "name": "引張りコイルばね（押し棒の戻し）",
+     "spec": "SUS304 線径 0.2・外径 3.0、自由長（フックの内側）約 7.5、約 0.06 N/mm、初張力 約 0.05 N、丸フック。使う長さ 9.7〜14.2 mm（0.18〜0.45 N）",
+     "qty": 1,
+     "price_jpy": 200,
+     "link": "https://www.monotaro.com/s/?q=%E5%BC%95%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%843mm+%E7%B7%9A%E5%BE%840.2",
+     "link_kind": "検索",
+     "note": "ぴったりの規格品は確かめていない。近いものを選んで、自由長とばね定数から図のフックの間（9.7 mm）を合わせ直す"
+    },
+    {
+     "name": "焼入れ軸 φ3",
+     "spec": "SUJ2 焼入れ研削 φ3（書き込み係の中心軸。案2 は長さ 50.3）",
+     "qty": 1,
+     "price_jpy": 300,
+     "link": "https://www.monotaro.com/s/?q=%E7%84%BC%E5%85%A5%E3%82%8C+%E3%82%B7%E3%83%A3%E3%83%95%E3%83%88+3mm",
+     "link_kind": "検索",
+     "note": ""
+    },
+    {
+     "name": "玉軸受 MR63ZZ",
+     "spec": "3 × 6 × 2.5",
+     "qty": 2,
+     "price_jpy": 150,
+     "link": "https://www.monotaro.com/s/?q=MR63ZZ",
+     "link_kind": "検索",
+     "note": "案1 用の見込み。案2 の図では使わない（十字車は中心軸に直接乗る）"
+    },
+    {
+     "name": "固定カップリング φ3–φ3（案2）",
+     "spec": "外径 7 × 長さ 10 前後、止めねじ M2（書き込みモーターの軸 → 中心軸）",
+     "qty": 1,
+     "price_jpy": 600,
+     "link": "https://www.monotaro.com/s/?q=%E3%83%AA%E3%82%B8%E3%83%83%E3%83%89%E3%82%AB%E3%83%83%E3%83%97%E3%83%AA%E3%83%B3%E3%82%B0+3mm+3mm",
+     "link_kind": "検索",
+     "note": "外径・長さは品によって違う。図は外径 7・長さ 10（モーターの軸が 5.8、中心軸が 4.0 入る）"
+    },
+    {
+     "name": "平行ピン φ3 × 16（案2：G2 の軸）",
+     "spec": "鋼 φ3 × 16 前後（図は 16.2）。隔壁の柱に圧入",
+     "qty": 1,
+     "price_jpy": 50,
+     "link": "https://www.monotaro.com/s/?q=%E5%B9%B3%E8%A1%8C%E3%83%94%E3%83%B3+3mm+16mm",
+     "link_kind": "検索",
+     "note": ""
+    },
+    {
+     "name": "なべ小ねじ M1.6 × 4（案2）",
+     "spec": "書き込みモーターのギアボックスの面を隔壁に止める",
+     "qty": 2,
+     "price_jpy": 20,
+     "link": "https://www.monotaro.com/s/?q=M1.6+%E3%81%AA%E3%81%B9%E5%B0%8F%E3%81%AD%E3%81%98+4mm",
+     "link_kind": "検索",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "name": "センサーと電気",
+   "items": [
+    {
+     "name": "磁気エンコーダ",
+     "spec": "ams AS5600（ドラム軸 ×4、リングのピニオン軸 ×1）",
+     "qty": 5,
+     "price_jpy": 400,
+     "link": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-as5600-datasheet-en.pdf",
+     "link_kind": "データシート",
+     "note": "径方向に着磁した小さな磁石が各1個いる（図には描いていない）"
+    },
+    {
+     "name": "I2C マルチプレクサ",
+     "spec": "TI TCA9548A",
+     "qty": 1,
+     "price_jpy": 400,
+     "link": "https://www.ti.com/product/TCA9548A",
+     "link_kind": "製品",
+     "note": "AS5600 はアドレスが1つのため"
+    },
+    {
+     "name": "ホールスイッチ",
+     "spec": "TI DRV5032 ＋ φ2 磁石（駆動車の1回転の基準）",
+     "qty": 1,
+     "price_jpy": 200,
+     "link": "https://www.ti.com/product/DRV5032",
+     "link_kind": "製品",
+     "note": ""
+    },
+    {
+     "name": "動力モーターのドライバ",
+     "spec": "BTS7960 H ブリッジのモジュール（43 A 級）",
+     "qty": 1,
+     "price_jpy": 1200,
+     "link": "",
+     "link_kind": "",
+     "note": "汎用モジュール。型番は未確定"
+    },
+    {
+     "name": "書き込みモーターのドライバ",
+     "spec": "TI DRV8833（電流制限つきモジュール）",
+     "qty": 1,
+     "price_jpy": 500,
+     "link": "https://www.ti.com/product/DRV8833",
+     "link_kind": "製品",
+     "note": ""
+    },
+    {
+     "name": "マイコン",
+     "spec": "RP2040 のボード（Raspberry Pi Pico など）",
+     "qty": 1,
+     "price_jpy": 800,
+     "link": "https://www.raspberrypi.com/products/raspberry-pi-pico/",
+     "link_kind": "製品",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "name": "指（案1・案2で共通、cad/build_finger.py）",
+   "items": [
+    {
+     "name": "鋼の軸 φ3（ABD の軸、上下）",
+     "spec": "焼入れ軸か平行ピン φ3。長さは手のひらの腕に合わせて切る",
+     "qty": 2,
+     "price_jpy": 100,
+     "link": "https://www.monotaro.com/s/?q=%E5%B9%B3%E8%A1%8C%E3%83%94%E3%83%B3+3mm",
+     "link_kind": "検索",
+     "note": ""
+    },
+    {
+     "name": "鋼のピン φ3.4（MCP・PIP・DIP）",
+     "spec": "MCP と PIP のピンには腱の切り欠き（加工が要る）",
+     "qty": 3,
+     "price_jpy": 100,
+     "link": "https://www.monotaro.com/s/?q=%E5%B9%B3%E8%A1%8C%E3%83%94%E3%83%B3+3mm",
+     "link_kind": "検索",
+     "note": "φ3.4 の平行ピンは一般にない（JIS の呼び径は 3 の次が 4）。φ3 か φ4 に合わせて指の穴を直すか、丸棒から削る"
+    }
+   ]
+  }
+ ],
+ "finger_notes": {
+  "palm": "手のひら（中空、PETG）。前の板に曲げ伸ばしの腱6本が ABD の軸を通る穴と、ABD の腱の穴。上下の腕で ABD の軸を持つ",
+  "wrist_plate": "手首の板。腱8本の穴が、ガイド滑車から手首へまっすぐ来る線の上にある（シミュレーションの腱の始まり）",
+  "abd_pin_top": "ABD の軸（上、鋼 φ3）。軸の線の間は腱が通るので、上下2本に分けてある",
+  "abd_pin_bottom": "ABD の軸（下、鋼 φ3）。ABD の滑車の中心",
+  "yoke": "ヨーク（ABD で回る）。下に ABD の滑車（半径8）、上に軸受け。MCP のピンを持つほお板。腱の穴：ABD の軸の直後の6つ、MCP をまたぐ腱の4つ",
+  "mcp_pin": "MCP のピン（鋼 φ3.4、ヨークに固定）。またぐ腱4本の道に切り欠き：腱は軸の中心を通り、切り欠きの角で曲がる",
+  "prox": "基節。MCP の滑車（半径8、溝つき、腱の端の穴2つ）と、またぐ腱の溝のある板。PIP のピンを持つほお板",
+  "pip_pin": "PIP のピン（鋼 φ3.4、基節に固定）。DIP の腱2本の切り欠き",
+  "mid": "中節。PIP の滑車と、DIP の腱の溝。DIP のピンを持つほお板",
+  "dip_pin": "DIP のピン（鋼 φ3.4、中節に固定）",
+  "dist": "末節。DIP の滑車"
+ }
+}

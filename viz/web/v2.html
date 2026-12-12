@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案2：印刷しやすい予約・一斉反映の機構（N2 = 1）</title>
+<meta name="claude:search" content="指の関節モジュールの予約・一斉反映の機構を、印刷しやすく作り直した案の3Dアニメーション。予約のばねとリングの戻しは鋼の板ばね。ドラムが腱を引いて指が曲がるところまで動く。部品ごとに表示を切り替え、回して拡大し、章ごとに動きを再生できる。肉厚1.5 mm未満の所を赤で表示し、部品と腱の干渉、肉厚の確認結果の表がある。部品と購入品の表示では部品を1つずつ3Dで見てSTLで保存でき、購入品の表に通販や資料へのリンクがある。">
+<style>
+/* VOICE: engineering notebook, calm and exact
+   IDEA: the same moving assembly drawing as design 1, rebuilt so each part can be printed
+   PICTURE: face 2 and the four modules in 3D; commit parts pink, lock pins yellow, writer blue
+   COLOUR and TYPE: as parts.html (system sans, black rule, pink for the commit parts)
+   LAYOUT: picture left, state and check right; stacks below 960px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#9a9a9a);--line:light-dark(#dcdcdc,#2b2b2b);--panel:light-dark(#f4f4f4,#171717);--accent:#d8462a;--scene:light-dark(#e9ebee,#15171a);--on:#1f9d4c;--wr:#2a5bd7;--new:#b0279a;--bad:#d11f1f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Noto Sans JP",sans-serif}
+header{padding:16px max(3vw,16px) 10px;border-top:6px solid var(--ink)}
+h1{font-size:clamp(20px,2.6vw,28px);line-height:1.15;margin:0 0 4px;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:13px;max-width:110ch}
+a{color:var(--accent);font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,1fr) 420px;border-top:1px solid var(--line)}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}.side{border-left:0;border-top:1px solid var(--line)}}
+.stage{position:relative;height:min(68vh,680px);background:var(--scene);overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:absolute;left:12px;top:10px;right:12px;font:600 14px/1.45 system-ui,sans-serif;pointer-events:none;text-shadow:0 0 3px var(--scene),0 0 3px var(--scene),0 0 3px var(--scene)}
+.hud b{font-size:16px;display:block;max-width:72ch}
+.hud .num{font-weight:500;font-variant-numeric:tabular-nums}
+.chk{position:absolute;right:12px;bottom:10px;font:600 12px system-ui,sans-serif;padding:3px 8px;border-radius:4px;background:#5d6066;color:#fff}
+.chk.ok{background:var(--on)}.chk.ng{background:var(--bad)}
+.tag{position:absolute;transform:translate(-50%,-50%);font:700 11px/1.2 system-ui,sans-serif;padding:2px 6px;border-radius:4px;color:#fff;background:#6d7075;pointer-events:none;white-space:nowrap}
+.tag.n{background:var(--new)}.tag.w{background:var(--wr)}.tag.y{background:#a27c00}.tag.on{background:var(--on)}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px max(3vw,16px);border-top:1px solid var(--line)}
+.bar .lbl{font-size:13px;color:var(--mute)}
+button{font:600 13px system-ui,sans-serif;min-height:36px;padding:0 11px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{accent-color:var(--new);flex:1 1 260px}
+.time{font:600 13px system-ui;font-variant-numeric:tabular-nums;color:var(--mute);min-width:9ch}
+.side{padding:12px 14px 18px;border-left:1px solid var(--line)}
+h2{font-size:14px;margin:16px 0 6px}h2:first-child{margin-top:0}
+.st{display:grid;grid-template-columns:3em 1fr 1fr 1fr 4.5em;gap:4px 6px;font-size:13px;align-items:center}
+.st .ang{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.st .h{color:var(--mute);font-size:12px}
+.chip{border-radius:4px;padding:1px 0;text-align:center;font-weight:700;color:#fff;background:#7a7a7a;font-size:12px}
+.chip.on{background:var(--on)}.chip.pre{outline:2px solid var(--new);outline-offset:-2px}.chip.free{background:#c98a00}
+ol{font-size:13px;margin:0;padding-left:1.4em}ol li{margin:2px 0;cursor:pointer}ol li.cur{font-weight:700;color:var(--new)}
+table{border-collapse:collapse;width:100%;font-size:12px}
+td,th{border-bottom:1px solid var(--line);padding:4px 4px;text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600}
+td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.ok{color:var(--on);font-weight:700}td.ng{color:var(--bad);font-weight:700}
+tr.grp th{color:inherit;font-size:13px;padding-top:12px;border-bottom:2px solid var(--line)}
+table.buy td:nth-child(5){white-space:nowrap}
+.note{font-size:12px;color:var(--mute);margin:8px 0 0}
+.big{font-size:13px;color:var(--ink)}
+ul{font-size:13px;margin:0;padding-left:1.3em}ul li{margin:3px 0}
+.vis{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:13px;margin:4px 0 2px}
+.vis label{display:flex;gap:6px;align-items:center;min-height:28px;cursor:pointer}
+.vis input{width:18px;height:18px;accent-color:var(--new);margin:0}
+.vis .gh{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);font-weight:700;margin-top:6px}
+.vis .gh button{min-height:26px;padding:0 8px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>案2：印刷しやすい予約・一斉反映の機構（N2 = 1）</h1>
+  <p>メカ担当の指摘（肉厚 1.5 mm 未満は不可、太くするだけでなく形を変える、部品を少なく、歯車をそろえる、ばねは板ばね）を受けて作り直した案です。押し棒の丸い先が、ボタンも反映リングの歯も直接押します（反映プランジャなし）。予約のばねは C 形の鋼の板ばね、リングの戻しはまっすぐな鋼の板ばねです。出力軸とスリーブは円弧三角形の断面でつなぎ（キーなし）、クラッチの爪は印刷の大きな爪 10 枚です。クラッチの後の減速はなく（N2 = 1、仕様どおり）、ドラムが腱を引いて指を曲げます。歯車はすべてモジュール 1.0 です。ドラッグで回転、ホイールで拡大できます。</p>
+  <nav class="tabs" aria-label="ページ"><a href="#" data-tab="main">動きと確認</a><a href="#parts" data-tab="parts">部品と購入品</a></nav>
+</header>
+<main id="mainview">
+  <section>
+    <div class="stage" id="stage"><canvas id="cv"></canvas><div id="tags"></div><div class="hud" id="hud"></div><div class="chk" id="chk"></div><div class="load" id="load">部品を読み込み中…</div></div>
+    <div class="bar"><button id="play" aria-pressed="true">一時停止</button><button id="back" aria-label="1コマ戻す">◀</button><button id="fwd" aria-label="1コマ進める">▶</button>
+      <input type="range" id="scrub" min="0" max="1" value="0" aria-label="時刻"><span class="time" id="time"></span></div>
+    <div class="bar"><span class="lbl">速さ</span><span id="speeds"></span><span class="lbl">表示</span>
+      <button id="cut" aria-pressed="false">モジュールを断面に</button>
+      <button id="pre-finger" aria-pressed="true">機構と指</button><button id="pre-mech" aria-pressed="false">予約・一斉反映の機構だけ</button><button id="pre-all" aria-pressed="false">全部の部品</button>
+      <button id="thin" aria-pressed="false">細い所を赤で（1.5 mm 未満）</button></div>
+    <div class="bar"><span class="lbl">視点</span><span id="views"></span></div>
+  </section>
+  <aside class="side">
+    <h2>部品の表示</h2>
+    <div class="vis" id="vis"></div>
+    <p class="note">最初は予約・一斉反映の機構と、ドラム・腱・指を出しています（動力の歯車は隠しています）。「予約・一斉反映の機構だけ」で指とドラムも隠せます。</p>
+    <h2>各モジュールの状態</h2>
+    <div class="st" id="state"><span class="h">関節</span><span class="h">予約（ボタン）</span><span class="h">ロックピン</span><span class="h">クラッチ</span><span class="h">関節の角度</span></div>
+    <h2>動きの順番（クリックでそこへ）</h2>
+    <ol id="chap"></ol>
+    <h2>案1から変えたこと</h2>
+    <table><thead><tr><th></th><th>案1</th><th>案2</th></tr></thead><tbody id="cmp"></tbody></table>
+    <h2>確かめたこと（CADの実体で）</h2>
+    <p class="note big" id="chksum"></p>
+    <table><thead><tr><th>動く部品：案内</th><th>最大のすきま</th><th>許す値</th><th></th></tr></thead><tbody id="guides"></tbody></table>
+    <h2>腱（ワイヤー）の干渉</h2>
+    <p class="note big" id="tendsum"></p>
+    <table><thead><tr><th>何と何</th><th>いちばん近い所 mm</th><th>許す値</th><th></th></tr></thead><tbody id="tendtab"></tbody></table>
+    <h2>肉厚（印刷する部品 1.5 mm 以上）</h2>
+    <p class="note big" id="thinsum"></p>
+    <table><thead><tr><th>部品</th><th>いちばん薄い所</th><th></th></tr></thead><tbody id="thintab"></tbody></table>
+    <h2>設計の数値</h2>
+    <table><tbody id="design"></tbody></table>
+    <h2>部品と購入品</h2>
+    <p class="note big">印刷する部品と購入品は、<a href="#parts">部品と購入品のページ</a>で1つずつ 3D で見られます（表示と同じ網目を STL で保存できます。STEP は cad/out/ にあります）。</p>
+    <h2>まだ確かめていないこと・代わりに失ったもの</h2>
+    <ul id="caveats"></ul>
+  </aside>
+</main>
+<div id="catalog" class="catpage" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="train.js"></script>
+<script src="catalog.js"></script>
+<script>
+{
+const NAMES = ['ABD', 'MCP', 'PIP', 'DIP'];
+let M, A, renderer, scene, camera, controls, pose, THIN = null, thinOn = false, DV, TT = null, FR = null;
+const G = {}, meshes = {}, tags = [], thinObjs = {}, deform = [];
+let f = 0, playing = true, speed = 1, last = null, cutOn = false, checked = new Set();
+const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+const rad = d => d * Math.PI / 180;
+const f32 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Float32Array(u.buffer); };
+const PARTS_JA = {ring:'反映リング', lock_pin:'ロックピン', button:'ボタン（ラッチ）', slider:'予約スライダ', fork:'シフトフォーク', shifter:'シフタ',
+  sleeve:'クラッチのスリーブ', c_spring:'C形の板ばね（予約）', ring_leaf:'戻しの板ばね（リング）', cup:'ターレット（カップ・筒・十字車）', cam:'カム', rod:'押し棒', plate:'面2の隔壁', case:'モジュールのケース',
+  input:'入力歯車と爪（ピニオンも同じ）', ring_gear:'動力のリングギア', output:'出力軸とドラム', bracket:'ドラムの受け', pulley:'腱のガイド滑車', tendons:'腱', finger:'指',
+  transfer_center:'受け渡しの歯車（中心・34歯）', transfer_lay:'受け渡しの歯車（中間軸・18歯）', layshaft:'動力の中間軸（鋼 φ5）', power_motor:'動力モーター（RS-540）',
+  gearhead:'遊星ギアヘッド（φ36）', writer_motor:'書き込みモーター（Pololu）', rod_spring:'押し棒の戻しの引きばね（購入品）',
+  writer_plate:'書き込みモーターの隔壁', screw:'なべ小ねじ M1.6', coupling:'固定カップリング φ3–φ3', writer_shaft:'中心軸（鋼 φ3）',
+  g1:'G1（36歯）', g2:'G2（12歯）＋ゼネバの駆動車', g2_pin:'G2 の軸（鋼 φ3）', oneway:'ワンウェイクラッチ HF0306'};
+const VGROUPS = [
+  ['反映（リングとロック）', ['ring', 'lock_pin', 'ring_leaf'], 1],
+  ['予約（モジュールの中）', ['button', 'slider', 'c_spring', 'fork', 'shifter', 'sleeve'], 1],
+  ['書き込み係（面2）とターレット', ['cup', 'cam', 'rod', 'rod_spring'], 1],
+  ['案内（固定）', ['plate', 'case'], 1],
+  ['ドラム・腱・指', ['output', 'bracket', 'pulley', 'tendons', 'finger'], 2],
+  ['動力（リングギアと入力歯車）', ['input', 'ring_gear'], 0],
+  ['モーターと動力の経路', ['power_motor', 'gearhead', 'transfer_center', 'transfer_lay', 'layshaft'], 0],
+  ['書き込みモーターと駆動（反映リングも回す）', ['writer_motor', 'writer_plate', 'screw', 'coupling', 'writer_shaft', 'g1', 'g2', 'g2_pin', 'oneway'], 0]];
+const shown = {};
+
+async function load() {
+  const get = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
+  [M, A] = await Promise.all([get('v2/manifest.json'), get('v2/anim.json')]);
+  THIN = await fetch('v2/thin.json').then(r => r.ok ? r.json() : null).catch(() => null);
+  pose = f32(A.pose); DV = f32(A.deform.val);
+  build();
+  const FP = A.finger ? A.finger.parts : [];
+  let n = 0; const total = M.parts.length + FP.length;
+  for (const p of M.parts) {
+    const js = await get(p.file);
+    meshes[p.name] = {pos:f32(js.pos), w:js.w ? f32(js.w) : null};
+    document.getElementById('load').textContent = `部品を読み込み中… ${++n}/${total}`;
+  }
+  const fmesh = {};
+  for (const p of FP) { const js = await get(p.file); fmesh[p.name] = f32(js.pos); document.getElementById('load').textContent = `部品を読み込み中… ${++n}/${total}`; }
+  for (const ins of M.instances) {
+    const [r, g, b, al] = ins.rgba, m = meshes[ins.part];
+    const mat = new THREE.MeshStandardMaterial({color:new THREE.Color(r, g, b), roughness:.55, metalness:.1,
+      transparent:al < 1, opacity:al, depthWrite:al >= .5, side:THREE.DoubleSide, clippingPlanes:[]});
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(m.w ? m.pos.slice() : m.pos, 3)); geo.computeVertexNormals();
+    const grp = new THREE.Group(); grp.add(new THREE.Mesh(geo, mat)); scene.add(grp);
+    grp.userData = {ins, base:mat.color.clone(), mat, part:ins.part};
+    G[ins.name] = grp;
+    if (m.w) { const k = A.deform.names.indexOf(ins.name); if (k >= 0) deform.push({geo, base:m.pos, w:m.w, dir:A.deform.dir[ins.name], k}); }
+    if (ins.group === 'fixed') place(grp, A.fixed[ins.name]);
+    const t = THIN && THIN.parts[ins.part];
+    if (t && t.pts.length) {
+      const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(new Float32Array(t.pts), 3));
+      const pts = new THREE.Points(g2, new THREE.PointsMaterial({color:0xff1a1a, size:0.22, depthTest:false, transparent:true, opacity:.9}));
+      pts.renderOrder = 5; pts.visible = false; grp.add(pts); thinObjs[ins.name] = pts;
+    }
+  }
+  if (A.tendons && window.Tendons) {
+    const tmats = [];
+    TT = Tendons(A.tendons, scene, THREE, m => tmats.push(m));
+    TT.groups.forEach(g => g.userData = {part:'tendons', mats:tmats});
+  }
+  if (A.finger) buildFinger(fmesh);
+  document.getElementById('load').remove();
+  tables(); ui(); setView('whole'); show(0); requestAnimationFrame(loop);
+}
+function place(g, p) { g.position.set(p[0], p[1], p[2]); g.rotation.set(0, 0, rad(p[3])); }
+
+// the finger: its own frame (x along the finger) put on the forearm: finger (x, y, z) -> (y, z, x + dz)
+function buildFinger(fmesh) {
+  const F = A.finger, root = new THREE.Group();
+  root.matrixAutoUpdate = false;
+  root.matrix.makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)).setPosition(0, 0, F.dz);
+  scene.add(root);
+  const bodies = {world:root};
+  for (const b of F.bodies) { const g = new THREE.Group(); root.add(g); bodies[b] = g; }
+  for (const p of F.parts) {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(fmesh[p.name], 3)); geo.computeVertexNormals();
+    const [r, g, b, al] = p.rgba;
+    const mat = new THREE.MeshStandardMaterial({color:new THREE.Color(r, g, b), roughness:.6, transparent:al < 1, opacity:al, side:THREE.DoubleSide});
+    (bodies[p.body] || root).add(new THREE.Mesh(geo, mat));
+  }
+  const off = [0]; for (const c of F.counts) off.push(off[off.length - 1] + c);
+  const smat = new THREE.MeshStandardMaterial({color:0x14237a, roughness:.6});
+  const tubes = []; for (let i = 0; i < F.n_tendons; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), smat); root.add(m); tubes.push(m); }
+  FR = {root, bodies, pose:f32(F.pose), str:f32(F.strands), off, tubes};
+}
+function showFinger(k) {
+  if (!FR) return;
+  const F = A.finger, nb = F.bodies.length;
+  F.bodies.forEach((b, i) => { const o = (k * nb + i) * 7, P = FR.pose, g = FR.bodies[b];
+    g.position.set(P[o], P[o + 1], P[o + 2]); g.quaternion.set(P[o + 4], P[o + 5], P[o + 6], P[o + 3]); });
+  for (let i = 0; i < F.n_tendons; i++) {
+    const c = k * F.n_tendons + i, a = FR.off[c], b = FR.off[c + 1], path = new THREE.CurvePath();
+    for (let j = a; j + 1 < b; j++) { const p = new THREE.Vector3(FR.str[3 * j], FR.str[3 * j + 1], FR.str[3 * j + 2]), q = new THREE.Vector3(FR.str[3 * j + 3], FR.str[3 * j + 4], FR.str[3 * j + 5]);
+      if (p.distanceTo(q) > 1e-6) path.add(new THREE.LineCurve3(p, q)); }
+    const m = FR.tubes[i]; m.geometry.dispose();
+    m.geometry = path.curves.length ? new THREE.TubeGeometry(path, Math.max(8, (b - a) * 2), F.strand_r, 6, false) : new THREE.BufferGeometry();
+  }
+}
+
+function build() {
+  const cv = document.getElementById('cv');
+  renderer = new THREE.WebGLRenderer({canvas:cv, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.localClippingEnabled = true;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(30, 1, 1, 5000); camera.up.set(0, 0, 1);
+  controls = new THREE.OrbitControls(camera, cv);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x666677, 0.95));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.6); dl.position.set(-30, -50, 80); scene.add(dl);
+  tags.push({el:tag('反映リング', 'n'), at:'ring', off:[0, -17, 13]});
+  tags.push({el:tag('リングの歯', 'n'), at:'ring', off:[11, 13, -3], rel:true});
+  tags.push({el:tag('ロックピン', 'y'), at:'lockpin_0', off:[15, 0, 11]});
+  tags.push({el:tag('押し棒', 'w'), at:'rod', off:[9, 0, -4], rel:true});
+  tags.push({el:tag('戻しの板ばね', 'n'), at:'ringleaf', off:[0, 0, 22]});
+  tags.push({el:tag('戻しの引きばね', 'w'), at:'rspring', off:[-3, 0, 9], rel:true});
+  tags.push({el:tag('書き込みモーター（反映リングも回す）', 'w'), at:'wmotor', off:[9, 0, -72]});
+  tags.push({el:tag('カップリング', 'w'), at:'coupling', off:[6, 0, -48]});
+  tags.push({el:tag('G1（36歯）', 'w'), at:'g1', off:[-20, 0, -39]});
+  tags.push({el:tag('G2＋ゼネバの駆動車', 'w'), at:'g2', off:[0, 0, -30]});
+  tags.push({el:tag('ゼネバの十字車（ターレット）', 'w'), at:'cup', off:[-22, 0, -32]});
+  for (let j = 0; j < 4; j++) tags.push({el:tag(NAMES[j], ''), j, at:'case_' + j, off:[0, 0, 44]});
+  resize(); addEventListener('resize', resize);
+}
+function tag(t, c) { const el = document.createElement('div'); el.className = 'tag ' + c; el.textContent = t; document.getElementById('tags').appendChild(el); return el; }
+
+function show(fi) {
+  f = Math.max(0, Math.min(A.n - 1, fi));
+  const k = Math.floor(f), nm = A.movers.length, nd = A.deform.names.length;
+  for (let i = 0; i < nm; i++) { const o = (k * nm + i) * 4; place(G[A.movers[i]], [pose[o], pose[o + 1], pose[o + 2], pose[o + 3]]); }
+  for (const d of deform) {                                        // the leaf springs bend: vertex += weight x deflection x direction
+    const v = DV[k * nd + d.k], P = d.geo.attributes.position.array, B = d.base, W = d.w, [dx, dy, dz] = d.dir;
+    for (let i = 0; i < W.length; i++) { const s = W[i] * v; P[3 * i] = B[3 * i] + s * dx; P[3 * i + 1] = B[3 * i + 1] + s * dy; P[3 * i + 2] = B[3 * i + 2] + s * dz; }
+    d.geo.attributes.position.needsUpdate = true; d.geo.computeVertexNormals(); d.geo.computeBoundingSphere();
+  }
+  const s = A.state[k], prob = A.problems[String(k)];
+  if (TT) TT.update(j => s.q[j] / M.design.joint_per_drum);
+  showFinger(k);
+  for (const g of Object.values(G)) g.userData.mat.color.copy(g.userData.base);
+  if (prob) for (const [a, b] of prob.hits) { G[a] && G[a].userData.mat.color.set(0xd11f1f); G[b] && G[b].userData.mat.color.set(0xd11f1f); }
+  for (let j = 0; j < 4; j++) if (s.active[j]) G['sleeve_' + j].userData.mat.color.set(0x1f9d4c);
+  hud(s, k, prob); state(s);
+  document.getElementById('scrub').value = k;
+  document.getElementById('time').textContent = `${s.t.toFixed(2)} 秒`;
+  document.querySelectorAll('#chap li').forEach(li => li.classList.toggle('cur', +li.dataset.a <= k && k < +li.dataset.b));
+}
+function hud(s, k, prob) {
+  const lock = s.eng > 0.05 ? `ロックピンの先がフォークの溝に ${s.eng.toFixed(2)} mm 入っている（フォーク固定）` : `ロックピンはフォークから ${(-s.eng).toFixed(2)} mm 離れている（フォーク自由）`;
+  const bend = Math.max(...s.c_defl.map(Math.abs));
+  document.getElementById('hud').innerHTML = `<b>${esc(s.text)}</b><span class="num">押し棒の先 ${s.tip.toFixed(2)} mm ／ リング ${s.th.toFixed(2)}° ／ ロックピンの下がり ${s.drop.toFixed(2)} mm ／ C形の板ばねのたわみ 最大 ${bend.toFixed(2)} mm<br>${lock}・動力 ${s.power ? '回っている' : '止まっている'}<br>関節 ${NAMES.map((n, j) => `${n} ${s.q[j].toFixed(0)}°`).join('・')}</span>`;
+  const C = document.getElementById('chk');
+  if (prob) { C.className = 'chk ng'; C.textContent = 'このコマ：問題あり ' + prob.hits.map(h => h.slice(0, 2).join('×')).concat(prob.gaps.map(x => x[0] + ' 浮き ' + x[2])).join(', '); }
+  else if (checked.has(k)) { C.className = 'chk ok'; C.textContent = 'このコマ：重なりなし・案内に接している（CADで確認）'; }
+  else { C.className = 'chk'; C.textContent = 'このコマ：未確認（間のコマ）'; }
+}
+function state(s) {
+  const R = document.getElementById('state');
+  R.querySelectorAll('.row').forEach(e => e.remove());
+  R.insertAdjacentHTML('beforeend', NAMES.map((n, j) => `<span class="row">${n}</span>` +
+    `<span class="row chip ${s.staged[j] ? 'on' : ''} ${s.staged[j] !== s.active[j] ? 'pre' : ''}">${s.staged[j] ? 'ON' : 'OFF'}${s.staged[j] !== s.active[j] ? '（待ち）' : ''}</span>` +
+    `<span class="row chip ${s.eng <= 0.05 ? 'free' : ''}">${s.eng > 0.05 ? 'ロック' : '外れ'}</span>` +
+    `<span class="row chip ${s.active[j] ? 'on' : ''}">${Math.abs(s.fork[j]) > 1e-3 && Math.abs(s.fork[j] + 3.5) > 1e-3 ? '移動中' : (s.active[j] ? 'ON' : 'OFF')}</span>` +
+    `<span class="row ang">${s.q[j].toFixed(0)}°</span>`).join(''));
+}
+function applyVis() {
+  for (const g of Object.values(G)) g.visible = !!shown[g.userData.part];
+  if (TT) TT.groups.forEach(g => g.visible = !!shown.tendons);
+  if (FR) FR.root.visible = !!shown.finger;
+  for (const o of Object.values(thinObjs)) o.visible = thinOn;
+  document.querySelectorAll('#vis input[data-p]').forEach(c => c.checked = !!shown[c.dataset.p]);
+  const match = fn => VGROUPS.every(([, ps, on]) => ps.every(p => !!shown[p] === fn(on)));
+  document.getElementById('pre-mech').setAttribute('aria-pressed', match(on => on === 1));
+  document.getElementById('pre-finger').setAttribute('aria-pressed', match(on => on >= 1));
+  document.getElementById('pre-all').setAttribute('aria-pressed', VGROUPS.every(([, ps]) => ps.every(p => shown[p])));
+}
+const INST_JA = {output:'ドラム（出力軸）', pulley:'ガイド滑車', bracket:'ドラムの受け', case:'ケース', plate:'隔壁', ring:'反映リング', lockpin:'ロックピン',
+  ringgear:'リングギア', pinion:'ピニオン', input:'入力歯車', sleeve:'スリーブ', fork:'フォーク', slider:'予約スライダ', cspring:'C形の板ばね', ringleaf:'戻しの板ばね',
+  shifter:'シフタ', button:'ボタン', cup:'カップ', cam:'カム', rod:'押し棒', tr_center:'受け渡しの歯車', tr_lay:'中間軸の歯車', layshaft:'中間軸',
+  gearhead:'ギアヘッド', pmotor:'動力モーター', wmotor:'書き込みモーター', rspring:'戻しの引きばね', wplate:'書き込みモーターの隔壁', gpin:'G2 のピン', screw_0:'ねじ', screw_1:'ねじ',
+  coupling:'カップリング', wshaft:'中心軸', g1:'G1', g2:'G2・駆動車', oneway_a:'ワンウェイA', oneway_b:'ワンウェイB', oneway_c:'ワンウェイC'};
+function tendonTable(ck) {
+  const T = ck && ck.tendons, el = document.getElementById('tendsum');
+  if (!T) { el.textContent = '確かめていません。'; return; }
+  const r = T.r, nm = w => w.replace(/：(\w+)$/, (m, k) => '：' + (INST_JA[k] || k));
+  const by = {};
+  for (const [src, rows] of [['動き', T.frames], ['可動域', T.range.rows]])
+    for (const x of rows) {
+      const sleeve = x.what.startsWith('かしめ管'), pair = x.what.endsWith('腱どうし');
+      const gap = sleeve ? x.min : x.min - (pair ? 2 * r : r), lim = sleeve ? x.limit : -T.tol;
+      if (!by[x.what] || gap < by[x.what].gap) by[x.what] = {gap, lim, ok:x.ok, src, at:src === '動き' ? `コマ ${x.frame}` : `ドラム ${x.frame}`};
+    }
+  const rows = Object.entries(by).sort((a, b) => (a[1].gap - a[1].lim) - (b[1].gap - b[1].lim));
+  const bad = T.frames_bad + T.range.n_bad;
+  el.innerHTML = `腱は太さ φ${2 * r} の線として、その軸（ドラムの穴の中・巻き付き・滑車・手首の板まで）を、確かめた各コマの部品の実体に当てました。さらに、ほかの部品は止めたまま、ドラムを ${T.range.deg[0]}〜${T.range.deg[1]}°（関節の可動域 ÷ 0.625）まで ${T.range.step}° おきに回して、巻きの長さが変わっても腱が重ならないかを見ました。かしめ管（φ1.8 × 2）も部品に当てています。<b>${bad ? '当たり：' + bad + ' か所' : '当たり：なし'}</b>。下の「すきま」は腱の表面から（0 は接している所：ドラムの巻き付きと滑車は、接するのが正しい形です）。巻きの初めの角度は b ${T.wrap_deg[0]}°・t ${T.wrap_deg[1]}° に変えました（前の 300° のままだと、t の腱はドラムが 60° 以上回ると自分の巻きの上に重なっていた）。`;
+  document.getElementById('tendtab').innerHTML = rows.map(([w, v]) => `<tr><td>${esc(nm(w))}<br><span class="note">${esc(v.at)}</span></td><td class="r">${v.gap.toFixed(3)}</td><td class="r">${v.lim >= 0 ? '≥ ' + v.lim : '≥ ' + v.lim.toFixed(2)}</td><td class="${v.ok ? 'ok' : 'ng'}">${v.ok ? 'OK' : 'NG'}</td></tr>`).join('');
+}
+function preset(kind) { for (const [, ps, on] of VGROUPS) for (const p of ps) shown[p] = kind === 'all' ? true : kind === 'finger' ? on >= 1 : on === 1; applyVis(); }
+function tables() {
+  checked = new Set(A.check_frames);
+  const V = document.getElementById('vis');
+  V.innerHTML = VGROUPS.map(([gl, ps], gi) => `<div class="gh">${esc(gl)}<button data-g="${gi}" data-on="1">出す</button><button data-g="${gi}" data-on="0">隠す</button></div>` +
+    ps.map(p => `<label><input type="checkbox" data-p="${p}">${esc(PARTS_JA[p] || p)}</label>`).join('')).join('');
+  V.querySelectorAll('input[data-p]').forEach(c => c.onchange = () => { shown[c.dataset.p] = c.checked; applyVis(); });
+  V.querySelectorAll('button[data-g]').forEach(b => b.onclick = () => { for (const p of VGROUPS[+b.dataset.g][1]) shown[p] = b.dataset.on === '1'; applyVis(); });
+  const ck = M.check;
+  document.getElementById('chksum').innerHTML = ck ? `全 ${ck.frames_total} コマのうち ${ck.frames_checked} コマ（3コマおきと、ノックの底・反映の前後）で、部品の実体を置いて確かめました（板ばねはそのコマのたわみで曲げた形）。<b>${ck.frames_with_overlap === 0 ? '重なり：なし' : '重なり：' + ck.frames_with_overlap + ' コマ'}</b>。指と腱は案1と同じ部品と経路で、指どうしの確認は cad/build_finger.py が済ませています。` : '確かめていません（--no-check）。';
+  if (ck) document.getElementById('guides').innerHTML = ck.guides.map(g => `<tr><td>${esc(g.what)}</td><td class="r">${g.max_gap.toFixed(3)}</td><td class="r">${g.limit}</td><td class="${g.ok ? 'ok' : 'ng'}">${g.ok ? 'OK' : 'NG'}</td></tr>`).join('');
+  tendonTable(ck);
+  if (THIN) {
+    const P = THIN.parts, ng = Object.entries(P).filter(([, v]) => !v.ok);
+    document.getElementById('thinsum').innerHTML = `印刷する部品 ${Object.keys(P).length} 種のうち、<b>${ng.length ? ng.length + ' 種に細い所が残っています' : 'すべて 1.5 mm 以上です'}</b>。部品を 0.05 mm の立方体に分け、直径 1.5 mm の球が入らない所を探しました（3つの面が出会う角のような 0.1 mm³ 未満の点は除く）。歯車の歯はピッチ円の歯の厚さ（モジュール 1.0 で 1.57 mm）で見ています。板ばね（鋼）と滑車（市販のベアリング）は印刷しないので外しています。` +
+      Object.values(THIN.not_voxelised || {}).map(t => `<br>${esc(t)}`).join('');
+    document.getElementById('thintab').innerHTML = Object.entries(P).map(([k, v]) => `<tr><td>${esc(PARTS_JA[k] || k)}</td><td class="r">${v.ok ? '—' : v.worst.toFixed(2) + ' mm'}</td><td class="${v.ok ? 'ok' : 'ng'}">${v.ok ? 'OK' : '細い'}</td></tr>`).join('');
+  } else document.getElementById('thinsum').textContent = '確かめていません（python -m cad.thickness --v2）。';
+  const d = M.design, cs = d.c_spring, rl = d.return_leaf, rs = d.rod_spring;
+  const rows = [
+    ['ノック', `押し棒の先 ${d.knock_min.toFixed(1)}〜${d.knock_max.toFixed(1)} mm（誤差 ±0.3）。切り替わる ${d.needed} 以上、底 ${d.bottom} 未満：${d.knock_ok ? 'OK' : 'NG'}`],
+    ['反映', `リング ${d.ring_deg.map(x => x.toFixed(1)).join(' / ')}°（誤差 −0.3／なし／+0.3）。ロックピンが下がり切る ${d.drop_deg[1]}° 以上：${d.commit_ok ? 'OK' : 'NG'}。いちばん浅いときのすきま ${d.clear_at_min.toFixed(2)} mm`],
+    ['スリーブの行程', `${d.s_travel} mm。予約スライダは ${d.s_slider} mm（板ばねの予圧の分 ±0.75 多い。ボタンの行程からの比 ${d.ratio.toFixed(2)}）`],
+    ['予約の板ばね', `C形 半径 ${cs.R}、幅 ${cs.w}、厚さ ${cs.t}（SUS301-CSP）、${cs.arc}°。ばね定数 ${cs.k.toFixed(3)} N/mm。フォークを押す力 ${cs.F_start.toFixed(2)} N（反映の始め）→ ${cs.F_end.toFixed(2)} N（終わり）。応力 最大 ${cs.stress_max.toFixed(0)} MPa（はりの計算：曲げとねじり）`],
+    ['ノックの力', `ボタンで約 ${d.knock_force.toFixed(1)} N（板ばねがいちばんたわんだとき、溝の摩擦 0.2 を入れて）。カムのトルクで約 ${(d.knock_force * 2.7 / 1000).toFixed(3)} N·m（書き込みモーターの止まりトルク 0.17 N·m）`],
+    ['戻しの板ばね', `まっすぐ ${rl.L}×${rl.b}×${rl.t}（SUS301-CSP）。リングを戻す力 ${rl.F[0].toFixed(2)}〜${rl.F[1].toFixed(2)} N（トルク ${rl.torque[0].toFixed(1)}〜${rl.torque[1].toFixed(1)} N·mm）。応力 最大 ${rl.stress_max.toFixed(0)} MPa`],
+    ['押し棒の戻し', `引張りコイルばね（SUS304 線径 ${rs.wire}・外径 ${rs.od}、自由長 ${rs.L0}、${rs.k} N/mm、初張力 ${rs.Fi} N）。フックの間 ${rs.L[0].toFixed(1)}〜${rs.L[1].toFixed(1)} mm で、押し棒を戻す力 ${rs.F[0].toFixed(2)}〜${rs.F[1].toFixed(2)} N（書き込みの計算の 0.5 N 以下）。せん断応力 最大 ${rs.tau_max.toFixed(0)} MPa（誤差 +0.3 の突き出しで）`],
+    ['OFF の止まり', `出力で ${d.dog_hold_step_deg}° おき（爪 10 枚）。関節では ${(d.dog_hold_step_deg * d.joint_per_drum).toFixed(1)}° おき`],
+    ['関節', `関節の角度 = ドラムの角度 × ${d.joint_per_drum}（ドラムの半径 5 / 指の滑車の半径 8、N2 = 1）`],
+  ];
+  document.getElementById('design').innerHTML = rows.map(([a, b]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join('');
+  const printed = M.parts.filter(p => !KINDS[p.name]), n2 = printed.reduce((a, p) => a + p.count, 0);
+  const cmp = [
+    ['印刷する部品', '24 種 80 個', `${printed.length} 種 ${n2} 個`],
+    ['鋼のピン', '爪 96 本、遊星 12 本、プランジャ 4 本、スライダ 4 本、腱の滑車の軸 8 本', '腱の滑車の軸 8 本だけ（ピアノ線 φ1。印刷の軸では 1.5 mm 未満になるため）'],
+    ['腱の止め', '—（描いていなかった）', 'ドラムの穴 φ0.9 ×2（巻き終わりから内向きに入り、上のつばの上面へ）とかしめ管'],
+    ['ばね', 'コイルばね（予約 ×8、フォーク ×4、プランジャの戻し ×4、リングの戻し）', '鋼の板ばね：C形 ×4（予約）、まっすぐ ×1（リングの戻し）。押し棒の戻しだけ小さな引張りコイルばね ×1（購入品）'],
+    ['歯車', 'm0.8（83・18歯、受け渡し 42・23歯）、m0.5（12・12・36歯）、面1 m0.833（36・12歯）', 'm1.0 だけ（64歯 と 12歯 ×5、受け渡し 34・18歯。面1 の G2 も同じ12歯）'],
+    ['いちばん薄い所', '0.1 mm（プランジャのピンの穴）', THIN ? (Object.values(THIN.parts).every(v => v.ok) ? '1.5 mm 以上' : '残りあり') : '—'],
+    ['反映', 'プランジャ ×4 がリングの窓を押す', '押し棒の先がリングの歯の斜面を直接押す。歯とリングへの壁は1つのなめらかな塊（押し棒の上で歯を 45° で絞って角の丸い扇形の壁へ、リングとの角に 45° のリブ）'],
+    ['予約スライダ', '厚さ 1.5 の板、窓にばね2本', '厚さ 2.2〜3.7 の板。上で C形の板ばねの根元をはさむ'],
+    ['軸とスリーブ', 'スプライン（幅 1.2 のキー 3 本）', '円弧三角形の断面'],
+    ['押し棒', '3×3 の棒と先のばね・受け（3部品）。戻しばねは作図なし', '6×3.8（ボタンと同じ高さ）、先は半径 3 の半円、角は R1.2（1部品）。内側の端でカムを上下のあごではさみ（上下の止め）、引張りコイルばねで内側へ戻す'],
+    ['クラッチの後', 'N2 = 4（遊星）', 'N2 = 1（減速なし）'],
+  ];
+  document.getElementById('cmp').innerHTML = cmp.map(([a, b, c]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td><td>${esc(c)}</td></tr>`).join('');
+  const cav = [
+    `予約の板ばねは、フォークを押す力が反映の終わりで ${cs.F_end.toFixed(2)} N まで下がります（前のコイルは 1.2 N 以上）。最後の位置はロックピンが溝に入って決めます。関節に荷重がかかったまま OFF → ON にするとスリーブが抜けにくい点は、コイルのときと同じで残っています。`,
+    `ノックの力が約 ${d.knock_force.toFixed(1)} N に増えました（スライダの行程 5.0 mm、溝の傾きが急）。応力 約 ${cs.stress_max.toFixed(0)} MPa の板ばねの寿命（くり返し）は、材料の疲れの値で確かめる必要があります。`,
+    'C形の板ばねの先はフォークの上下の山ではさむだけで、傾きは自由とみて計算しました（はりの計算。実物で測る必要があります）。',
+    `N2 = 1 なので、OFF のときに関節が止まる位置は爪のピッチで決まり、関節では ${(d.dog_hold_step_deg * d.joint_per_drum).toFixed(1)}° おきです（案1の N2 = 4 では細かかった）。`,
+    '押し棒の先のばねをなくすため、ノックの窓（切り替わる 16.0 から底 17.0）を広げました。ハートカムの形はまだ作図していません（仕様のまま）。',
+    'ロックの溝は傾きのない四角です（案1は 30° の傾きで反映の力を下げていた）。反映の力は見積もり直しが要ります。',
+    '押し棒の止めと戻し（2026-12-11）：押し棒の内側の端がカム（厚さ 5）を上下のあご（すきま 0.1）ではさんで上下に止め、カップの切り欠きで左右に止めます。戻しは引張りコイルばね 1本で、カムの上（z 3.0〜6.0）で中心をまたいで、押し棒の水平の舌と反対側のカップの舌を引きます（フックは舌の縦の穴 φ1.2 を通って舌の縁にかかる）。ばねのまわりはすべてロックピン（z 6.4〜9.4、中心から r 7.7 まで入る）の下を回ります（最初に高い柱で作ったら、ロックピンに当たったため）。そのため、書き込み係の中心軸とワンウェイB（HF0306、幅 6）はカムの上面より上に出せません。ワンウェイBはカム（厚さ 5）より 1 mm 長いので、下へ 1 mm 出すことになります（下のあごの内側の端 r 3.6 はワンウェイBの外径 r 3.25 をよけています）。中心軸の軸受は 2つとも下に置く必要があります。カップの舌はカムの上へ約 4 mm 張り出すので、印刷にはサポートが要ります。フックの形は絵で、実物のフックの形と寸法は品を決めてから合わせます。',
+    'モーターと動力の経路（2026-12-10 追加）：動力モーター → 遊星ギアヘッド → 受け渡しの歯車 34/18（m1.0）→ 中間軸 φ5（225°、r 26）→ ピニオン → リングギア。軸方向の位置は前腕の層の並び（config/forearm.yaml）から決めたもので、モーターの止め具・中間軸の軸受・外筒は描いていません。書き込みモーターから先の G1・G2・ゼネバも描きました（下の項）。',
+    '書き込みの駆動（2026-12-12 作図）：書き込みモーター（隔壁の下に M1.6 ×2 でつるす）→ 固定カップリング → 中心軸 φ3。正転：ワンウェイA → G1（36歯）→ G2（12歯、ゼネバの駆動車と一体）→ 十字車（8溝、ターレットと一体）。モーター 1/3 回転で1駅（45°）進み、ターレットは駅の間だけ回って、止まっている間は駆動車の三日月が十字車の凹みにはまって止める。逆転：ワンウェイB → カム → 押し棒（G1 はワンウェイA で空回り、G2 はワンウェイC で逆に回らない＝逆転止め）。反映リングを回すのもこの書き込みモーターです（押し棒の先がリングの歯を押す）。ゼネバは前へだけ回るので、デモの1回目の反映は、ひとつ先の反映の位置（PIP と DIP の間）を使います。',
+    'モジュールのケースは 41 mm（前の案2より +3 mm：C形の板ばねの分）。腱のガイド滑車は玉軸受 681（1×3×1）をそのまま使い、案1より 0.9 mm 外に置いています（軸穴のまわりの 1.5 mm の壁をドラムのつばの外に取るため）。軸受の外輪は平らなので、腱は側板の間（すきま 0.1）で横にずれないようにしています。腱の干渉の確認で、腱の軸が滑車の表面を通っていた（腱が滑車に 0.25 食い込む形だった）ので、滑車を腱の半径の分 0.25 mm 上に置き直しました。',
+    '腱は太さのある線（軸から 0.25 mm）として確かめました。腱が伸びる・たるむ・つばの間で上下にずれる動きは入れていません。穴の中の曲がり（入口のラッパと上へ曲がる所、曲がりの半径は穴の半径 0.45 ほど）で腱が傷まないかは、実物で確かめる必要があります。',
+  ];
+  document.getElementById('caveats').innerHTML = cav.map(t => `<li>${esc(t)}</li>`).join('');
+  const ch = []; A.state.forEach((s, i) => { if (!ch.length || ch[ch.length - 1].text !== s.text) ch.push({text:s.text, a:i}); });
+  ch.forEach((c, i) => c.b = i + 1 < ch.length ? ch[i + 1].a : A.n);
+  document.getElementById('chap').innerHTML = ch.map(c => `<li data-a="${c.a}" data-b="${c.b}">${esc(c.text)}</li>`).join('');
+  document.querySelectorAll('#chap li').forEach(li => li.onclick = () => { setPlay(false); show(+li.dataset.a); });
+}
+const VIEWS = {whole:['機構と指', [150, -260, 150], [0, 0, 70]], finger:['指のアップ', [60, -120, 190], [20, 0, 150]],
+  all:['機構の全体', [60, -100, 85], [0, 0, 8]], ring:['反映リング（下から）', [10, -18, -80], [5, 5, 4]],
+  mod:['MCP の中（断面）', [26, -75, 22], [24, 0, 8], true], spring:['C形の板ばね', [40, -40, 45], [26, 0, 17], true],
+  leaf:['戻しの板ばね（上から）', [0, -25, 70], [0, 0, 16]], lock:['ロックピンとフォーク', [10, -34, 22], [16, 0, 8], true],
+  tooth:['押し棒とリングの歯', [40, -10, 40], [10, 10, 0]], side:['横から', [0, -130, 10], [0, 0, 8]],
+  rodret:['押し棒の止めと戻しばね', [6, -42, 16], [2, 0, 2]],
+  wmotor:['書き込みモーターと反映リング', [120, -150, -20], [0, 0, -38]],
+  geneva:['ゼネバと G1・G2（下から）', [40, 20, -110], [8, 8, -36]],
+  power:['動力とクラッチ', [10, -95, -60], [0, 0, -12]], motor:['モーターと動力の経路', [170, -260, -20], [0, 0, -80]]};
+function setView(v) { const [, p, t, cut] = VIEWS[v]; camera.position.set(...p); controls.target.set(...t); controls.update();
+  setCut(!!cut);
+  if (v === 'power') { for (const q of VGROUPS[5][1]) shown[q] = true; applyVis(); }
+  if (v === 'motor') { for (const g of [5, 6, 7]) for (const q of VGROUPS[g][1]) shown[q] = true; applyVis(); }
+  if (v === 'wmotor' || v === 'geneva') { for (const g of [0, 2, 7]) for (const q of VGROUPS[g][1]) shown[q] = true; applyVis(); }
+  if (v === 'whole' || v === 'finger') { for (const q of VGROUPS[4][1]) shown[q] = true; applyVis(); }
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
+function setCut(on) { cutOn = on; document.getElementById('cut').setAttribute('aria-pressed', on);
+  for (const g of Object.values(G)) { const n = g.userData.ins.name;
+    g.userData.mat.clippingPlanes = on && /_1$|_1_\d$/.test(n) ? [clip] : []; g.userData.mat.needsUpdate = true; } }
+function ui() {
+  const S = document.getElementById('scrub'); S.max = A.n - 1;
+  S.oninput = e => { setPlay(false); show(+e.target.value); };
+  document.getElementById('play').onclick = () => setPlay(!playing);
+  document.getElementById('back').onclick = () => { setPlay(false); show(Math.floor(f) - 1); };
+  document.getElementById('fwd').onclick = () => { setPlay(false); show(Math.floor(f) + 1); };
+  const sp = document.getElementById('speeds');
+  for (const v of [0.25, 0.5, 1]) { const b = document.createElement('button'); b.textContent = v + '×'; b.dataset.s = v;
+    b.onclick = () => { speed = v; sp.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.s === v)); }; sp.appendChild(b); }
+  sp.querySelector('[data-s="1"]').setAttribute('aria-pressed', true);
+  document.getElementById('cut').onclick = () => setCut(!cutOn);
+  document.getElementById('pre-mech').onclick = () => preset('mech');
+  document.getElementById('pre-finger').onclick = () => preset('finger');
+  document.getElementById('pre-all').onclick = () => preset('all');
+  const T = document.getElementById('thin'); T.disabled = !THIN;
+  T.onclick = () => { thinOn = !thinOn; T.setAttribute('aria-pressed', thinOn);
+    for (const g of Object.values(G)) { const m = g.userData.mat, a0 = g.userData.ins.rgba[3];
+      m.opacity = thinOn ? Math.min(a0, .35) : a0; m.transparent = thinOn || a0 < 1; m.depthWrite = !thinOn && a0 >= .5; m.needsUpdate = true; }
+    applyVis(); };
+  const vw = document.getElementById('views');
+  for (const [k, [l]] of Object.entries(VIEWS)) { const b = document.createElement('button'); b.textContent = l; b.dataset.v = k; b.onclick = () => setView(k); vw.appendChild(b); }
+  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === ' ') { e.preventDefault(); setPlay(!playing); }
+    if (e.key === 'ArrowRight') { setPlay(false); show(Math.floor(f) + 1); } if (e.key === 'ArrowLeft') { setPlay(false); show(Math.floor(f) - 1); } });
+  preset('finger');
+  const q = new URLSearchParams(location.search);
+  if (q.has('v') && VIEWS[q.get('v')]) setView(q.get('v'));
+  if (q.has('t')) { setPlay(false); show(Math.round(+q.get('t') * A.fps)); }
+}
+function setPlay(on) { playing = on; const P = document.getElementById('play'); P.textContent = on ? '一時停止' : '再生'; P.setAttribute('aria-pressed', on); }
+function resize() { const s = document.getElementById('stage'); renderer.setSize(s.clientWidth, s.clientHeight, false);
+  camera.aspect = s.clientWidth / s.clientHeight; camera.updateProjectionMatrix(); }
+const v3 = new THREE.Vector3();
+function loop(now) {
+  const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
+  if (playing) { let nf = f + dt * A.fps * speed; if (nf >= A.n - 1) nf = 0; if (Math.floor(nf) !== Math.floor(f)) show(nf); else f = nf; }
+  const s = document.getElementById('stage'), w = s.clientWidth, h = s.clientHeight, st = A.state[Math.floor(f)];
+  for (const t of tags) {
+    const g = G[t.at]; if (!g) continue;
+    if (!g.visible) { t.el.style.display = 'none'; continue; }
+    if (t.rel) { const c = Math.cos(g.rotation.z), sn = Math.sin(g.rotation.z); v3.set(g.position.x + c * t.off[0] - sn * t.off[1], g.position.y + sn * t.off[0] + c * t.off[1], g.position.z + t.off[2]); }
+    else v3.set(g.position.x + t.off[0], g.position.y + t.off[1], g.position.z + t.off[2]);
+    if (t.j !== undefined) { t.el.textContent = `${NAMES[t.j]} 予約${st.staged[t.j] ? 'ON' : 'OFF'}／クラッチ${st.active[t.j] ? 'ON' : 'OFF'}`; t.el.className = 'tag ' + (st.active[t.j] ? 'on' : ''); }
+    v3.project(camera);
+    t.el.style.display = v3.z < 1 ? '' : 'none';
+    t.el.style.left = ((v3.x + 1) / 2 * w) + 'px'; t.el.style.top = ((1 - v3.y) / 2 * h) + 'px';
+  }
+  controls.update(); renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+let CAT = null;
+const KINDS = {c_spring:'steel', ring_leaf:'steel', pulley:'bought', layshaft:'bought', power_motor:'bought', gearhead:'bought', writer_motor:'bought', rod_spring:'bought', screw:'bought', coupling:'bought', writer_shaft:'bought', g2_pin:'bought', oneway:'bought'};
+function route() {
+  const cat = location.hash.startsWith('#parts');
+  document.getElementById('mainview').hidden = cat;
+  document.getElementById('catalog').hidden = !cat;
+  document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-current', (a.dataset.tab === 'parts') === cat ? 'page' : 'false'));
+  if (cat && M && !CAT) {
+    const fin = (A.finger && A.finger.parts) || [];
+    CAT = Catalog({root:document.getElementById('catalog'), thin:THIN && THIN.parts, thinLimit:1.5, bought:M.bought,
+      groups:[{name:'案2の機構（cad/out/v2/）', parts:M.parts.map(p => ({name:p.name, label:PARTS_JA[p.name] || p.name, file:p.file, count:p.count, size:p.size_mm,
+                 note:p.note, kind:KINDS[p.name] || 'print', stl:`stl/v2/${p.name}.stl`}))},
+              {name:'指（cad/out/finger/、案1と同じ）', parts:fin.map(p => ({name:'finger_' + p.name, label:FINGER_JA[p.name] || p.name, file:p.file, count:1,
+                 note:(M.finger_notes && M.finger_notes[p.name]) || '指の部品（cad/build_finger.py）', kind:/pin/.test(p.name) ? 'steel' : 'print', stl:`stl/finger/${p.name}.stl`}))}]});
+  }
+  if (cat) scrollTo(0, 0);
+}
+const FINGER_JA = {palm:'手のひら', yoke:'ヨーク（ABD）', prox:'基節', mid:'中節', dist:'末節', wrist_plate:'手首の板', abd_pin_top:'ABD の軸（上）', abd_pin_bottom:'ABD の軸（下）',
+  mcp_pin:'MCP の軸', pip_pin:'PIP の軸', dip_pin:'DIP の軸'};
+addEventListener('hashchange', route);
+load().then(route).catch(e => { (document.getElementById('load') || document.getElementById('hud')).textContent = '読み込みに失敗しました：' + e; console.error(e); route(); });
+}
+</script>
+</body>
+</html>

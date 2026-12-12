@@ -7,7 +7,7 @@
    "size_mm": [
     31.2,
     31.2,
-    3.3
+    3.6
    ],
    "count": 1
   },
@@ -16,7 +16,7 @@
    "file": "parts/plunger.json",
    "note": "反映プランジャ ×4（PETG）。トンネルで案内。頭とつばが止め（行程 2.7）。耳にピンを圧入",
    "size_mm": [
-    11.0,
+    11.4,
     5.6,
     3.0
    ],
@@ -38,7 +38,7 @@
    "file": "parts/lock_pin.json",
    "note": "ロックピン ×4（PETG か 真ちゅう）。下の足がリングの溝に入る。先は溝と同じ30°のくさび",
    "size_mm": [
-    4.1,
+    5.1,
     1.6,
     2.6
    ],
@@ -51,7 +51,7 @@
    "size_mm": [
     6.0,
     4.8,
-    3.8
+    3.6
    ],
    "count": 4
   },
@@ -193,7 +193,7 @@
    "note": "シフタ ×4。スリーブの溝に入る半円。軸がフォークの窓を通り、上下のばねでフォークにつながる（仕様のフォークのばね。爪が山当たりしてもフォークは止まらない）",
    "size_mm": [
     7.9,
-    14.0,
+    14.6,
     1.2
    ],
    "count": 4
@@ -203,7 +203,7 @@
    "file": "parts/fork.json",
    "note": "シフトフォーク ×4。モジュールの壁に沿う板（シフタの窓）、ロックの台（30°の溝2つ）、予約ばねのつめ",
    "size_mm": [
-    3.8,
+    4.0,
     9.4,
     17.3
    ],
@@ -238,7 +238,7 @@
    "size_mm": [
     55.2,
     55.2,
-    9.7
+    10.4
    ],
    "count": 1
   },
@@ -1397,7 +1397,7 @@
    "pre": 14.6
   },
   "ring_z": [
-   2.3,
+   2.0,
    4.3
   ],
   "lockpin_z": [
@@ -1418,14 +1418,14 @@
   "bottom_mm": 2.6999999999999993,
   "theta_bottom_deg": 13.499999999999996,
   "clearance_at_bottom_minus_tol_mm": 0.1999999999999993,
-  "groove_slope_deg": 46.91943483712381,
+  "groove_slope_deg": 48.79924326319772,
   "window_ratio": 1.3457156314140006,
   "window_angle_deg": 53.38399490275427,
   "ok": true
  },
  "force": {
-  "F_max": 1.642454839392228,
-  "F_square_notch": 17.773885546250003,
+  "F_max": 1.6572665289486108,
+  "F_square_notch": 18.093441170464693,
   "tip_spring": 6.0,
   "pin_push": -0.038900357273814405,
   "mu": 0.3
@@ -1488,7 +1488,7 @@
     "max_gap": 0.0501,
     "limit": 0.07,
     "ok": true,
-    "frame": 362
+    "frame": 360
    },
    {
     "moving": "fork",
@@ -1512,7 +1512,7 @@
     "moving": "shifter",
     "guide": "fork",
     "what": "シフタの軸：フォークの窓",
-    "max_gap": 0.0663,
+    "max_gap": 0.0646,
     "limit": 0.12,
     "ok": true,
     "frame": 0
@@ -1654,5 +1654,275 @@
    }
   ],
   "ok": true
- }
+ },
+ "bought": [
+  {
+   "name": "関節モジュール（×4）と反映リング",
+   "items": [
+    {
+     "name": "平行ピン φ1.5 × 5（ドグクラッチの爪）",
+     "spec": "焼入れ鋼、JIS B 1354 相当。入力側とケース側に各12本 × 4モジュール",
+     "qty": 96,
+     "price_jpy": 10,
+     "link": "https://www.monotaro.com/s/?q=%E5%B9%B3%E8%A1%8C%E3%83%94%E3%83%B3+1.5mm",
+     "link_kind": "検索",
+     "note": "約2 mm を樹脂に圧入。先端は丸め（config/parts.yaml の dog_pin）"
+    },
+    {
+     "name": "平行ピン φ1.5（遊星の軸）",
+     "spec": "長さ約 6.2（キャリアの穴 z 13.2〜19.4）。爪と同じ径",
+     "qty": 12,
+     "price_jpy": 10,
+     "link": "https://www.monotaro.com/s/?q=%E5%B9%B3%E8%A1%8C%E3%83%94%E3%83%B3+1.5mm",
+     "link_kind": "検索",
+     "note": "長さ 6 の品を選ぶ"
+    },
+    {
+     "name": "平行ピン φ1.5 × 5.7（反映プランジャのピン）",
+     "spec": "プランジャの耳に圧入",
+     "qty": 4,
+     "price_jpy": 10,
+     "link": "https://www.monotaro.com/s/?q=%E5%B9%B3%E8%A1%8C%E3%83%94%E3%83%B3+1.5mm",
+     "link_kind": "検索",
+     "note": "規格の長さは 6。0.3 削るか穴を深くする"
+    },
+    {
+     "name": "ピアノ線 φ0.8（予約スライダのピン）",
+     "spec": "SWP-A φ0.8 を長さ約 1.5 に切る",
+     "qty": 4,
+     "price_jpy": 20,
+     "link": "https://www.monotaro.com/s/?q=%E3%83%94%E3%82%A2%E3%83%8E%E7%B7%9A+0.8mm",
+     "link_kind": "検索",
+     "note": ""
+    },
+    {
+     "name": "圧縮コイルばね（予約ばね）",
+     "spec": "予圧 1.2 N。予約スライダのかごとフォークのつめの間に 2本",
+     "qty": 8,
+     "price_jpy": 50,
+     "link": "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+2mm",
+     "link_kind": "検索",
+     "note": "外径・長さは未定（かごの中は約 2 mm 角）。案2ではこれを C 形の板ばね 1枚にした"
+    },
+    {
+     "name": "圧縮コイルばね（フォークのばね）",
+     "spec": "予圧 0.4 N、k 0.2 N/mm。シフタの軸の上下に 2本",
+     "qty": 8,
+     "price_jpy": 50,
+     "link": "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+2mm",
+     "link_kind": "検索",
+     "note": "寸法は未定"
+    },
+    {
+     "name": "圧縮コイルばね（反映プランジャの戻し）",
+     "spec": "予圧 0.3 N、k 0.1 N/mm。つばとトンネルの間",
+     "qty": 4,
+     "price_jpy": 50,
+     "link": "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+3mm",
+     "link_kind": "検索",
+     "note": "寸法は未定"
+    },
+    {
+     "name": "ばね（ラッチのボタンの戻し）",
+     "spec": "OFF で 1.5 N、k 0.4 N/mm",
+     "qty": 4,
+     "price_jpy": 50,
+     "link": "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+3mm",
+     "link_kind": "検索",
+     "note": "ハートカムと一緒に決める（未作図）"
+    },
+    {
+     "name": "ばね（反映リングの戻し）",
+     "spec": "戻しのトルク 2 mN·m。リング上面のつめと隔壁の柱の間",
+     "qty": 1,
+     "price_jpy": 50,
+     "link": "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+2mm",
+     "link_kind": "検索",
+     "note": "案2では板ばね（SUS301-CSP 0.2）"
+    },
+    {
+     "name": "腱（PE 編み糸、ダイニーマ）",
+     "spec": "φ0.5 前後。1関節に 1本（ドラムから指まで片側 約 0.25 m × 2）",
+     "qty": 4,
+     "price_jpy": 100,
+     "link": "https://www.liros.com/catalog/en/dc-35-p3399/",
+     "link_kind": "候補",
+     "note": "φ0.5 ちょうどの品は見つからなかった。LIROS DC 35 は約 0.38 mm。案1ではドラムでの止め方は未作図"
+    }
+   ]
+  },
+  {
+   "name": "書き込み係（案1の押し棒）",
+   "items": [
+    {
+     "name": "圧縮コイルばね（押し棒の先）",
+     "spec": "予圧 6 N、k 2 N/mm、逃げ 0.6 mm",
+     "qty": 1,
+     "price_jpy": 50,
+     "link": "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+3mm",
+     "link_kind": "検索",
+     "note": "寸法は未定"
+    },
+    {
+     "name": "ばね（押し棒の戻し）",
+     "spec": "約 0.5 N（ほぼ一定）",
+     "qty": 1,
+     "price_jpy": 50,
+     "link": "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+3mm",
+     "link_kind": "検索",
+     "note": ""
+    },
+    {
+     "name": "鋼球とばね（カムとターレットの戻り止め）",
+     "spec": "ばねの力 0.8 N",
+     "qty": 1,
+     "price_jpy": 100,
+     "link": "https://www.monotaro.com/s/?q=%E3%83%9C%E3%83%BC%E3%83%AB%E3%83%97%E3%83%A9%E3%83%B3%E3%82%B8%E3%83%A3",
+     "link_kind": "検索",
+     "note": "市販のボールプランジャでもよい。寸法は未定"
+    }
+   ]
+  },
+  {
+   "name": "動力と書き込み（案1・案2で共通）",
+   "items": [
+    {
+     "name": "動力モーター",
+     "spec": "Mabuchi RS-540SH-5045（12 V）",
+     "qty": 1,
+     "price_jpy": 900,
+     "link": "https://www.mikrocontroller.net/attachment/228490/rs_540rhsh.pdf",
+     "link_kind": "データシート",
+     "note": "メーカーの製品ページは見つからなかった"
+    },
+    {
+     "name": "遊星ギアヘッド",
+     "spec": "540 用 φ36、約 1:100",
+     "qty": 1,
+     "price_jpy": 3000,
+     "link": "",
+     "link_kind": "",
+     "note": "型番は未選定"
+    },
+    {
+     "name": "書き込みモーター",
+     "spec": "Pololu #5164（100:1 HP 6V、12 CPR エンコーダ）",
+     "qty": 1,
+     "price_jpy": 4500,
+     "link": "https://www.pololu.com/product/5164",
+     "link_kind": "製品",
+     "note": "エンコーダのケーブル（6ピン JST SH）は別売"
+    },
+    {
+     "name": "ワンウェイクラッチ",
+     "spec": "INA HF0306-KF-R（3 × 6.5 × 6）",
+     "qty": 2,
+     "price_jpy": 900,
+     "link": "https://medias-at.schaeffler.com/en/product/rotary/rolling-and-plain-bearings/roller-clutches/drawn-cup-roller-clutch-without-bearing-arrangement/hf0306-kf-r-l564/p/407359",
+     "link_kind": "製品",
+     "note": "G1 とカムの中"
+    },
+    {
+     "name": "焼入れ軸 φ3",
+     "spec": "SUJ2 焼入れ研削 φ3（書き込み係の中心軸）",
+     "qty": 1,
+     "price_jpy": 300,
+     "link": "https://www.monotaro.com/s/?q=%E7%84%BC%E5%85%A5%E3%82%8C+%E3%82%B7%E3%83%A3%E3%83%95%E3%83%88+3mm",
+     "link_kind": "検索",
+     "note": ""
+    },
+    {
+     "name": "玉軸受 MR63ZZ",
+     "spec": "3 × 6 × 2.5",
+     "qty": 2,
+     "price_jpy": 150,
+     "link": "https://www.monotaro.com/s/?q=MR63ZZ",
+     "link_kind": "検索",
+     "note": "数は推定（書き込み係の図で決める）"
+    }
+   ]
+  },
+  {
+   "name": "センサーと電気",
+   "items": [
+    {
+     "name": "磁気エンコーダ",
+     "spec": "ams AS5600（ドラム軸 ×4、リングのピニオン軸 ×1）",
+     "qty": 5,
+     "price_jpy": 400,
+     "link": "https://www.infineon.com/assets/row/public/documents/24/49/infineon-as5600-datasheet-en.pdf",
+     "link_kind": "データシート",
+     "note": "径方向に着磁した小さな磁石が各1個いる（図には描いていない）"
+    },
+    {
+     "name": "I2C マルチプレクサ",
+     "spec": "TI TCA9548A",
+     "qty": 1,
+     "price_jpy": 400,
+     "link": "https://www.ti.com/product/TCA9548A",
+     "link_kind": "製品",
+     "note": "AS5600 はアドレスが1つのため"
+    },
+    {
+     "name": "ホールスイッチ",
+     "spec": "TI DRV5032 ＋ φ2 磁石（駆動車の1回転の基準）",
+     "qty": 1,
+     "price_jpy": 200,
+     "link": "https://www.ti.com/product/DRV5032",
+     "link_kind": "製品",
+     "note": ""
+    },
+    {
+     "name": "動力モーターのドライバ",
+     "spec": "BTS7960 H ブリッジのモジュール（43 A 級）",
+     "qty": 1,
+     "price_jpy": 1200,
+     "link": "",
+     "link_kind": "",
+     "note": "汎用モジュール。型番は未確定"
+    },
+    {
+     "name": "書き込みモーターのドライバ",
+     "spec": "TI DRV8833（電流制限つきモジュール）",
+     "qty": 1,
+     "price_jpy": 500,
+     "link": "https://www.ti.com/product/DRV8833",
+     "link_kind": "製品",
+     "note": ""
+    },
+    {
+     "name": "マイコン",
+     "spec": "RP2040 のボード（Raspberry Pi Pico など）",
+     "qty": 1,
+     "price_jpy": 800,
+     "link": "https://www.raspberrypi.com/products/raspberry-pi-pico/",
+     "link_kind": "製品",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "name": "指（案1・案2で共通、cad/build_finger.py）",
+   "items": [
+    {
+     "name": "鋼の軸 φ3（ABD の軸、上下）",
+     "spec": "焼入れ軸か平行ピン φ3。長さは手のひらの腕に合わせて切る",
+     "qty": 2,
+     "price_jpy": 100,
+     "link": "https://www.monotaro.com/s/?q=%E5%B9%B3%E8%A1%8C%E3%83%94%E3%83%B3+3mm",
+     "link_kind": "検索",
+     "note": ""
+    },
+    {
+     "name": "鋼のピン φ3.4（MCP・PIP・DIP）",
+     "spec": "MCP と PIP のピンには腱の切り欠き（加工が要る）",
+     "qty": 3,
+     "price_jpy": 100,
+     "link": "https://www.monotaro.com/s/?q=%E5%B9%B3%E8%A1%8C%E3%83%94%E3%83%B3+3mm",
+     "link_kind": "検索",
+     "note": "φ3.4 の平行ピンは一般にない（JIS の呼び径は 3 の次が 4）。φ3 か φ4 に合わせて指の穴を直すか、丸棒から削る"
+    }
+   ]
+  }
+ ]
 }

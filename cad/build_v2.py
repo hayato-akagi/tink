@@ -1,0 +1,1225 @@
+"""Design 2 (案2): printable parts of the preselect / commit mechanism and the module (N2 = 1),
+their motion, and the check that they neither collide nor float.
+
+    python -m cad.build_v2              # parts + animation + check (every 3rd frame and key frames)
+    python -m cad.build_v2 --quick      # every 9th frame
+
+Outputs
+    cad/out/v2/*.step, *.stl                 printable parts (gitignored)
+    viz/web/v2/*.json, manifest.json, anim.json   for viz/web/v2.html
+    results/v2/check.json                    design numbers and the check
+
+Values: config/v2.yaml. Shapes, motion and frames: orf/v2_mech.py. Each mesh is in its own
+local frame; a pose (x, y, z, rz) places it (world = translate . rotate_z . local).
+Local frames: 'module' parts in the module frame, 'radial' parts (rod, button, lock pin) along
++x with x = distance from the forearm axis, the rest in the world frame.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import math
+import multiprocessing as mp
+import pathlib
+import time
+
+import cadquery as cq
+import numpy as np
+from shapely.affinity import rotate as srot, translate as stra
+from shapely.geometry import LineString, Point, Polygon, box as sbox
+from shapely.ops import unary_union
+
+from orf import involute
+from orf.v2_mech import (DEFORM, V2, Timeline, deflections, instance_list, poses, pulley_spots, ring_leaf_root, rot,
+                         strand_z, tendon_anchor, tendon_line, tendon_paths, wire_gaps)
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+OUT = ROOT / "cad" / "out" / "v2"
+WEB = ROOT / "viz" / "web" / "v2"
+RES = ROOT / "results" / "v2"
+
+
+# ---------------------------------------------------------------------- helpers
+def poly(pts, z0, z1):
+    pts = [tuple(map(float, p)) for p in pts]
+    return cq.Workplane("XY").polyline(pts).close().extrude(z1 - z0).translate((0, 0, z0))
+
+
+def box(x0, x1, y0, y1, z0, z1):
+    return cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0).translate(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+
+
+def tube(r0, r1, z0, z1):
+    w = cq.Workplane("XY").circle(r1)
+    if r0 > 0:
+        w = w.circle(r0)
+    return w.extrude(z1 - z0).translate((0, 0, z0))
+
+
+def sector(r0, r1, a0, a1, z0, z1, n=48):
+    t = np.radians(np.linspace(a0, a1, n))
+    pts = np.vstack([np.stack([r1 * np.cos(t), r1 * np.sin(t)], 1), np.stack([r0 * np.cos(t[::-1]), r0 * np.sin(t[::-1])], 1)])
+    return poly(pts, z0, z1)
+
+
+def cyl(x, y, r, z0, z1):
+    return cq.Workplane("XY").center(x, y).circle(r).extrude(z1 - z0).translate((0, 0, z0))
+
+
+def rotz(w, deg):
+    return w.rotate((0, 0, 0), (0, 0, 1), deg)
+
+
+def shp(g, z0, z1):
+    """shapely polygon (or multipolygon) -> extruded solid (holes kept)."""
+    geoms = getattr(g, "geoms", [g])
+    out = None
+    for p in geoms:
+        if p.area < 1e-4:
+            continue
+        w = poly(np.array(p.exterior.coords)[:-1], z0, z1)
+        for h in p.interiors:
+            w = w.cut(poly(np.array(h.coords)[:-1], z0 - 0.1, z1 + 0.1))
+        out = w if out is None else out.union(w)
+    return out
+
+
+def trilobe(r0, e, n=180):
+    t = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    r = r0 + e * np.cos(3 * t)
+    return np.stack([r * np.cos(t), r * np.sin(t)], 1)
+
+
+def dogs(n, r0, r1, deg, phase, z0, z1):
+    w = None
+    for k in range(n):
+        a = phase + 360.0 * k / n
+        s = sector(r0, r1, a - deg / 2, a + deg / 2, z0, z1, 8)
+        w = s if w is None else w.union(s)
+    return w
+
+
+# ---------------------------------------------------------------------- parts
+class Parts:
+    def __init__(self, V: V2):
+        self.V, self.c = V, V.c
+        self.mo = V.mo
+
+    # ---- face 2: writer
+    def cam(self):
+        c = self.c["writer"]["cam"]
+        return poly(self.V.cam_xy[::4], *c["z"]).cut(cyl(0, 0, c["bore"], c["z"][0] - 0.1, c["z"][1] + 0.1))
+
+    def cup(self):
+        """The turret's cup: the rod's slot (down past the fork's lower jaw) and, on the far side, the tab the
+        return spring hooks onto (over the cam, under the lock pins; a 45-degree foot into the rim)."""
+        V, c, rod = self.V, self.c["writer"]["cup"], self.V.rod
+        cam, fk, rs = self.c["writer"]["cam"], rod["fork"], V.rs
+        w = tube(*c["r"], *c["z"])
+        h = rod["width"] / 2 + 0.1
+        z_slot = cam["z"][0] - fk["gap"] - fk["t"] - 0.1
+        w = w.cut(box(c["r"][0] - 0.5, c["r"][1] + 0.5, -h, h, z_slot, c["z"][1] + 0.1))
+        cp, zc = rs["cup_post"], c["z"][1]
+        g = V.rs_geom()
+        z0, z1 = fk["tab_z"]
+        r_hole_out = -g["hole_post"] + rs["hole_d"] / 2
+        r_cam = V.r_base + V.cam.lift + 0.1
+        ro, rf = cp["r_out"], cp["foot_r"]
+        prof = [(cp["r_e"], z0), (r_hole_out, z0), (r_hole_out, zc), (r_cam, zc), (r_cam, zc - 0.1), (rf, zc - 0.1),
+                (rf, zc + 0.7), (ro, zc + 0.7 + rf - ro), (ro, z1), (cp["r_e"], z1)]
+        hw = cp["width"] / 2
+        pg = Polygon([(-x, z) for x, z in prof]).buffer(-0.4, quad_segs=8).buffer(0.4, quad_segs=8).simplify(0.005)
+        post = cq.Workplane("XZ", origin=(0, hw, 0)).polyline([tuple(q) for q in np.array(pg.exterior.coords)[:-1]]).close().extrude(2 * hw)
+        post = post.cut(cyl(g["hole_post"], 0, rs["hole_d"] / 2, z0 - 0.2, z1 + 0.2))
+        w = w.union(rotz(post, cp["deg"] - 180.0))
+        ge = self.c["writer_drive"]["geneva"]                          # the tube goes down to the Geneva star: one part (the turret)
+        w = w.union(tube(*c["r"], ge["z"][1] - 0.01, c["z"][0] + 0.01))
+        return w.union(shp(self.star2d(), *ge["z"]))
+
+    # ---- face 1: the writer's drive (motor -> coupling -> shaft -> G1 / G2 -> Geneva)
+    def star2d(self):
+        """Geneva star (8 slots) in the turret's frame: concave arcs at 0, 45, ... deg (one faces the driver at 45 deg
+        when the turret is at a module or a station), slots between them."""
+        g, ge = self.V.gen, self.c["writer_drive"]["geneva"]
+        S = Point(0, 0).buffer(g.b, 256)
+        for k in range(g.n):
+            s_ = math.pi / g.n + 2 * math.pi * k / g.n
+            sl = sbox(g.slot_inner, -g.w_slot / 2, g.b + 2, g.w_slot / 2).union(Point(g.slot_inner, 0).buffer(g.w_slot / 2, 64))
+            S = S.difference(srot(sl, s_, origin=(0, 0), use_radians=True))
+            c_ = 2 * math.pi * k / g.n
+            S = S.difference(Point(g.C * math.cos(c_), g.C * math.sin(c_)).buffer(g.R_concave, 256))
+        S = S.difference(Point(0, 0).buffer(ge["bore"], 64))
+        return S.buffer(-0.76, quad_segs=8).buffer(0.76, quad_segs=8)                # the horns' tips: nothing under 1.5 mm
+
+    def lock2d(self):
+        """The driver's lock crescent in the driver's frame with the pin along +x: the lock disc minus everything
+        the star sweeps while it turns (plus the clearance); rounded so that nothing is under 1.5 mm."""
+        g, ge = self.V.gen, self.c["writer_drive"]["geneva"]
+        S0 = self.star2d()
+        cut = []
+        for t in np.linspace(-g.half_window - 0.02, g.half_window + 0.02, 241):
+            psi = float(g.star_angle(t))
+            Sg = srot(S0, psi, origin=(0, 0), use_radians=True)                  # Geneva frame: star at the origin, driver at (C, 0)
+            Sd = srot(stra(Sg, -g.C, 0), -(math.pi - t), origin=(0, 0), use_radians=True)   # driver frame: the pin along +x
+            cut.append(Sd)
+        cut = unary_union(cut).buffer(ge["lock_clear"], quad_segs=8)
+        L = Point(0, 0).buffer(ge["r_lock"], 256).difference(cut)
+        L = L.buffer(-0.75, quad_segs=8).buffer(0.75, quad_segs=8)
+        if hasattr(L, "geoms"):
+            L = max(L.geoms, key=lambda q: q.area)
+        return L
+
+    def writer_plate(self):
+        """The writer motor's bulkhead (to the outer tube): the motor hangs under it on two M1.6 screws (heads in
+        counterbores), the layshaft runs in it, and a post carries G2's steel pin."""
+        V, wd, pw = self.V, self.c["writer_drive"], self.c["power"]
+        p = wd["plate"]
+        z0, z1 = p["z"]
+        w = tube(p["shaft_hole_r"], p["r"], z0, z1)
+        sx = pw["writer_motor"]["screws_x"]
+        for x in (sx, -sx):
+            w = w.cut(cyl(x, 0, p["screw_hole_r"], z0 - 0.1, z1 + 0.1)).cut(cyl(x, 0, p["cbore"]["r"], z1 - p["cbore"]["depth"], z1 + 0.1))
+        ls = pw["layshaft"]
+        pa = math.radians(V.pin_ang)
+        w = w.cut(cyl(V.Rm * math.cos(pa), V.Rm * math.sin(pa), ls["d"] / 2 + p["lay_clear"], z0 - 0.1, z1 + 0.1))
+        gx, gy = V.g2_xy
+        w = w.union(cyl(gx, gy, wd["tower"]["r"], z1 - 0.01, wd["tower"]["z_top"]))
+        return w.cut(cyl(gx, gy, wd["pin"]["d"] / 2, wd["pin"]["z"][0], wd["tower"]["z_top"] + 0.1))
+
+    def screw(self):
+        sc, p = self.c["writer_drive"]["screw"], self.c["writer_drive"]["plate"]
+        zh = p["z"][1] - p["cbore"]["depth"]                          # the head sits on the counterbore's floor
+        w = tube(0, sc["head_d"] / 2, zh, zh + sc["head_h"]).faces(">Z").edges().fillet(0.3)
+        w = w.cut(box(-0.2, 0.2, -sc["head_d"], sc["head_d"], zh + sc["head_h"] - 0.4, zh + sc["head_h"] + 0.1))
+        return w.union(tube(0, sc["d"] / 2 - 0.05, zh - sc["L"], zh + 0.01))
+
+    def coupling(self):
+        cp, wm = self.c["writer_drive"]["coupling"], self.c["power"]["writer_motor"]
+        z0, z1 = cp["z0"], cp["z0"] + cp["L"]
+        w = tube(wm["shaft"]["d"] / 2 + cp["bore_clear"], cp["d"] / 2, z0, z1).faces(">Z or <Z").edges().chamfer(0.3)
+        for zc in (z0 + cp["L"] * 0.25, z0 + cp["L"] * 0.75):         # the set screws (M2)
+            w = w.cut(cq.Workplane("YZ").center(0, zc).circle(cp["set_d"] / 2).extrude(cp["d"]))
+        return w
+
+    def writer_shaft(self):
+        s = self.c["writer_drive"]["shaft"]
+        return tube(0, s["d"] / 2, *s["z"]).faces(">Z or <Z").chamfer(0.2)
+
+    def g2_pin(self):
+        gx, gy = self.V.g2_xy
+        pn = self.c["writer_drive"]["pin"]
+        return cyl(gx, gy, pn["d"] / 2, *pn["z"]).faces(">Z or <Z").chamfer(0.2)
+
+    def oneway(self):
+        o = self.c["writer_drive"]["oneway"]
+        return tube(o["d_in"] / 2 + o["clear"], o["d_out"] / 2 - o["clear"], 0.0, o["L"])
+
+    def g1(self):
+        V, wd = self.V, self.c["writer_drive"]
+        g, o = wd["g1"], wd["oneway"]
+        w = poly(involute.external(V.z_g1, V.m, V.alpha, V.bl, 0.0, n_flank=8), *g["face"])
+        w = w.union(tube(0, g["hub"]["r"], *g["hub"]["z"]))
+        h0 = g["hub"]["z"][0]
+        w = w.cut(tube(0, o["d_out"] / 2, h0 - 0.1, h0 + o["L"]))            # one-way A, from below
+        return w.cut(tube(0, wd["shaft"]["d"] / 2 + 0.1, h0, g["hub"]["z"][1] + 0.1))
+
+    def g2(self):
+        """G2 (12 teeth, the input gears' tooth form) + arm + lock crescent + driving pin: one part, in its own
+        frame (centre at the origin; the pose puts it at 45 deg, r 24). One-way C from below, on the steel pin."""
+        V, wd = self.V, self.c["writer_drive"]
+        g, o, ge = wd["g2"], wd["oneway"], wd["geneva"]
+        w = poly(involute.external(V.z_s, V.m, V.alpha, V.bl, 0.0, n_flank=8), *g["face"])
+        w = w.union(tube(0, g["arm"]["r"], *g["arm"]["z"]))
+        lk = shp(self.lock2d(), g["arm"]["z"][1] - 0.01, ge["z"][1])
+        pin = cyl(V.gen.a, 0, ge["pin_d"] / 2, g["arm"]["z"][1] - 0.01, ge["z"][1]).faces(">Z").edges().fillet(0.4)
+        w = w.union(rotz(lk.union(pin), V.pin_loc))
+        f0 = g["face"][0]
+        w = w.cut(tube(0, o["d_out"] / 2, f0 - 0.1, f0 + o["L"]))                 # one-way C, from below
+        return w.cut(tube(0, wd["pin"]["d"] / 2 + 0.1, f0, wd["pin"]["z"][1] + 0.3))
+
+    def rod(self):
+        """One rigid part: flat end on the cam, round nose (radius 3), every outline edge rounded. The inner
+        end forks round the cam (a jaw 0.1 over its top face and one 0.1 under its bottom face: the rod's
+        up/down stop) and carries the horizontal tab the return spring hooks onto (a vertical hole). Printed
+        on its side (the fork's outline on the bed)."""
+        V, r = self.V, self.V.rod
+        fk, rs, cam = r["fork"], V.rs, self.c["writer"]["cam"]
+        h, nr = r["width"] / 2, r["nose_r"]
+        uc = V.tip_rest - nr
+        z0, z1 = r["z"]
+        w = (cq.Workplane("XY").moveTo(V.r_base, -h).lineTo(uc, -h).threePointArc((V.tip_rest, 0), (uc, h))
+             .lineTo(V.r_base, h).close().extrude(z1 - z0).translate((0, 0, z0)))
+        w = w.faces(">Z").edges().fillet(r["edge_r"]).faces("<Z").edges().fillet(r["edge_r"])
+        xb, t, g = V.r_base, fk["t"], fk["gap"]
+        ct, cb = cam["z"][1] + g, cam["z"][0] - g                         # under the upper jaw, over the lower one
+        xo = xb + t
+        lower = [(fk["lower_x"], cb - t), (xo, cb - t), (xo, 0.0), (xb, 0.0), (xb, cb), (fk["lower_x"], cb)]
+        g = V.rs_geom()
+        tz0, tz1 = fk["tab_z"]
+        xj = g["hole_rod"] + V.rs["hole_d"] / 2                            # the upper jaw starts past the hole
+        upper = [(xj, ct), (xb, ct), (xb, 0.0), (xo, 0.0), (xo, ct), (xb, ct + t), (xb, tz1), (fk["tab_x"], tz1),
+                 (fk["tab_x"], tz0), (xj, tz0)]
+        for prof in (lower, upper):                                        # outer corners R0.5 (the ends in the rod are inside it)
+            pg = Polygon(prof).buffer(-0.5, quad_segs=8).buffer(0.5, quad_segs=8).simplify(0.005)
+            f = cq.Workplane("XZ", origin=(0, h, 0)).polyline([tuple(q) for q in np.array(pg.exterior.coords)[:-1]]).close().extrude(2 * h)
+            w = w.union(f)
+        return w.cut(cyl(g["hole_rod"], 0, rs["hole_d"] / 2, tz0 - 0.2, tz1 + 0.2))
+
+    def _rs_pieces(self, defl=0.0):
+        """Rod return spring as wire centre lines (cup frame, x along the rod): [(points (n, 3), weight per point)].
+        Weight 0 moves with the cup's post, 1 with the rod; the body in between stretches."""
+        V, rs = self.V, self.V.rs
+        g = V.rs_geom()
+        R, z = g["R"], g["z"]
+        b0, b1 = g["body"]
+        out = []
+        for cx, wv, sg in ((g["cx_post"], 0.0, 1.0), (g["cx_rod"], 1.0, -1.0)):
+            a = np.linspace(0, 2 * math.pi, 49)
+            loop = np.c_[cx + sg * R * np.cos(a), np.zeros_like(a), z + R * np.sin(a)]     # starts at the side toward the body
+            end = b0 if wv == 0.0 else b1
+            lead = np.array([[cx + sg * R, 0, z], [end, 0, z]])
+            out.append((loop, np.full(len(loop), wv)))
+            out.append((lead, np.full(len(lead), wv)))
+        rr = rs["od"] / 2 - rs["wire_d"] / 2
+        n_turn = 11
+        u = np.linspace(0, 1, n_turn * 24 + 1)
+        a = 2 * math.pi * n_turn * u
+        hel = np.c_[b0 + (b1 - b0) * u, rr * np.sin(a), z + rr * np.cos(a)]
+        hel = np.r_[[[b0, 0, z]], hel, [[b1, 0, z]]]
+        out.append((hel, np.r_[0.0, u, 1.0]))
+        if defl:
+            out = [(p + np.outer(w, [defl, 0, 0]), w) for p, w in out]
+        return out
+
+    def rod_spring(self, defl=0.0):
+        """Solid for the CAD file and the check: the hook loops and leads as wire, the body as its envelope (a rod of the coil's OD)."""
+        V, rs = self.V, self.V.rs
+        g = V.rs_geom()
+        rw = rs["wire_d"] / 2
+        b0, b1 = g["body"][0], g["body"][1] + defl
+        sol = [cq.Solid.makeCylinder(rs["od"] / 2, b1 - b0, cq.Vector(b0, 0, g["z"]), cq.Vector(1, 0, 0))]
+        for cx in (g["cx_post"], g["cx_rod"] + defl):
+            sol.append(cq.Solid.makeTorus(g["R"], rw, cq.Vector(cx, 0, g["z"]), cq.Vector(0, 1, 0)))
+        for (p, _w) in self._rs_pieces(defl)[1:4:2]:
+            for q0, q1 in zip(p[:-1], p[1:]):
+                d = cq.Vector(*(q1 - q0))
+                if d.Length > 1e-6:
+                    sol.append(cq.Solid.makeCylinder(rw, d.Length, cq.Vector(*q0), d.normalized()))
+        return cq.Workplane().add(cq.Compound.makeCompound(sol))
+
+    def rod_spring_mesh(self, sides=8):
+        """Triangle mesh of the wire (a tube round each centre line) and each vertex's weight."""
+        rw = self.V.rs["wire_d"] / 2 * 1.25                                   # drawn a little thicker (0.25) to be seen
+        tri, wt = [], []
+        for p, w in self._rs_pieces():
+            t = np.gradient(p, axis=0)
+            t /= np.linalg.norm(t, axis=1)[:, None]
+            ref = np.where(np.abs(t[:, 1:2]) < 0.9, [[0, 1, 0]], [[1, 0, 0]])
+            n1 = np.cross(t, ref); n1 /= np.linalg.norm(n1, axis=1)[:, None]
+            n2 = np.cross(t, n1)
+            ang = np.linspace(0, 2 * math.pi, sides + 1)[:-1]
+            ring = p[:, None, :] + rw * (np.cos(ang)[None, :, None] * n1[:, None, :] + np.sin(ang)[None, :, None] * n2[:, None, :])
+            for i in range(len(p) - 1):
+                for k in range(sides):
+                    k1 = (k + 1) % sides
+                    a, b, c, d = ring[i, k], ring[i + 1, k], ring[i + 1, k1], ring[i, k1]
+                    tri += [[a, b, c], [a, c, d]]
+                    wt += [[w[i], w[i + 1], w[i + 1]], [w[i], w[i + 1], w[i]]]
+        return np.array(tri, float), np.array(wt, float)
+
+    # ---- commit ring and its frame
+    def ring(self):
+        V, cm = self.V, self.V.cm
+        rg = cm["ring"]
+        z0, z1 = rg["z"]
+        w = tube(*rg["r"], z0, z1)
+        # groove in the bottom face under each lock pin's peg
+        gr = cm["groove"]
+        ths = np.linspace(-0.6, V.theta(V.d_max()) + 0.6, 90)
+        for a in V.angs:
+            path = np.array([rot(a - t) @ np.array([V.R_lock - V.drop(t), 0.0]) for t in ths])
+            g = LineString(path).buffer(gr["width"] / 2, quad_segs=12)
+            w = w.cut(shp(g, z0 - 0.1, z0 + gr["depth"]))
+        # teeth and their posts
+        for s in V.st_angs:
+            w = w.union(rotz(self.tooth(), s))
+        # the pin the return leaf pushes (up through the plate's slot)
+        pn = cm["return_leaf"]["pin"]
+        a = math.radians(pn["deg"])
+        w = w.union(cyl(pn["r"] * math.cos(a), pn["r"] * math.sin(a), pn["d"] / 2, z1 - 0.01, pn["z_top"]))
+        return w
+
+    def tooth(self):
+        """The tooth the rod's nose pushes (station at angle 0) and its web to the ring, as one smooth body
+        (a union, so no thin wedge): the face (the block minus the rod's path at every travel, taken into
+        the ring's frame; no sliver under 1.6) up to the rod's top, then the same outline drawn in at 45
+        degrees, merging into the web (a rounded sector up to the ring), and a 45-degree rib into the ring.
+        Printed with the ring on the bed, nothing overhangs."""
+        V, cm = self.V, self.V.cm
+        tt, wb = cm["tooth"], cm["web"]
+        r0, r1 = tt["r"]
+        v0, v1 = tt["v"]
+        zb, zr, zt = tt["z"][0], V.rod["z"][1] + 0.05, wb["z"][1]
+        blk = Polygon([(r0, v0), (r1, v0), (r1, v1), (r0, v1)])
+        ann = Polygon(np.vstack([[(r1 * math.cos(a), r1 * math.sin(a)) for a in np.linspace(-0.3, 0.8, 60)],
+                                 [(r0 * math.cos(a), r0 * math.sin(a)) for a in np.linspace(0.8, -0.3, 60)]]))
+        blk = blk.intersection(ann)
+        sweep = [Polygon(V.rod_outline(d, inflate=tt["gap"], m=72) @ rot(-V.theta(d)).T).buffer(0)
+                 for d in np.linspace(-0.2, V.d_max() + 0.2, 480)]
+        cut = unary_union([unary_union([a, b]).convex_hull for a, b in zip(sweep[:-1], sweep[1:])])
+        face = blk.difference(cut).buffer(-0.8).buffer(0.8)
+        if face.geom_type != "Polygon":
+            face = max(face.geoms, key=lambda g: g.area)
+        face = face.simplify(0.01)
+        pts = [tuple(p) for p in np.array(face.exterior.coords)[:-1]]
+        w = cq.Workplane("XY").workplane(offset=zb).polyline(pts).close().extrude(zr - zb)
+        w = w.union(cq.Workplane("XY").workplane(offset=zr - 0.01).polyline(pts).close().extrude(wb["z_full"] - zr, taper=45))
+        # the web: a sector with rounded corners, from the rod's top into the ring
+        ro = wb["r"][1] - 0.05                                              # just inside the ring's rim (no shared face)
+        t = np.radians(np.linspace(wb["deg"][0], wb["deg"][1], 64))
+        sec = Polygon(np.vstack([np.stack([ro * np.cos(t), ro * np.sin(t)], 1),
+                                 np.stack([wb["r"][0] * np.cos(t[::-1]), wb["r"][0] * np.sin(t[::-1])], 1)]))
+        sec = sec.buffer(-0.8, quad_segs=12).buffer(0.8, quad_segs=12).simplify(0.01)
+        web = shp(sec, zr, zt + 0.1)
+        cp = self.c["writer"]["cup"]                                        # clear the turret's cup (r to 11.5, z to 2.6): a 45-degree inner chamfer
+        ri, zc = cp["r"][1] + wb["cup_gap"], cp["z"][1] + wb["cup_gap"] / 2
+        cone = cq.Workplane("XZ").polyline([(0, zr - 1), (ri, zr - 1), (ri, zc), (wb["r"][0] - 0.3, zc + ri - wb["r"][0] + 0.3),
+                                            (0, zc + ri - wb["r"][0] + 0.3)]).close().revolve(360, (0, 0, 0), (0, 1, 0))
+        w = w.union(web.cut(cone))
+        # the rib under the ring: 45 degrees from the web's inner face to r rib_r
+        h = wb["r"][0] - wb["rib_r"]
+        rib = cq.Workplane("XZ").polyline([(wb["r"][0] + 0.5, zt - h), (wb["r"][0] + 0.5, zt + 0.1), (wb["rib_r"], zt + 0.1),
+                                           (wb["r"][0], zt - h)]).close().revolve(360, (0, 0, 0), (0, 1, 0))
+        w = w.union(rib.intersect(shp(sec.buffer(3).intersection(Polygon(np.vstack([[0, 0], np.stack([30 * np.cos(t), 30 * np.sin(t)], 1)]))).buffer(-0.8, quad_segs=12).buffer(0.8, quad_segs=12), zt - h - 0.1, zt + 0.2)))
+        return w
+
+    def plate(self):
+        V, p, cm = self.V, self.c["plate"], self.V.cm
+        z0, z1 = p["z"]
+        w = tube(p["r"][0], p["r"][1], z0, z1)
+        sp = p["spigot"]
+        w = w.union(tube(sp["r"][0], sp["r"][1], sp["z_bottom"], z0 + 0.01))
+        hk = cm["hooks"]
+        for a in V.angs:
+            ah = a + hk["deg_from_module"]
+            ha = math.degrees(hk["width"] / 2 / hk["r"][0])
+            w = w.union(sector(hk["r"][0], hk["r"][1], ah - ha, ah + ha, hk["lip_z"][0], z1, 8))
+            w = w.union(sector(p["r"][1] - 0.5, hk["r"][0] + 0.01, ah - ha, ah + ha, z0, z1, 8))     # plate -> hook
+            w = w.union(sector(hk["lip_r"], hk["r"][1], ah - ha, ah + ha, *hk["lip_z"], 8))
+        arm = p["arm"]
+        for s in V.st_angs:
+            w = w.union(rotz(box(p["r"][1] - 0.5, arm["r_outer"], -arm["width"] / 2, arm["width"] / 2, z0, z1)
+                             .intersect(tube(0, arm["r_outer"], z0 - 1, z1 + 1)), s))
+        # slot for the ring's pin: its theta = 0 end is the ring's stop (the leaf pushes the pin onto it)
+        rl = cm["return_leaf"]
+        pn = rl["pin"]
+        r, rr = pn["r"], pn["d"] / 2 + rl["slot_clear"]
+        a0 = math.radians(pn["deg"]) - (rl["slot_clear"] - rl["stop_gap"]) / r
+        a1 = math.radians(pn["deg"] + V.theta(V.d_max()) + 1.5)
+        arc = LineString([(r * math.cos(t), r * math.sin(t)) for t in np.linspace(a0, a1, 40)]).buffer(rr, quad_segs=12)
+        w = w.cut(shp(arc, z0 - 0.1, z1 + 0.1))
+        # the leaf's root clamp (one with the plate): two jaws and a bridge over the leaf
+        cl = rl["clamp"]
+        yc, h = V.rl_free, rl["t"] / 2 + rl["gap"]
+        zl0, zl1 = rl["z0"], rl["z0"] + rl["b"]
+        blk = box(cl["x"][0], cl["x"][1], yc - h - cl["t"], yc + h + cl["t"], z1 - 0.01, zl1 + 0.05 + 1.5)
+        blk = blk.cut(box(cl["x"][0] - 0.1, cl["x"][1] + 0.1, yc - h, yc + h, zl0 - 0.05, zl1 + 0.05))
+        x, y, _z, a = ring_leaf_root(V)
+        w = w.union(rotz(blk, a).translate((x, y, 0)))
+        return w
+
+    def lock_pin(self):
+        """Radial frame, locked. Body 3 x 3, peg (d 3) up into the ring's groove, blade 1.6 high into the fork."""
+        V, lp = self.V, self.V.lp
+        z0, z1 = lp["z"]
+        bl = lp["blade"]
+        tip = lp["tip_locked"]
+        x_in = V.R_lock - lp["inner_from_peg"]
+        a = lp["size"] / 2
+        body = box(x_in, tip - bl["length"], -a, a, z0, z1).edges("|X").fillet(0.5)
+        zc = (z0 + z1) / 2
+        blade = box(tip - bl["length"] - 0.5, tip, -bl["width"] / 2, bl["width"] / 2, zc - bl["height"] / 2, zc + bl["height"] / 2)
+        peg = cyl(V.R_lock, 0, lp["peg"]["d"] / 2, z1 - 0.01, lp["peg"]["z"][1])
+        return body.union(blade).union(peg)
+
+    # ---- module
+    def case(self):
+        mo, V = self.mo, self.V
+        c = mo["case"]
+        w = tube(*c["r"], *c["z"])
+        cd = mo["case_disc"]
+        disc = tube(*cd["r"], *cd["z"])
+        fr = mo["fork_rail"]
+        disc = disc.cut(sector(fr["r"][0] - 0.1, cd["r"][1] + 0.1, *fr["cut_deg"], cd["z"][0] - 0.1, cd["z"][1] + 0.1))
+        dg = mo["dogs"]
+        disc = disc.union(dogs(dg["n"], dg["r"][0], dg["r"][1], dg["tooth_deg"], 0.0, cd["z"][0] - dg["height"], cd["z"][0] + 0.01))
+        w = w.union(disc)
+        L = self.c["latch"]
+        hb, hz = L["width"] / 2 + 0.1, L["height"] / 2 + 0.1
+        w = w.cut(box(-c["r"][1] - 0.5, -c["r"][0] + 0.5, -hb, hb, -hz, hz))
+        lp = self.c["lock_pin"]
+        nz = mo["nose"]
+        w = w.cut(box(-c["r"][1] - 0.5, -c["r"][0] + 0.5, -nz["y_wall"][0], nz["y_wall"][0], lp["z"][0] - 0.1, lp["z"][1] + 0.1))
+        # the lock pin's guide on the outside of the case (toward the forearm axis)
+        x0, x1 = nz["x"]
+        for sg in (1, -1):
+            y0, y1 = sorted((sg * nz["y_wall"][0], sg * nz["y_wall"][1]))
+            w = w.union(box(x0, x1, y0, y1, nz["floor_z"][0], nz["top_z"]).intersect(tube(0, c["r"][1] + 4, -30, 30)))
+        w = w.union(box(x0, x1, -nz["y_wall"][1], nz["y_wall"][1], *nz["floor_z"]))
+        return w
+
+    def _gear(self, z0, z1):
+        V = self.V
+        return poly(involute.external(V.z_s, V.m, V.alpha, V.bl, 0.0, n_flank=8), z0, z1)
+
+    def input(self):
+        """Input gear (12 teeth, m 1) + shaft + the input dog disc with its 10 teeth: one part.
+        The same part is the power pinion."""
+        V, mo = self.V, self.mo
+        f = self.c["gears"]["small_face"]
+        idc = mo["input_disc"]
+        w = self._gear(*f).union(tube(0, idc["shaft_r"], f[1] - 0.01, idc["z"][0] + 0.01))
+        w = w.union(tube(idc["r"][0], idc["r"][1], *idc["z"]))
+        dg = mo["dogs"]
+        w = w.union(dogs(dg["n"], dg["r"][0], dg["r"][1], dg["tooth_deg"], V.dog_in_phase, idc["z"][1] - 0.01, idc["z"][1] + dg["height"]))
+        ls = self.c["power"]["layshaft"]                               # the layshaft's hole (the pinion); the input gears keep it empty
+        return w.cut(tube(0, ls["d"] / 2 + ls["bore_clear"], f[0] - 0.1, ls["z"][1]))
+
+    # ---- the power train (motor, gearhead, transfer gears, layshaft) and the writer motor
+    def _transfer(self, z, phase_deg, bore_r, hub=None):
+        V, t = self.V, self.c["power"]["transfer"]
+        w = poly(involute.external(z, V.m, V.alpha, V.bl, math.radians(phase_deg), n_flank=8), *t["z"])
+        if hub:
+            w = w.union(tube(0, hub["r"], *hub["z"]))
+        return w.cut(tube(0, bore_r, t["z"][0] - 0.1, t["z"][1] + 2))
+
+    def transfer_center(self):
+        pw = self.c["power"]
+        return self._transfer(pw["transfer"]["z_center"], 0.0, pw["gearhead"]["shaft"]["d"] / 2 + 0.05, pw["transfer"]["hub"])
+
+    def transfer_lay(self):
+        pw = self.c["power"]
+        return self._transfer(pw["transfer"]["z_lay"], 0.0, pw["layshaft"]["d"] / 2 + pw["layshaft"]["bore_clear"])
+
+    def layshaft(self):
+        ls = self.c["power"]["layshaft"]
+        return tube(0, ls["d"] / 2, *ls["z"]).faces(">Z or <Z").chamfer(0.3)
+
+    def power_motor(self):
+        m = self.c["power"]["motor"]
+        z0 = m["z1"] - m["L"]
+        w = tube(0, m["d"] / 2, z0, m["z1"]).faces(">Z or <Z").edges().fillet(1.5)
+        w = w.union(tube(0, m["boss"]["d"] / 2, m["z1"] - 0.01, m["z1"] + m["boss"]["h"]))
+        w = w.union(tube(0, m["d"] / 2 * 0.3, z0 - 2.5, z0 + 0.01))            # the brush end's bearing boss
+        return w.union(tube(0, m["shaft"]["d"] / 2, m["z1"] + m["boss"]["h"] - 0.01, m["z1"] + m["boss"]["h"] + m["shaft"]["L"]))
+
+    def gearhead(self):
+        g = self.c["power"]["gearhead"]
+        z0 = g["z1"] - g["L"]
+        w = tube(0, g["d"] / 2, z0, g["z1"]).faces(">Z").edges().chamfer(1.0)
+        m = self.c["power"]["motor"]                                   # the input socket: the motor's shaft (its pinion) goes in
+        w = w.cut(tube(0, m["shaft"]["d"] / 2 + 0.3, z0 - 0.1, m["z1"] + m["boss"]["h"] + m["shaft"]["L"] + 0.5))
+        s = g["shaft"]
+        sh = tube(0, s["d"] / 2, g["z1"] - 0.01, g["z1"] + s["L"]).cut(box(s["d"] / 2 - 0.5, 5, -5, 5, g["z1"] + 1.0, g["z1"] + s["L"] + 1))
+        return w.union(sh)
+
+    def writer_motor(self):
+        wm = self.c["power"]["writer_motor"]
+        bx, by = wm["body"]
+        z0 = wm["z1"] - wm["L"]
+        w = cq.Workplane("XY").rect(bx, by).extrude(wm["L"]).translate((0, 0, z0)).edges("|Z").fillet(1.0)
+        w = w.intersect(tube(0, bx / 2 + 0.01, z0 - 1, wm["z1"] + 1).union(box(-bx, bx, -by / 2, by / 2, z0 - 1, wm["z1"] + 1)))
+        enc = box(-bx / 2 + 0.5, bx / 2 - 0.5, -by / 2 - 0.5, by / 2 + 0.5, z0 - wm["enc_L"], z0 - wm["enc_L"] + 1.0)   # the encoder board
+        w = w.union(enc).union(tube(0, 2.0, z0 - wm["enc_L"] + 0.99, z0 + 0.01))                                         # magnet disc and back shaft
+        s = wm["shaft"]
+        sh = tube(0, s["d"] / 2, wm["z1"] - 0.01, wm["z1"] + s["L"]).cut(box(s["d"] / 2 - 0.5, 3, -3, 3, wm["z1"] + 1.0, wm["z1"] + s["L"] + 1))
+        for x in (wm["screws_x"], -wm["screws_x"]):                      # the gearbox face's M1.6 tapped holes
+            w = w.cut(cyl(x, 0, 0.8, wm["z1"] - 3.0, wm["z1"] + 0.1))
+        return w.union(sh)
+
+    def ring_gear(self):
+        V, rg = self.V, self.c["gears"]["ring_gear"]
+        hole = involute.internal_hole(V.z_r, V.m, V.alpha, V.bl, 0.0, n_flank=6, n_arc=3)
+        return tube(0, rg["r_outer"], *rg["z"]).cut(poly(hole, rg["z"][0] - 0.1, rg["z"][1] + 0.1))
+
+    def output(self):
+        """Output shaft (round journal, tri-lobe where the sleeve slides, round through the case
+        disc) and the drum on top: one part."""
+        mo = self.mo
+        sh, dr = mo["shaft"], mo["drum"]
+        w = tube(0, sh["journal_r"], sh["journal_z"][0] + 0.1, sh["journal_z"][1] + 0.01)
+        w = w.union(poly(trilobe(sh["trilobe_r0"], sh["trilobe_e"]), sh["trilobe_z"][0], sh["trilobe_z"][1]))
+        w = w.union(tube(0, sh["r"], sh["trilobe_z"][1] - 0.01, dr["z"][0] + 0.01))
+        core = dr["r"] - 0.25
+        w = w.union(tube(0, core, *dr["z"]))
+        w = w.union(tube(0, dr["flange_r"], dr["z"][0], dr["z"][0] + dr["flange_t"]))
+        w = w.union(tube(0, dr["flange_r"], dr["z"][1] - dr["flange_t"], dr["z"][1]))
+        bk = mo["bracket"]
+        w = w.union(tube(0, sh["journal_r"], dr["z"][1] - 0.01, bk["z"][1]))
+        for h in self.anchor_holes():
+            w = w.cut(h)
+        return w
+
+    def anchor_holes(self):
+        """The tendon's two holes in the drum (tendon_anchor): flared mouth, inward run, up, out the top.
+        A list of simple solids, cut one at a time: fused into one tool, OCC left the cylinder's end disc
+        inside the hole at the bend (a sheet across the wire's path, found by the tendon check)."""
+        an = self.mo["anchor"]
+        r = an["hole_r"]
+        V3 = cq.Vector
+        out = []
+        for a in tendon_anchor(self.V):
+            A, M, K, Q = (np.array(a[k], float) for k in ("A", "M", "K", "Q"))
+            d = np.array(a["dir_in"])
+            pts = [A - 0.8 * d, M, K, Q + np.array([0, 0, 0.6])]
+            for p, q in zip(pts[:-1], pts[1:]):
+                v = q - p
+                out.append(cq.Solid.makeCylinder(r, float(np.linalg.norm(v)), V3(*p), V3(*(v / np.linalg.norm(v)))))
+            out += [cq.Solid.makeSphere(r, V3(*p), angleDegrees1=-90, angleDegrees2=90) for p in (M, K)]
+            fl = an["flare"]          # the mouth: a cone from r_flare at the surface, straight in (normal to the core):
+            er = np.r_[A[:2] / np.linalg.norm(A[:2]), 0.0]        # along the hole it left a 26 deg feather edge ahead of the hole
+            k = (fl["r"] - r) / fl["depth"]
+            out.append(cq.Solid.makeCone(fl["r"] + 0.3 * k, r, fl["depth"] + 0.3, V3(*(A + 0.3 * er)), V3(*(-er))))
+        return out
+
+    def sleeve(self):
+        mo = self.mo
+        s, dg = mo["sleeve"], mo["dogs"]
+        z0, z1 = s["z_off"]
+        h = dg["height"]
+        w = tube(0, s["r"], z0 + h, z1 - h)
+        w = w.union(dogs(dg["n"], dg["r"][0], dg["r"][1], dg["tooth_deg"], 180.0 / dg["n"], z0, z0 + h + 0.01))
+        w = w.union(dogs(dg["n"], dg["r"][0], dg["r"][1], dg["tooth_deg"], 180.0 / dg["n"], z1 - h - 0.01, z1))
+        sh = mo["shaft"]
+        w = w.cut(poly(trilobe(sh["trilobe_r0"] + 0.1, sh["trilobe_e"]), z0 - 0.1, z1 + 0.1))
+        g = s["groove"]
+        return w.cut(tube(g["r"], s["r"] + 0.1, g["z"] - g["half"], g["z"] + g["half"]))
+
+    def shifter(self):
+        mo = self.mo
+        sh, rl, g = mo["shifter"], mo["fork_rail"], mo["sleeve"]["groove"]
+        za = (g["z"] - sh["half"], g["z"] + sh["half"])
+        w = sector(sh["r"][0], sh["r"][1], 135, 315, *za)
+        return w.union(sector(sh["r"][0], rl["r"][1], *sh["stem_deg"], *za, 16))
+
+    def fork(self):
+        """Rail along the case wall on the -y side (a window for the shifter's stem), the pad with
+        the two notches (OFF, ON) for the lock pin's blade, and the tab the preselect springs hold."""
+        mo = self.mo
+        rl, pd, nt, g = mo["fork_rail"], mo["fork_pad"], mo["fork_notch"], mo["sleeve"]["groove"]
+        sh = mo["shifter"]
+        z_win = (g["z"] - rl["window_half"], g["z"] + rl["window_half"])
+        z_bot = z_win[0] - 1.5
+        z_top = pd["z"][0] + 1.6
+        w = sector(rl["r"][0], rl["r"][1], *rl["deg"], z_bot, z_top)
+        w = w.cut(sector(rl["r"][0] - 0.1, rl["r"][1] + 0.1, sh["stem_deg"][0] - 1.5, sh["stem_deg"][1] + 1.5, *z_win, 16))
+        lim = tube(0, rl["r"][1], pd["z"][0] - 1, pd["z"][1] + 1)
+        pad = box(pd["x"][0], pd["x"][1], -pd["y"], pd["y"], *pd["z"])
+        bridge = sector(rl["r"][0], rl["r"][1], 160, rl["deg"][0] + 1, pd["z"][0], z_top)
+        w = w.union(pad.intersect(lim)).union(bridge)
+        # the column that holds the C leaf's tip: lower jaw with a ridge, upper jaw (cap) with a ridge,
+        # joined by a wall beyond the tip's tongue (+y)
+        fc, cs = mo["fork_column"], mo["c_spring"]
+        x0, x1 = fc["x"]
+        zt, ht = cs["z_tip"], cs["t"] / 2 + fc["gap"]
+        rr, RR = fc["ridge_r"], fc["ridge_R"]                             # ridge height, radius of its crown
+        zl = zt - ht - rr                                                  # lower jaw's face (crest at zl + rr)
+        zu = zt + ht + rr
+        col = box(x0, x1, fc["y"][0], fc["y"][1], pd["z"][1] - 0.01, zl)
+        # each ridge is a low arch cut from a cylinder of radius RR (not a thin round bump): 1.5 mm across at every point
+        for zc, z0, z1 in ((zt - ht - RR, zl - 0.01, zt - ht), (zt + ht + RR, zt + ht, zu + 0.01)):
+            arch = cq.Workplane("YZ").center(fc["ridge_y"], zc).circle(RR).extrude(x1 - x0).translate((x0, 0, 0))
+            col = col.union(arch.intersect(box(x0, x1, fc["y"][0], fc["y"][1], z0, z1)))
+        col = col.union(box(x0, x1, fc["y"][0], fc["y"][1], zu, zu + fc["cap_t"]))
+        tongue_end = cs["tab"]
+        xw = max(x0, -math.sqrt(rl["r"][1] ** 2 - fc["y"][1] ** 2) + 0.05)   # wall ends square inside the outer circle (no sliver)
+        col = col.union(box(xw, x1, tongue_end + 0.2, fc["y"][1], zl - 0.01, zu + fc["cap_t"]))
+        w = w.union(col.intersect(tube(0, rl["r"][1], -30, 40)))
+        for zn in (nt["z_off"], nt["z_off"] + self.V.s_travel):
+            w = w.cut(box(pd["x"][0] - 0.5, pd["x"][0] + nt["depth"], -nt["width"] / 2, nt["width"] / 2, zn - nt["height"] / 2, zn + nt["height"] / 2))
+        return w
+
+    def slider(self):
+        """A thick plate along the case wall on the +y side (2.2 to 3.7): the round pin (one with it) runs
+        in the button's cam slot; at the top two jaws hold the C leaf's root tongue."""
+        mo, L, V = self.mo, self.c["latch"], self.V
+        sl, cs = mo["slider"], mo["c_spring"]
+        sp = L["slider_pin"]
+        lim = tube(0, mo["case"]["r"][0] - 0.1, -30, 40)
+        zr, ht = V.z_root0, cs["t"] / 2 + sl["clamp_gap"]
+        x0, x1 = sl["x"]
+        y0, y1 = sl["y"]
+        w = box(x0, x1, y0, y1, sl["z_bottom"], zr - sl["under_c"])                      # under the leaf's arc (x > 0)
+        tx0 = sl["top_x"][0]
+        w = w.union(box(tx0, -0.05, y0, y1, zr - sl["under_c"] - 0.01, zr - ht))           # lower jaw (under the tongue, x < 0)
+        w = w.union(box(tx0, -0.05, y0, y1, zr + ht, zr + ht + sl["cap_t"]))               # upper jaw
+        w = w.union(box(tx0, -cs["tab"] - 0.2, y0, y1, zr - ht - 0.01, zr + ht + 0.01))     # wall beyond the tongue's end
+        w = w.union(box(tx0, x0 + 0.01, y0, y1, sl["z_bottom"] + 6.0, zr - sl["under_c"]))   # widen the plate under the jaws
+        w = w.intersect(lim)
+        pin = (cq.Workplane("XZ").center(sp["x"], sp["z"]).circle(sp["d"] / 2).extrude(y0 - L["lug"]["y"][0] + 0.3)
+               .translate((0, y0 + 0.01, 0)))
+        return w.union(pin)
+
+    # ---- steel leaf springs (sheet): solids for the CAD files and the check, meshes with per-vertex weights
+    def c_spring(self, defl=0.0, n=72):
+        """Module frame, slider OFF. A flat open ring (90 deg -> clockwise 270 deg) with a tongue at each end;
+        defl lifts the tip by defl and the arc by defl x the beam's shape (for the check)."""
+        V, cs = self.V, self.mo["c_spring"]
+        R, w2, t = cs["R"], cs["w"] / 2, cs["t"]
+        zr = V.z_root0
+        ri, ro = R - w2, R + w2
+        sh = np.interp(np.linspace(0, 1, n + 1), V.cs.s / V.cs.phi, V.cs.shape)
+        a0 = math.radians(cs["root_deg"])
+        ph = math.radians(cs["arc_deg"])
+        parts = [box(-cs["tab"], 0.0, ri, ro, zr - t / 2, zr + t / 2)]                  # root tongue (toward -x)
+        for k in range(n):
+            u0, u1 = k / n, (k + 1) / n
+            tt = np.linspace(a0 - ph * u0, a0 - ph * u1, 4)
+            pts = np.vstack([np.stack([ro * np.cos(tt), ro * np.sin(tt)], 1), np.stack([ri * np.cos(tt[::-1]), ri * np.sin(tt[::-1])], 1)])
+            dz = defl * 0.5 * (sh[k] + sh[k + 1])
+            parts.append(poly(pts, zr - t / 2 + dz, zr + t / 2 + dz))
+        ae = a0 - ph                                                                       # tip end (180 deg)
+        ex, ey = math.cos(ae), math.sin(ae)                                                # radial at the tip
+        tx, ty = math.sin(ae), -math.cos(ae)                                               # clockwise tangent at the tip
+        tip = [(ri * ex, ri * ey), (ro * ex, ro * ey), (ro * ex + cs["tab"] * tx, ro * ey + cs["tab"] * ty), (ri * ex + cs["tab"] * tx, ri * ey + cs["tab"] * ty)]
+        parts.append(poly(tip, zr - t / 2 + defl, zr + t / 2 + defl))
+        if defl == 0.0:
+            out = parts[0]
+            for q in parts[1:]:
+                out = out.union(q)
+            return out
+        return cq.Workplane().add(cq.Compound.makeCompound([q.val() for q in parts]))
+
+    def c_spring_mesh(self, n=180):
+        """Triangle mesh (module frame, slider OFF) and the weight of each vertex (0 root .. 1 tip)."""
+        V, cs = self.V, self.mo["c_spring"]
+        R, w2, t = cs["R"], cs["w"] / 2, cs["t"]
+        zr = V.z_root0
+        a0, ph, tab = math.radians(cs["root_deg"]), math.radians(cs["arc_deg"]), cs["tab"]
+        sh = np.interp(np.linspace(0, 1, n + 1), V.cs.s / V.cs.phi, V.cs.shape)
+        sec = []                                                                            # (inner xy, outer xy, weight)
+        for u in np.linspace(1, 0, 4):                                                     # root tongue
+            sec.append(((-tab * u, R - w2), (-tab * u, R + w2), 0.0))
+        for k in range(n + 1):
+            a = a0 - ph * k / n
+            sec.append((((R - w2) * math.cos(a), (R - w2) * math.sin(a)), ((R + w2) * math.cos(a), (R + w2) * math.sin(a)), float(sh[k])))
+        ae = a0 - ph
+        tx, ty = math.sin(ae), -math.cos(ae)
+        for u in np.linspace(0, 1, 4)[1:]:
+            sec.append((((R - w2) * math.cos(ae) + tab * u * tx, (R - w2) * math.sin(ae) + tab * u * ty),
+                        ((R + w2) * math.cos(ae) + tab * u * tx, (R + w2) * math.sin(ae) + tab * u * ty), 1.0))
+        return _strip_mesh(sec, zr - t / 2, zr + t / 2, axis=2)
+
+    def ring_leaf(self, defl=0.0, n=48):
+        """Local frame (ring_leaf_root): x from the root along the leaf, y toward +theta; on edge (z = width)."""
+        V, rl = self.V, self.V.rl
+        yc, t = V.rl_free, rl["t"]
+        z0, z1 = rl["z0"], rl["z0"] + rl["b"]
+        xs = np.linspace(rl["clamp"]["x"][0], rl["L"] + rl["tip_over"], n + 1)
+        if defl == 0.0:
+            return box(xs[0], xs[-1], yc - t / 2, yc + t / 2, z0, z1)
+        parts = []
+        for k in range(n):                                  # piecewise linear along the bent centre line
+            d0, d1 = defl * _leaf_w(xs[k], rl["L"]), defl * _leaf_w(xs[k + 1], rl["L"])
+            parts.append(poly([(xs[k], yc - t / 2 + d0), (xs[k + 1], yc - t / 2 + d1), (xs[k + 1], yc + t / 2 + d1), (xs[k], yc + t / 2 + d0)], z0, z1))
+        return cq.Workplane().add(cq.Compound.makeCompound([q.val() for q in parts]))
+
+    def ring_leaf_mesh(self, n=60):
+        V, rl = self.V, self.V.rl
+        yc, t = V.rl_free, rl["t"]
+        z0, z1 = rl["z0"], rl["z0"] + rl["b"]
+        sec = [((x, z0), (x, z1), _leaf_w(x, rl["L"])) for x in np.linspace(rl["clamp"]["x"][0], rl["L"] + rl["tip_over"], n + 1)]
+        return _strip_mesh(sec, yc - t / 2, yc + t / 2, axis=1)
+
+    def pulley(self):
+        """Guide pulley (a small bearing, 1 x 3 x 1.5): centred at the origin, axis along x."""
+        pu = self.mo["pulley"]
+        w = cq.Workplane("YZ").circle(pu["r"]).extrude(pu["width"]).translate((-pu["width"] / 2, 0, 0))
+        return w.cut(cq.Workplane("YZ").circle(pu["axle_r"]).extrude(pu["width"] + 1).translate((-pu["width"] / 2 - 0.5, 0, 0)))
+
+    def button(self):
+        """Radial frame (x = distance from the forearm axis), OFF. A rounded bar, a bridge on its
+        +y side, and the lug with the cam slot for the slider's pin."""
+        V, L, mo = self.V, self.c["latch"], self.mo
+        Rm = V.Rm
+        x0 = L["b_off"]
+        h = L["height"] / 2
+        w = box(x0, x0 + L["length"], -L["width"] / 2, L["width"] / 2, -h, h).edges("|X").fillet(L["edge_r"])
+        w = w.faces(">X").edges().fillet(0.8)
+        lg, sp = L["lug"], L["slider_pin"]
+        w = w.union(box(Rm + lg["bridge_x"][0], Rm + lg["bridge_x"][1], lg["bridge_y"][0], lg["bridge_y"][1], -h, h))
+        u_max = L["bottom"] - L["b_off"] + 0.1
+        us = np.linspace(-0.05, u_max, 50)
+        path = np.array([[Rm + sp["x"] - u, sp["z"] + V.slider_off(L["b_off"] + u)] for u in us])
+        rs = sp["d"] / 2 + lg["slot_clear"]
+        slot = LineString(path).buffer(rs, quad_segs=12)
+        lug2d = LineString(path).buffer(rs + lg["wall"], quad_segs=12)
+        lugw = None
+        for g, sgn in ((lug2d, 1), (slot, -1)):
+            pts = np.array(g.exterior.coords)[:-1]
+            prof = (cq.Workplane("XZ").polyline([tuple(map(float, p)) for p in pts]).close()
+                    .extrude(-(lg["y"][1] - lg["y"][0]) - (0.4 if sgn < 0 else 0)).translate((0, lg["y"][0] - (0.2 if sgn < 0 else 0), 0)))
+            lugw = prof if lugw is None else lugw.cut(prof)
+        lugw = lugw.intersect(box(Rm - 20, Rm + lg["x_max"], lg["y"][0] - 1, lg["y"][1] + 1, -h, 30))     # not below the bar
+        w = w.union(lugw)
+        # join the lug to the bridge
+        w = w.union(box(Rm + lg["bridge_x"][1] - 0.5, Rm + lg["join_x1"], lg["join_y0"], lg["y"][1], -h, h)
+                    .intersect(box(Rm - 20, Rm + 20, -10, 10, -h, h)))
+        return w
+
+    def bracket(self):
+        """Top bearing of the output and the cheeks of the two guide pulleys (holes for steel pins of 1 mm)."""
+        mo, V = self.mo, self.V
+        bk, sh, pu = mo["bracket"], mo["shaft"], mo["pulley"]
+        w = tube(sh["journal_r"] + 0.1, bk["r"], *bk["z"])
+        for a in bk["legs_deg"]:
+            ha = math.degrees(bk["leg_w"] / 2 / (bk["r"] - 1.5))
+            w = w.union(sector(bk["r"] - 1.5, bk["r"], a - ha, a + ha, mo["case"]["z"][1], bk["z"][0] + 0.01, 8))
+        half = pu["width"] / 2 + pu["gap"]
+        for xl, zc in pulley_spots(V):
+            for sg in (1, -1):
+                xa, xb = sorted((xl + sg * half, xl + sg * (half + pu["cheek_t"])))
+                w = w.union(box(xa, xb, pu["y"] - pu["boss"], pu["y"] + pu["boss"], zc - pu["boss"], bk["z"][0] + 0.01))
+            w = w.cut(cq.Workplane("YZ").center(pu["y"], zc).circle(pu["axle_r"]).extrude(2 * (half + pu["cheek_t"]) + 1)
+                      .translate((xl - half - pu["cheek_t"] - 0.5, 0, 0)))                  # hole for the steel axle (pin 1 mm)
+        return w
+
+
+def _leaf_w(x, L):
+    """Cantilever shape (1 at the load point x = L), straight beyond it, 0 in the clamp."""
+    if x <= 0:
+        return 0.0
+    if x <= L:
+        u = x / L
+        return 0.5 * (3 * u * u - u ** 3)
+    return 1.0 + 1.5 * (x - L) / L
+
+
+def _strip_mesh(sec, c0, c1, axis):
+    """Closed strip through cross sections sec = [(p_in, p_out, weight)] (2D points in the two axes other
+    than `axis`), thickness from c0 to c1 along `axis`. Returns (triangles (m, 3, 3), weight per vertex (m, 3))."""
+    def P(p, c):
+        q = [p[0], p[1]]
+        q.insert(axis, c)
+        return q
+    tri, wt = [], []
+    def quad(a, b, c, d, wa, wb, wc, wd):
+        tri.extend([[a, b, c], [a, c, d]]); wt.extend([[wa, wb, wc], [wa, wc, wd]])
+    for (i0, o0, w0), (i1, o1, w1) in zip(sec[:-1], sec[1:]):
+        quad(P(i0, c1), P(o0, c1), P(o1, c1), P(i1, c1), w0, w0, w1, w1)     # top
+        quad(P(i0, c0), P(i1, c0), P(o1, c0), P(o0, c0), w0, w1, w1, w0)     # bottom
+        quad(P(o0, c0), P(o1, c0), P(o1, c1), P(o0, c1), w0, w1, w1, w0)     # outer side
+        quad(P(i0, c0), P(i0, c1), P(i1, c1), P(i1, c0), w0, w0, w1, w1)     # inner side
+    for (i, o, w), sgn in ((sec[0], 1), (sec[-1], -1)):
+        a, b, c, d = P(i, c0), P(o, c0), P(o, c1), P(i, c1)
+        quad(*(a, b, c, d) if sgn > 0 else (a, d, c, b), w, w, w, w)
+    return np.array(tri, float), np.array(wt, float)
+
+
+PART_NAMES = ("plate", "ring", "lock_pin", "case", "input", "ring_gear", "output", "sleeve", "shifter", "fork", "slider",
+              "button", "bracket", "cup", "cam", "rod", "c_spring", "ring_leaf", "rod_spring", "pulley",
+              "transfer_center", "transfer_lay", "layshaft", "power_motor", "gearhead", "writer_motor",
+              "writer_plate", "screw", "coupling", "writer_shaft", "g1", "g2", "g2_pin", "oneway")
+STEEL_SHEET = ("c_spring", "ring_leaf")                     # spring steel, not printed
+BOUGHT = ("pulley", "power_motor", "gearhead", "writer_motor", "layshaft", "rod_spring", "screw", "coupling", "writer_shaft", "g2_pin", "oneway")   # bought (bearing, motors, ground shaft)
+
+
+def build_all(V):
+    P = Parts(V)
+    return {k: getattr(P, k)() for k in PART_NAMES}
+
+
+# ---------------------------------------------------------------------- check
+GUIDES = [  # (moving, guide, max gap, what)
+    ("ring", "plate", 0.12, "反映リング：隔壁の軸・受けのつめ"),
+    ("lockpin_{j}", "case_{j}", 0.25, "ロックピン：ケースの案内"),
+    ("lockpin_{j}", "ring", 0.07, "ロックピンの足：リングの溝"),
+    ("button_{j}", "case_{j}", 0.12, "ボタン：ケースの穴"),
+    ("slider_{j}", "case_{j}", 0.15, "予約スライダ：ケースの壁"),
+    ("slider_{j}", "button_{j}", 0.12, "予約スライダのピン：ボタンの溝カム"),
+    ("fork_{j}", "case_{j}", 0.15, "フォーク：ケースの壁"),
+    ("shifter_{j}", "sleeve_{j}", 0.12, "シフタ：スリーブの溝"),
+    ("sleeve_{j}", "output_{j}", 0.12, "スリーブ：出力軸（円弧三角形）"),
+    ("output_{j}", "case_{j}", 0.12, "出力軸：ケースの爪の円板の穴"),
+    ("input_{j}", "ringgear", 0.15, "入力歯車：リングギア"),
+    ("pinion", "ringgear", 0.15, "動力のピニオン：リングギア"),
+    ("tr_lay", "tr_center", 0.15, "受け渡しの歯車：中間軸の歯車と中心の歯車"),
+    ("layshaft", "pinion", 0.06, "中間軸：ピニオンの穴"),
+    ("layshaft", "tr_lay", 0.06, "中間軸：受け渡しの歯車の穴"),
+    ("tr_center", "gearhead", 0.06, "中心の歯車：ギアヘッドの出力軸"),
+    ("g1", "g2", 0.15, "G1・G2 の噛み合い"),
+    ("coupling", "wshaft", 0.06, "カップリング：中心軸"),
+    ("coupling", "wmotor", 0.06, "カップリング：モーターの軸"),
+    ("cup", "wshaft", 0.12, "ターレット（十字車の穴）：中心軸"),
+    ("oneway_a", "g1", 0.06, "ワンウェイA：G1 の穴"),
+    ("oneway_c", "g2", 0.06, "ワンウェイC：G2 の穴"),
+    ("oneway_c", "gpin", 0.06, "ワンウェイC：G2 のピン"),
+    ("oneway_b", "cam", 0.06, "ワンウェイB：カムの穴"),
+    ("layshaft", "wplate", 0.06, "中間軸：書き込みモーターの隔壁の穴"),
+    ("rod", "cup", 0.15, "押し棒：ターレットのカップ（静止時は先の丸みの所で 0.14）"),
+    ("rod", "cam", 0.02, "押し棒：カム"),
+    ("rspring", "rod", 0.25, "戻しの引きばね：押し棒の柱"),
+    ("rspring", "cup", 0.25, "戻しの引きばね：カップの柱"),
+    ("cspring_{j}", "slider_{j}", 0.06, "C形の板ばねの根元：スライダのあご"),
+    ("cspring_{j}", "fork_{j}", 0.06, "C形の板ばねの先：フォークの山"),
+    ("ringleaf", "ring", 0.06, "戻しの板ばね：リングのピン"),
+    ("ringleaf", "plate", 0.06, "戻しの板ばねの根元：隔壁のあご"),
+]
+_W = {}
+
+
+def _init_worker(P0=None):
+    if P0 is not None:
+        _W["P0"] = P0
+    V = V2()
+    W = build_all(V)
+    _W["V"], _W["shapes"] = V, {k: w.val() for k, w in W.items()}
+    _W["P"] = Parts(V)
+    _W["inst"] = {n: p for n, p, *_ in instance_list(V)}
+    _W["group"] = {n: g for n, _p, _c, _a, g in instance_list(V)}
+
+
+def _placed(name, pose, defl=None):
+    part = _W["inst"][name]
+    if defl is not None and part in DEFORM:
+        sh = getattr(_W["P"], part)(defl=defl).val()
+    else:
+        sh = _W["shapes"][part]
+    x, y, z, rz = pose
+    return sh.moved(cq.Location(cq.Vector(x, y, z), cq.Vector(0, 0, 1), rz))
+
+
+def _bb(s, m=0.06):
+    b = s.BoundingBox()
+    return (b.xmin - m, b.xmax + m, b.ymin - m, b.ymax + m, b.zmin - m, b.zmax + m)
+
+
+def _hit(a, b):
+    return a[0] < b[1] and b[0] < a[1] and a[2] < b[3] and b[2] < a[3] and a[4] < b[5] and b[4] < a[5]
+
+
+def check_frame(args):
+    i, P, f = args
+    V = _W["V"]
+    names = list(P)
+    S = {n: _placed(n, P[n], f["defl"].get(n)) for n in names}
+    B = {n: _bb(S[n]) for n in names}
+    hits = []
+    for x in range(len(names)):
+        for y in range(x + 1, len(names)):
+            a, b = names[x], names[y]
+            if not _hit(B[a], B[b]):
+                continue
+            if _W["group"][a] == "fixed" and _W["group"][b] == "fixed" and i > 0:
+                continue
+            try:
+                v = S[a].intersect(S[b]).Volume()
+            except Exception:                                          # noqa: BLE001
+                v = -1.0
+            if v > 1e-3 or v < 0:
+                hits.append([a, b, round(v, 4)])
+    gaps = []
+    for mv, gd, lim, what in GUIDES:
+        for j in range(V.n):
+            a, b = mv.format(j=j), gd.format(j=j)
+            d = S[a].distance(S[b])
+            gaps.append([a, b, round(d, 4), lim, what])
+            if "{" not in mv and "{" not in gd:
+                break
+    tend = tendon_check(S, f["out"])
+    if abs((f.get("drv", math.pi) % (2 * math.pi)) - math.pi) < 1e-6:     # the driver at rest: its lock crescent holds the star
+        gaps.append(["g2", "cup", round(S["g2"].distance(S["cup"]), 4), 0.35, "ゼネバのロック：止まっている間の三日月と十字車（すきま 0.3）"])
+    if f["th"] > 0.3:     # the nose stays on the tooth while it turns the ring (the first 0.3°: the tooth corner, R0.8 for printing)
+        d = S["rod"].distance(S["ring"])
+        gaps.append(["rod", "ring", round(d, 4), 0.06, "押し棒の先：リングの歯（回している間）"])
+    return i, hits, gaps, tend
+
+
+TENDON_TOL = 0.02      # the wire may sink this far into a part (mesh and polyline error); a touch is r
+
+
+def tendon_check(S, out):
+    """The tendons as solids-of-centreline: each strand's axis (tendon_line) against every placed part
+    (closest distance, must be >= r - TENDON_TOL; the drum's wrap and the pulley are touched at r), the
+    crimp sleeve against every part but its own drum, and the strands against each other and themselves
+    (>= 2r). Returns {"min": [[strand, part, distance, limit]], "bad": [...]}."""
+    V = _W["V"]
+    r = V.mo["tendon"]["r"]
+    paths = _W.setdefault("paths", tendon_paths(V))
+    sl = V.mo["anchor"]["sleeve"]
+    lines, names, rows, bad = [], [], [], []
+    for j in range(V.n):
+        for p, tag in zip(paths, ("b", "t")):
+            L = tendon_line(V, j, p, out[j])
+            lines.append(L[1:])
+            names.append(f"tendon_{j}{tag}")
+            wire = cq.Wire.makePolygon([cq.Vector(*map(float, q)) for q in L[1:]])
+            lo, hi = L[1:].min(0) - r - 0.1, L[1:].max(0) + r + 0.1
+            sleeve = cq.Solid.makeCylinder(sl["r"], float(np.linalg.norm(L[0] - L[1])), cq.Vector(*map(float, L[1])), cq.Vector(0, 0, 1))
+            for n, sh in S.items():
+                b = _bb(sh, 0)
+                if b[1] < lo[0] or b[0] > hi[0] or b[3] < lo[1] or b[2] > hi[1] or b[5] < lo[2] or b[4] > hi[2]:
+                    pass
+                else:
+                    d = sh.distance(wire)
+                    rows.append([names[-1], n, round(d, 4), r - TENDON_TOL])
+                    if d < r - TENDON_TOL:
+                        bad.append(rows[-1])
+                if n != f"output_{j}" and _hit(_bb(sh), _bb(sleeve)):
+                    d = sh.distance(sleeve)
+                    rows.append([names[-1] + "_sleeve", n, round(d, 4), 0.05])
+                    if d < 0.05:
+                        bad.append(rows[-1])
+    for a, b, d in wire_gaps(lines, r):
+        rows.append([names[a], names[b], round(d, 4), 2 * r])
+        if d < 2 * r - TENDON_TOL:
+            bad.append(rows[-1])
+    return dict(rows=rows, bad=bad)
+
+
+def tendon_range_frame(th):
+    """All four drums at th (deg), everything else at frame 0: the tendons over the drum's whole range."""
+    V = _W["V"]
+    P = _W["P0"]
+    S = {n: _placed(n, P[n], None) for n in P}
+    for j in range(V.n):
+        x, y, z, _rz = P[f"output_{j}"]
+        S[f"output_{j}"] = _placed(f"output_{j}", [x, y, z, V.angs[j] + th])
+    return th, tendon_check(S, [th] * V.n)
+
+
+def tendon_range(P0, procs=None):
+    lo, hi = TENDON_RANGE()
+    ths = list(np.arange(lo, hi + 1e-9, 4.0))
+    ctx = mp.get_context("spawn")
+    with ctx.Pool(procs or max(1, min(16, mp.cpu_count() - 2)), initializer=_init_worker, initargs=(P0,)) as pool:
+        return pool.map(tendon_range_frame, ths, chunksize=1)
+
+
+def TENDON_RANGE():
+    """The drum's range: the joints' range (finger.range_deg) / joint_per_drum, over all modules."""
+    from orf.params import load_config
+    c, V = load_config(), V2()
+    k = V.c["demo"]["joint_per_drum"]
+    lo = min(r[0] for r in c["finger"]["range_deg"]) / k
+    hi = max(r[1] for r in c["finger"]["range_deg"]) / k
+    return lo, hi
+
+
+def tendon_summary(rows_by_frame):
+    """Worst row of each kind (strand class x part class) over frames: [{what, a, b, min, limit, ok, frame}]."""
+    worst = {}
+    for i, rows in rows_by_frame:
+        for a, b, d, lim in rows:
+            ka = "かしめ管" if a.endswith("_sleeve") else "腱"
+            pb = b.split("_")[0]
+            kb = "腱どうし" if pb == "tendon" else pb
+            key = (ka, kb)
+            if key not in worst or d < worst[key]["min"]:
+                worst[key] = dict(a=a, b=b, min=d, limit=lim, ok=d >= lim - 1e-6 if pb != "tendon" else d >= lim - TENDON_TOL, frame=i)
+    return [dict(what=f"{k[0]}：{k[1]}", **v) for k, v in sorted(worst.items(), key=lambda kv: kv[1]["min"] - kv[1]["limit"])]
+
+
+def run_check(FP, frames, every=3, keep=(), procs=None):
+    idx = sorted(set(range(0, len(FP), every)) | set(keep))
+    ctx = mp.get_context("spawn")
+    with ctx.Pool(procs or max(1, min(16, mp.cpu_count() - 2)), initializer=_init_worker) as pool:
+        V = V2()
+        res = pool.map(check_frame, [(i, FP[i], {"th": frames[i]["th"], "out": frames[i]["out"], "drv": frames[i]["drv"], "defl": deflections(V, frames[i])}) for i in idx], chunksize=3)
+    return sorted(res)
+
+
+# ---------------------------------------------------------------------- export
+def mesh(w, tol=0.02, ang=0.25):
+    OUT.mkdir(parents=True, exist_ok=True)
+    tmp = OUT / "_web.stl"
+    cq.exporters.export(w, str(tmp), tolerance=tol, angularTolerance=ang)
+    raw = tmp.read_bytes()
+    tmp.unlink()
+    n = int.from_bytes(raw[80:84], "little")
+    tri = np.frombuffer(raw[84:84 + 50 * n], dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]))
+    return dict(tri=n, pos=base64.b64encode(tri["v"].astype("<f4").tobytes()).decode())
+
+
+def b64f(a):
+    return base64.b64encode(np.asarray(a, "<f4").tobytes()).decode()
+
+
+NOTES = {
+    "ring": "反映リング（共通）。下面にロックピンの足の溝4本、反映の位置ごとに押し棒の先が押す歯（面は押し棒の先の通り道から削り出す）。歯とリングへの壁は1つのなめらかな塊（押し棒の上で歯の輪郭を 45° で絞って、角を丸めた −16〜+16° の扇形の壁へ。リングとの角に 45° のリブ。印刷で張り出しなし）。戻しの板ばねが押すピン（一体）",
+    "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（はめ込み）、外筒への腕、リングのピンの円弧の穴（θ = 0 の止め）、戻しの板ばねの根元のあご",
+    "lock_pin": "ロックピン ×4。本体 3×3、足 φ3（一体）、先は 1.6×3.2 の板",
+    "case": "モジュールのケース ×4：肉厚 1.5、ケースの爪 10枚（一体）、ボタンの穴、ロックピンの案内（一体）",
+    "input": "入力歯車 ×4 と 動力のピニオン ×1（同じ部品）：12歯 m1.0、軸、入力の爪 10枚が一体。下に中間軸 φ5 の穴（深さ 5.5。ピニオンで使い、入力歯車では支えの軸に使える）",
+    "ring_gear": "動力のリングギア：内歯 64、m1.0",
+    "output": "出力軸とドラム（一体）：スリーブが乗る所は円弧三角形の断面（キーなし）。N2 = 1。腱の止めの穴 2本（φ0.9：巻き終わりから内向きに入り、上のつばの上面へ。上面でかしめ管を止める）",
+    "sleeve": "スリーブ ×4：円弧三角形の穴、両端に爪 10枚、シフタの溝",
+    "shifter": "シフタ ×4：スリーブの溝に入る半円と、フォークの窓を通る軸",
+    "fork": "シフトフォーク ×4：ケースの壁に沿うレール（-y 側、シフタの窓）、ロックの台（溝2つ）、C形の板ばねの先をはさむ柱（上下の山）",
+    "slider": "予約スライダ ×4：ケースの壁に沿う厚い板（2.2〜3.7）と丸いピン（一体）。ピンがボタンの溝カムに入り、上のあごで C形の板ばねの根元をはさむ",
+    "c_spring": "予約の板ばね ×4（鋼 SUS301-CSP 0.25、C形：半径 6.6、幅 3.5、270°）。根元はスライダ、先はフォーク。スライダが 5 mm 動いてもフォークが止められている間はたわんで待つ",
+    "ring_leaf": "反映リングの戻しの板ばね ×1（鋼 SUS301-CSP 0.2×3×18、縦に立てる）。隔壁の上で、リングのピンを押し戻す",
+    "pulley": "腱のガイド滑車 ×8（玉軸受 681：1×3×1 をそのまま。軸はピアノ線 φ1。案1より 0.9 mm 外）",
+    "button": "ラッチのボタン ×4：角を R1.2 で丸めた棒、溝カムの耳（一体）。ハートカムは仕様（未作図）",
+    "bracket": "ドラムの軸の受け ×4：脚 3本、腱のガイド滑車 2個のほお板（軸は鋼のピン φ1。穴のまわりは 1.5 mm）",
+    "cup": "ターレット（1部品）：カップ・筒・ゼネバの十字車（8溝、中心距離 24、z -34.3〜-30.3、中心軸 φ3 に穴 φ3.2 で乗る）。押し棒の切り欠きは下のあごの下（z -4.3）まで。反対側に戻しの引きばねをかける舌（カムの上・ロックピンの下、縦の穴 φ1.2。印刷はサポート）。十字車の角は R0.76 で丸めて 1.5 以上",
+    "cam": "カム（ワンウェイB 内蔵、基礎円 5.0）。ワンウェイB は幅 6 でカムより 1 長く、下へ 1 出る",
+    "rod": "押し棒（1部品）：断面 6×3.8、先は半径 3 の半円、まわりの角は R1.2。内側の端はカムを上下のあご（厚さ 1.6、すきま 0.1）ではさみ（上下の止め）、引きばねをかける水平の舌（縦の穴 φ1.2）がある。横向きに印刷",
+    "rod_spring": "押し棒の戻しの引張りコイルばね（購入品）：SUS304 線径 0.2・外径 3.0、自由長 7.5（フックの内側）、0.06 N/mm、初張力 0.05 N。カムの上で中心をまたぎ、押し棒の舌とカップの舌をつなぐ（z 3.0〜6.0、ロックピンの下）。力 0.18 N（静止）〜0.45 N（突き出し 4.5）",
+    "transfer_center": "受け渡しの歯車（中心）：34歯 m1.0。ギアヘッドの出力軸 φ6 に付ける（固定の方法は型番が決まってから）",
+    "transfer_lay": "受け渡しの歯車（中間軸）：18歯 m1.0。中間軸 φ5 に付ける。34/18 で 1.89 倍に増速",
+    "layshaft": "中間軸（鋼 φ5、約 76 mm）：受け渡しの歯車からピニオンまで（225°、r 26）。面1・G1・G2 の層を通る。書き込みモーターの隔壁の穴（すきま 0.05）が軸受を兼ねる。ほかの軸受は未作図",
+    "power_motor": "動力モーター（購入品）：マブチ RS-540SH（φ35.8 × 50、軸 φ3.17）。形はデータシートの外形を簡単にしたもの",
+    "gearhead": "遊星ギアヘッド（購入品）：540 用 φ36 × 30、約 1:100。出力軸 φ6 は仮の値",
+    "writer_motor": "書き込みモーター（購入品）：Pololu 100:1 HP 6V、12 CPR エンコーダ付き（12×10 × 24 ＋ エンコーダ 8、軸 φ3 D形）。ギアボックスの面を M1.6 ×2 で隔壁の下につるす。軸はカップリングで中心軸へ",
+    "writer_plate": "書き込みモーターの隔壁（z -57〜-54、外筒へ r 36.5）：モーターを M1.6 ×2 でつるす（頭は座ぐりの中）、中間軸の軸受の穴、G2 の鋼のピンを立てる柱（45°、r 24）が一体",
+    "screw": "なべ小ねじ M1.6 × 4（購入品）×2：書き込みモーターを隔壁に止める",
+    "coupling": "固定カップリング φ3–φ3（購入品）：外径 7、長さ 10、止めねじ M2 ×2。モーターの軸（D形）5.8、中心軸 4.0 が入る",
+    "writer_shaft": "書き込み係の中心軸（焼入れ軸 φ3 × 50.3）：カップリングから G1（ワンウェイA）・十字車の穴を通り、カム（ワンウェイB）まで。上の端はカムの上面",
+    "g1": "G1（36歯、m1.0）：ハブにワンウェイA（下から）。正転で中心軸に回され、逆転では空回り",
+    "g2": "G2（12歯、入力歯車と同じ歯形）＋ゼネバの駆動車（腕、ロックの三日月 r 5.5、ピン φ3）：1部品。鋼のピンにワンウェイC で乗る（逆に回らない＝逆転止め）。G1:G2 = 3：モーター 1/3 回転で1駅",
+    "g2_pin": "G2 の軸（鋼の平行ピン φ3 × 16.2、購入品）：隔壁の柱に圧入",
+    "oneway": "ワンウェイクラッチ INA HF0306（3 × 6.5 × 6、購入品）×3：A は G1、B はカム、C は G2",
+}
+
+
+def _inst_part(inst, name):
+    return next(p for n, p, *_r in inst if n == name)
+
+
+def finger_frames(V, fr):
+    """The finger (cad/build_finger.py parts, MuJoCo kinematics of orf/finger_mech.py) for each frame:
+    body poses and the strands from the wrist eyelet on, in the finger's frame (mm). The finger's frame
+    sits on the forearm: finger (x, y, z) -> forearm (y, z, x - x_wrist + end_z)."""
+    import mujoco
+
+    from orf.finger_paths import body_poses, finger_model, polyline, set_q
+    from orf.params import load_config
+    c = load_config()
+    M, D = finger_model(c)
+    names = ["ABD", "MCP", "PIP", "DIP"]
+    bodies = ["yoke", "prox", "mid", "dist"]
+    rng = c["finger"]["range_deg"]
+    pose, strands, counts = [], [], []
+    for f in fr:
+        q = {n: min(max(v, lo), hi) for n, v, (lo, hi) in zip(names, f["q"], rng)}
+        set_q(M, D, q)
+        bp = body_poses(M, D, bodies)
+        for b in bodies:
+            x, Rm = bp[b]
+            qu = np.zeros(4)
+            mujoco.mju_mat2Quat(qu, np.ascontiguousarray(Rm).ravel())
+            pose.extend([*x, *qu])
+        for i in range(M.ntendon):
+            p = polyline(M, D, i, step_deg=4.0) * 1e3
+            p = p[1:]                                                 # from the wrist eyelet on
+            counts.append(len(p))
+            strands.extend(p.ravel())
+    fa = json.loads((ROOT / "viz" / "web" / "finger" / "anim.json").read_text())
+    x_wrist = c["sim"]["x_wrist"] * 1e3
+    return dict(dz=V.mo["tendon"]["end_z"] - x_wrist, bodies=bodies, pose=b64f(pose), counts=counts, strands=b64f(strands),
+                n_tendons=int(M.ntendon), strand_r=c["finger"]["mech"]["strand_r"],
+                parts=[dict(name=p["name"], body=p["body"], rgba=p["rgba"], file=f"finger/{p['name']}.json") for p in fa["parts"]])
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--no-check", action="store_true")
+    a = ap.parse_args()
+    t0 = time.time()
+    V = V2()
+    W = build_all(V)
+    print(f"built {len(W)} parts {time.time() - t0:6.1f} s", flush=True)
+    for d in (OUT, WEB, RES):
+        d.mkdir(parents=True, exist_ok=True)
+    PP = Parts(V)
+    for k, w in W.items():
+        cq.exporters.export(w, str(OUT / f"{k}.step"))
+        cq.exporters.export(w, str(OUT / f"{k}.stl"), tolerance=0.02, angularTolerance=0.2)
+        if k in STEEL_SHEET + ("rod_spring",):                  # a mesh that bends (or stretches): each vertex carries its weight
+            tri, wt = getattr(PP, k + "_mesh")()
+            js = dict(tri=len(tri), pos=b64f(tri.ravel()), w=b64f(wt.ravel()))
+        else:
+            js = mesh(w, 0.03 if k in ("case", "plate", "ring_gear", "power_motor", "gearhead", "transfer_center") else 0.02)
+        (WEB / f"{k}.json").write_text(json.dumps(js))
+    fr = Timeline(V).run()
+    FP = [poses(V, f) for f in fr]
+    inst = instance_list(V)
+    check = None
+    if not a.no_check:
+        keyf = [i for i in range(1, len(fr)) if (fr[i]["th"] > 0) != (fr[i - 1]["th"] > 0) or fr[i]["fork"] != fr[i - 1]["fork"] and i % 2 == 0
+                or max(fr[i]["b"]) >= V.lat["bottom"] - 0.6 and i % 2 == 0]
+        res = run_check(FP, fr, every=9 if a.quick else 3, keep=keyf)
+        tres = [(i, t["rows"]) for i, _h, _g, t in res]
+        tbad = [(i, t["bad"]) for i, _h, _g, t in res if t["bad"]]
+        res = [(i, h, g) for i, h, g, _t in res]
+        rng = tendon_range(FP[0])
+        lo, hi = TENDON_RANGE()
+        tend = dict(frames=tendon_summary(tres), frames_bad=len(tbad), bad_examples=tbad[:5],
+                    range=dict(deg=[round(lo, 1), round(hi, 1)], step=4.0, rows=tendon_summary([(f"{th:.0f}°", t["rows"]) for th, t in rng]),
+                               n_bad=sum(1 for _th, t in rng if t["bad"])),
+                    r=V.mo["tendon"]["r"], tol=TENDON_TOL, wrap_deg=V.mo["tendon"]["wrap_deg"])
+        print(f"tendons: frames with problems {len(tbad)}, range {lo:.0f}..{hi:.0f} deg problems {tend['range']['n_bad']}")
+        for r_ in tend["frames"][:6] + tend["range"]["rows"][:6]:
+            print("  ", r_)
+        n_hit = sum(1 for _, h, _ in res if h)
+        worst = {}
+        for i, h, g in res:
+            for mv, gd, d, lim, what in g:
+                key = what
+                if key not in worst or d > worst[key][0]:
+                    worst[key] = [d, lim, i, mv, gd]
+        gaps = [dict(what=k, max_gap=v[0], limit=v[1], ok=v[0] <= v[1] + 1e-6, frame=v[2]) for k, v in worst.items()]
+        check = dict(frames_checked=len(res), frames_total=len(fr), frames_with_overlap=n_hit,
+                     overlaps=[dict(frame=i, t=round(fr[i]["t"], 2), pairs=h) for i, h, _ in res if h][:40],
+                     guides=gaps, ok=bool(n_hit == 0 and all(g["ok"] for g in gaps)), checked=[i for i, _, _ in res],
+                     per_frame={i: dict(hits=h, gaps=[x[:3] for x in g if x[2] > x[3] + 1e-6]) for i, h, g in res},
+                     tendons=tend)
+        check["ok"] = bool(check["ok"] and not tbad and tend["range"]["n_bad"] == 0)
+        print(f"check: {len(res)} frames, overlaps in {n_hit}, guides ok: {all(g['ok'] for g in gaps)}  {time.time() - t0:.0f} s")
+        for g in gaps:
+            print(f"  {g['what']:30s} max gap {g['max_gap']:.3f} (<= {g['limit']}) {'OK' if g['ok'] else 'NG'}")
+        for o in check["overlaps"][:8]:
+            print("  overlap", o)
+    movers = [n for n, *_r, g in inst if g == "move"]
+    arr = np.array([[FP[i][n] for n in movers] for i in range(len(fr))], float)
+    dnames = [n for n, p, *_r in inst if p in DEFORM]
+    dval = np.array([[deflections(V, f)[n] for n in dnames] for f in fr], float)
+    state = [dict(t=round(f["t"], 3), text=f["text"], staged=f["staged"], active=f["active"], th=round(f["th"], 3),
+                  drop=round(f["drop"], 3), eng=round(f["eng"], 3), tip=round(f["tip"], 3), power=f["power"],
+                  A=round(f["A"], 2), fork=[round(x, 3) for x in f["fork"]], b=[round(x, 3) for x in f["b"]],
+                  slider=[round(x, 3) for x in f["slider"]], q=[round(x, 2) for x in f["q"]],
+                  c_defl=[round(x, 3) for x in f["c_defl"]], leaf=round(f["leaf"], 3)) for f in fr]
+    pf = {}
+    if check:
+        for i, v in check.pop("per_frame").items():
+            if v["hits"] or v["gaps"]:
+                pf[str(i)] = v
+    td = V.mo["tendon"]
+    tendons = dict(paths=tendon_paths(V), r=td["r"], bead_pitch=td["bead_pitch"], r_drum=V.mo["drum"]["r"],
+                   angs=list(V.angs), Rm=V.Rm, sleeve=V.mo["anchor"]["sleeve"])
+    anim = dict(fps=V.c["demo"]["fps"], n=len(fr), movers=movers, pose=b64f(arr.ravel()),
+                deform=dict(names=dnames, dir={n: DEFORM[_inst_part(inst, n)] for n in dnames}, val=b64f(dval.ravel())),
+                fixed={n: FP[0][n] for n, *_r, g in inst if g == "fixed"}, state=state,
+                check_frames=check["checked"] if check else [], problems=pf, tendons=tendons,
+                finger=finger_frames(V, fr))
+    if check:
+        check.pop("checked")
+    (WEB / "anim.json").write_text(json.dumps(anim, ensure_ascii=False, separators=(",", ":")))
+    dc = V.design_checks()
+    man = dict(parts=[dict(name=k, file=f"v2/{k}.json", note=NOTES.get(k, ""),
+                           size_mm=[round(x, 1) for x in (lambda b: (b.xlen, b.ylen, b.zlen))(W[k].val().BoundingBox())],
+                           count=sum(1 for _n, p, *_ in inst if p == k)) for k in W],
+               instances=[dict(name=n, part=p, rgba=col + [al], group=g) for n, p, col, al, g in inst],
+               design=dc, check=check,
+               bought=__import__("yaml").safe_load((ROOT / "config" / "v2_bought.yaml").read_text())["groups"],
+               finger_notes=__import__("cad.build_finger", fromlist=["NOTES"]).NOTES)
+    (WEB / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1))
+    (RES / "check.json").write_text(json.dumps(dict(design=dc, check=check), ensure_ascii=False, indent=1))
+    print("design ok:", dc["ok"], f"-> {WEB}  {time.time() - t0:.0f} s")
+
+
+if __name__ == "__main__":
+    main()

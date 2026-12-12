@@ -1,0 +1,39 @@
+# 案1（予約・一斉反映、parts.html）の購入品（印刷しない部品）。parts.html の「購入品」の表になる
+# （cad/build_preselect.py が manifest.json に入れる）。動力・書き込み・センサーと電気は案2と同じなので、
+# config/v2_bought.yaml の2つ目以降の組をそのまま足す（same_as_v2）。
+# link_kind・price_jpy の決まりは v2_bought.yaml と同じ（price_jpy は 1個あたりの概算、未確認。閲覧 2026-12）。
+same_as_v2: true
+groups:
+  - name: 関節モジュール（×4）と反映リング
+    items:
+      - {name: "平行ピン φ1.5 × 5（ドグクラッチの爪）", spec: "焼入れ鋼、JIS B 1354 相当。入力側とケース側に各12本 × 4モジュール", qty: 96, price_jpy: 10,
+         link: "https://www.monotaro.com/s/?q=%E5%B9%B3%E8%A1%8C%E3%83%94%E3%83%B3+1.5mm", link_kind: 検索,
+         note: "約2 mm を樹脂に圧入。先端は丸め（config/parts.yaml の dog_pin）"}
+      - {name: "平行ピン φ1.5（遊星の軸）", spec: "長さ約 6.2（キャリアの穴 z 13.2〜19.4）。爪と同じ径", qty: 12, price_jpy: 10,
+         link: "https://www.monotaro.com/s/?q=%E5%B9%B3%E8%A1%8C%E3%83%94%E3%83%B3+1.5mm", link_kind: 検索, note: "長さ 6 の品を選ぶ"}
+      - {name: "平行ピン φ1.5 × 5.7（反映プランジャのピン）", spec: "プランジャの耳に圧入", qty: 4, price_jpy: 10,
+         link: "https://www.monotaro.com/s/?q=%E5%B9%B3%E8%A1%8C%E3%83%94%E3%83%B3+1.5mm", link_kind: 検索, note: "規格の長さは 6。0.3 削るか穴を深くする"}
+      - {name: "ピアノ線 φ0.8（予約スライダのピン）", spec: "SWP-A φ0.8 を長さ約 1.5 に切る", qty: 4, price_jpy: 20,
+         link: "https://www.monotaro.com/s/?q=%E3%83%94%E3%82%A2%E3%83%8E%E7%B7%9A+0.8mm", link_kind: 検索, note: ""}
+      - {name: "圧縮コイルばね（予約ばね）", spec: "予圧 1.2 N。予約スライダのかごとフォークのつめの間に 2本", qty: 8, price_jpy: 50,
+         link: "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+2mm", link_kind: 検索,
+         note: "外径・長さは未定（かごの中は約 2 mm 角）。案2ではこれを C 形の板ばね 1枚にした"}
+      - {name: "圧縮コイルばね（フォークのばね）", spec: "予圧 0.4 N、k 0.2 N/mm。シフタの軸の上下に 2本", qty: 8, price_jpy: 50,
+         link: "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+2mm", link_kind: 検索, note: "寸法は未定"}
+      - {name: "圧縮コイルばね（反映プランジャの戻し）", spec: "予圧 0.3 N、k 0.1 N/mm。つばとトンネルの間", qty: 4, price_jpy: 50,
+         link: "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+3mm", link_kind: 検索, note: "寸法は未定"}
+      - {name: "ばね（ラッチのボタンの戻し）", spec: "OFF で 1.5 N、k 0.4 N/mm", qty: 4, price_jpy: 50,
+         link: "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+3mm", link_kind: 検索, note: "ハートカムと一緒に決める（未作図）"}
+      - {name: "ばね（反映リングの戻し）", spec: "戻しのトルク 2 mN·m。リング上面のつめと隔壁の柱の間", qty: 1, price_jpy: 50,
+         link: "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+2mm", link_kind: 検索, note: "案2では板ばね（SUS301-CSP 0.2）"}
+      - {name: "腱（PE 編み糸、ダイニーマ）", spec: "φ0.5 前後。1関節に 1本（ドラムから指まで片側 約 0.25 m × 2）", qty: 4, price_jpy: 100,
+         link: "https://www.liros.com/catalog/en/dc-35-p3399/", link_kind: 候補,
+         note: "φ0.5 ちょうどの品は見つからなかった。LIROS DC 35 は約 0.38 mm。案1ではドラムでの止め方は未作図"}
+  - name: 書き込み係（案1の押し棒）
+    items:
+      - {name: "圧縮コイルばね（押し棒の先）", spec: "予圧 6 N、k 2 N/mm、逃げ 0.6 mm", qty: 1, price_jpy: 50,
+         link: "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+3mm", link_kind: 検索, note: "寸法は未定"}
+      - {name: "ばね（押し棒の戻し）", spec: "約 0.5 N（ほぼ一定）", qty: 1, price_jpy: 50,
+         link: "https://www.monotaro.com/s/?q=%E5%9C%A7%E7%B8%AE%E3%82%B3%E3%82%A4%E3%83%AB%E3%83%90%E3%83%8D+%E5%A4%96%E5%BE%84+3mm", link_kind: 検索, note: ""}
+      - {name: "鋼球とばね（カムとターレットの戻り止め）", spec: "ばねの力 0.8 N", qty: 1, price_jpy: 100,
+         link: "https://www.monotaro.com/s/?q=%E3%83%9C%E3%83%BC%E3%83%AB%E3%83%97%E3%83%A9%E3%83%B3%E3%82%B8%E3%83%A3", link_kind: 検索, note: "市販のボールプランジャでもよい。寸法は未定"}

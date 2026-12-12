@@ -55,6 +55,15 @@ def box(x0, x1, y0, y1, z0, z1):
     return cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0).translate(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
 
 
+def rbox(x0, x1, y0, y1, z0, z1, r, ends=0.0):
+    """Box along x with its four long edges rounded (radius r) and, if ends > 0, the edges of
+    its +x end face rounded too (a rod, not a stick with sharp edges)."""
+    w = box(x0, x1, y0, y1, z0, z1).edges("|X").fillet(r)
+    if ends > 0:
+        w = w.faces(">X").edges().fillet(ends)
+    return w
+
+
 def tube(r0, r1, z0, z1):
     w = cq.Workplane("XY").circle(r1)
     if r0 > 0:
@@ -146,7 +155,7 @@ class Parts:
     def plunger(self):
         pp = self.M.pp
         h = pp["width"] / 2
-        w = box(pp["rest"], pp["head"]["u"][1], -h, h, -h, h)
+        w = rbox(pp["rest"], pp["head"]["u"][1], -h, h, -h, h, 0.6)
         hw = pp["head"]["width"] / 2
         w = w.union(box(*pp["head"]["u"], -hw, hw, -h, h))
         cw = pp["collar"]["width"] / 2
@@ -184,7 +193,8 @@ class Parts:
         (slider = -ratio * button travel up to ON, then flat, so pushing to the bottom does not
         move the slider further)."""
         M, b = self.M, self.mp["button"]
-        w = box(M.b_off, M.b_off + b["length"], -b["width"] / 2, b["width"] / 2, -b["height"] / 2, b["height"] / 2)
+        w = rbox(M.b_off, M.b_off + b["length"], -b["width"] / 2, b["width"] / 2, -b["height"] / 2, b["height"] / 2,
+                 b["edge_r"], b["end_r"])
         lg = b["lug"]
         R = M.Rm
         w = w.union(box(R + lg["x"][0], R + lg["x"][1], b["width"] / 2 - 0.01, lg["y"][1], *lg["z"]))
@@ -337,6 +347,11 @@ class Parts:
         w = tube(s["bore"], s["r"], z0, z1)
         h = self.M.c["module"]["dog_clutch"]["engage_depth"] + 0.1
         w = w.cut(self.dog_pins(z0 - 0.1, z0 + h, 0.05)).cut(self.dog_pins(z1 - h, z1 + 0.1, 0.05))
+        d = self.M.c["module"]["dog_clutch"]                            # open the pin holes to the outside: a slot with
+        hw = d["pin_diameter"] / 2 + 0.05                               # parallel walls, not a knife edge where a hole
+        for k in range(d["teeth"]):                                     # just breaks through the outer surface
+            for za, zb in ((z0 - 0.1, z0 + h), (z1 - h, z1 + 0.1)):
+                w = w.cut(rotz(box(d["mean_radius"], s["r"] + 0.5, -hw, hw, za, zb), 360 * k / d["teeth"]))
         g = s["groove"]
         zm = (z0 + z1) / 2
         w = w.cut(tube(g["r"], s["r"] + 0.1, zm - g["half"], zm + g["half"]))
@@ -457,13 +472,29 @@ class Parts:
         M = self.M
         h = M.rod_w / 2
         e = M.tip_rest
-        return box(M.r_base, e - 2.0, -h, h, -h, h).union(box(e - 2.0 - 0.01, e - 1.0, -0.6, 0.6, -0.6, 0.6))
+        r = self.M.rod["edge_r"]
+        st = self.M.rod["stem"]
+        body = box(M.r_base, e - 2.0, -h, h, -h, h).edges("|X").fillet(r)
+        body = body.faces(">X").edges().fillet(st["root_r"])                # the shoulder round the stem
+        stem = self._stem(e - 2.0, e - 1.0, st["d"] / 2, st["root_r"])
+        return body.union(stem)
+
+    @staticmethod
+    def _stem(x0, x1, r, rr, n=12):
+        """Round stem along +x from x0 to x1, radius r, with a fillet of radius rr into the face x = x0."""
+        b = np.linspace(0, math.pi / 2, n)                             # fillet circle centred (x0 + rr, r + rr)
+        arc = [(x0 + rr - rr * math.cos(t), r + rr - rr * math.sin(t)) for t in b]
+        pts = [(x0 - 0.01, 0), (x0 - 0.01, r + rr), *arc, (x1, r), (x1, 0)]
+        return cq.Workplane("XY").polyline(pts).close().revolve(360, (0, 0, 0), (1, 0, 0))
 
     def rod_cap(self):
         M = self.M
         h = M.rod_w / 2
         e = M.tip_rest
-        return box(e - 1.5, e, -h, h, -h, h).cut(box(e - 1.6, e - 0.5, -0.7, 0.7, -0.7, 0.7))
+        st = self.M.rod["stem"]
+        cap = box(e - 1.5, e, -h, h, -h, h).edges("|X").fillet(self.M.rod["edge_r"])
+        cap = cap.faces(">X").edges().fillet(self.M.rod["tip_r"])          # the face that pushes: rounded rim
+        return cap.cut(cq.Workplane("YZ").circle(st["d"] / 2 + st["gap"]).extrude(1.1).translate((e - 1.6, 0, 0)))
 
 
 # ---------------------------------------------------------------------- instances and poses
@@ -626,6 +657,17 @@ NOTES = {
 }
 
 
+def bought_list():
+    """config/preselect_bought.yaml, then (same_as_v2) the power, writer and electronics groups of config/v2_bought.yaml."""
+    import yaml
+    cfg = pathlib.Path(__file__).resolve().parents[1] / "config"
+    b = yaml.safe_load((cfg / "preselect_bought.yaml").read_text())
+    g = list(b["groups"])
+    if b.get("same_as_v2"):
+        g += yaml.safe_load((cfg / "v2_bought.yaml").read_text())["groups"][1:]
+    return g
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
@@ -717,7 +759,7 @@ def main():
                       ring_z=M.rg["z"], lockpin_z=M.lp["z"]),
         design=dc, force=dict(F_max=cf["F_max"], F_square_notch=cf["F_square_notch"], tip_spring=cf["tip_spring"],
                               pin_push=cf["pin_push_N"], mu=cf["mu"]),
-        check=check)
+        check=check, bought=bought_list())
     (WEB / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1))
     (RES / "preselect_mech.json").write_text(json.dumps(dict(design=dc, force=cf, check=check), ensure_ascii=False, indent=1))
     print("design ok:", dc["ok"], " commit force max %.2f N (square notch %.1f N)" % (cf["F_max"], cf["F_square_notch"]))

@@ -1,0 +1,165 @@
+{
+ "rules": {
+  "printed": 1.5,
+  "steel": 1.0
+ },
+ "edge_tol": 0.55,
+ "parts": {
+  "ring": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 2994.23,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "plate": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.08,
+   "volume_mm3": 1880.95,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "lock_pin": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 86.05,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "case": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.08,
+   "volume_mm3": 4160.87,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "input": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 1036.4,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": true
+  },
+  "output": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.08,
+   "volume_mm3": 1822.75,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "sleeve": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 635.38,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "shifter": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 52.03,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "fork": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 471.74,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "slider": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 473.54,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "button": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 193.81,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "bracket": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 761.01,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "cup": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 1232.88,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "cam": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 677.89,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "rod": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 131.48,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "transfer_center": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 4464.87,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": true
+  },
+  "transfer_lay": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 1133.09,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": true
+  }
+ },
+ "not_voxelised": {
+  "ring_gear": "内歯64・m1.0：ピッチ円の歯の厚さ 1.57、歯底から外周まで 2.75（大きいのでボクセルにしない）"
+ }
+}

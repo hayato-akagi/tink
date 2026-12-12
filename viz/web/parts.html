@@ -52,6 +52,12 @@ td.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 td.ok{color:var(--on);font-weight:700}td.ng{color:var(--bad);font-weight:700}
 .note{font-size:12px;color:var(--mute);margin:8px 0 0}
 .big{font-size:13px;color:var(--ink)}
+.vis{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:13px;margin:4px 0 2px}
+.vis label{display:flex;gap:6px;align-items:center;min-height:28px;cursor:pointer}
+.vis input{width:18px;height:18px;accent-color:var(--new);margin:0}
+.vis .gh{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute);font-weight:700;margin-top:6px}
+.vis .gh button{min-height:26px;padding:0 8px;font-size:12px}
+.thin-ng{color:var(--bad);font-weight:700}.thin-ok{color:var(--on);font-weight:700}
 ul{font-size:13px;margin:0;padding-left:1.3em}ul li{margin:3px 0}
 </style>
 </head>
@@ -59,18 +65,24 @@ ul{font-size:13px;margin:0;padding-left:1.3em}ul li{margin:3px 0}
 <header>
   <h1>予約・一斉反映の機構（提案）：部品と動き</h1>
   <p>書き込みモーター1つだけで動かしています。正転でターレットを送り、逆転でカムが押し棒を押します。ボタンを押すと予約だけが変わり、モジュールの間にある反映プランジャを押すと反映されます。各部品の位置は、形（リングの窓と溝、カム、ゼネバ）からそのまま計算しています。確かめたコマでは、部品どうしの重なりと、各部品が案内に接しているかを、CADの実体で確かめています。ピンクが新しい部品、黄色がロックピン、青が書き込み係です。ドラッグで回転、ホイールで拡大できます。
-  <a href="index.html">← 3D再生（指のシミュレーション）へ</a>　<a href="commit.html">反映の仕組みを章ごとに見る →</a></p>
+  <a href="index.html">← 3D再生（指のシミュレーション）へ</a>　<a href="commit.html">反映の仕組みを章ごとに見る →</a>　<a href="v2.html">案2（印刷しやすく作り直した案、N2 = 1）→</a></p>
+  <nav class="tabs" aria-label="ページ"><a href="#" data-tab="main">動きと確認</a><a href="#parts" data-tab="parts">部品と購入品</a></nav>
 </header>
-<main>
+<main id="mainview">
   <section>
     <div class="stage" id="stage"><canvas id="cv"></canvas><div id="tags"></div><div class="hud" id="hud"></div><div class="chk" id="chk"></div><div class="load" id="load">部品を読み込み中…</div></div>
     <div class="bar"><button id="play" aria-pressed="true">一時停止</button><button id="back" aria-label="1コマ戻す">◀</button><button id="fwd" aria-label="1コマ進める">▶</button>
       <input type="range" id="scrub" min="0" max="1" value="0" aria-label="時刻"><span class="time" id="time"></span></div>
     <div class="bar"><span class="lbl">速さ</span><span id="speeds"></span><span class="lbl">表示</span>
-      <button id="cut" aria-pressed="false">モジュールを断面に</button><button id="hide" aria-pressed="false">ケースと隔壁を隠す</button></div>
+      <button id="cut" aria-pressed="false">モジュールを断面に</button>
+      <button id="pre-mech" aria-pressed="true">予約・一斉反映の機構だけ</button><button id="pre-all" aria-pressed="false">全部の部品</button>
+      <button id="thin" aria-pressed="false">細い所を赤で（1.2 mm 未満）</button></div>
     <div class="bar"><span class="lbl">視点</span><span id="views"></span></div>
   </section>
   <aside class="side">
+    <h2>部品の表示</h2>
+    <div class="vis" id="vis"></div>
+    <p class="note">最初は予約・一斉反映の機構だけを出しています（動力の歯車・出力軸・遊星・ドラム・腱は隠しています）。チェックで部品ごとに出し入れできます。</p>
     <h2>各モジュールの状態</h2>
     <div class="st" id="state"><span class="h">関節</span><span class="h">予約（ボタン）</span><span class="h">ロックピン</span><span class="h">クラッチ</span></div>
     <h2>なぜリングを回すまで反映されないか</h2>
@@ -82,10 +94,13 @@ ul{font-size:13px;margin:0;padding-left:1.3em}ul li{margin:3px 0}
     <h2>確かめたこと（CADの実体で）</h2>
     <p class="note big" id="chksum"></p>
     <table><thead><tr><th>動く部品：案内</th><th>最大のすきま</th><th>許す値</th><th></th></tr></thead><tbody id="guides"></tbody></table>
+    <h2>肉厚（印刷する部品 1.2 mm 以上、鋼のピン φ1.0 以上）</h2>
+    <p class="note big" id="thinsum"></p>
+    <table><thead><tr><th>部品</th><th>いちばん薄い所</th><th></th></tr></thead><tbody id="thintab"></tbody></table>
     <h2>設計の数値</h2>
     <table><tbody id="design"></tbody></table>
-    <h2>部品（STEP と STL：cad/out/preselect/）</h2>
-    <table><thead><tr><th>部品</th><th>数</th><th>大きさ mm</th><th>メモ</th></tr></thead><tbody id="parts"></tbody></table>
+    <h2>部品と購入品</h2>
+    <p class="note big">部品（STEP と STL：cad/out/preselect/）と購入品は、<a href="#parts">部品と購入品のページ</a>で1つずつ 3D で見られます（表示と同じ網目を STL で保存できます。STEP は cad/out/ にあります）。</p>
     <h2>まだ確かめていないこと</h2>
     <ul>
       <li>モジュールの中は簡略です。ハートカムは描いていません（ボタンの ON/OFF の位置は計算で置いています）。予約スライダは、ボタンの溝カムに入ったピンで動きます（溝の傾きが仕様の比 2.2/1.5）。N2 の減速とドラムも描いていません。予約スライダは軸方向に約 20 mm まで伸びるので、モジュールの長さと合うかを区切り2で確かめます。</li>
@@ -95,9 +110,11 @@ ul{font-size:13px;margin:0;padding-left:1.3em}ul li{margin:3px 0}
     </ul>
   </aside>
 </main>
+<div id="catalog" class="catpage" hidden></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="train.js"></script>
+<script src="catalog.js"></script>
 <script>
 {
 const NAMES = ['ABD', 'MCP', 'PIP', 'DIP'];
@@ -105,7 +122,8 @@ let M, A, renderer, scene, camera, controls, pose, spr;
 const G = {}, meshes = {}, springLines = [];
 const tags = [];
 let TT = null, iDrum = [];
-let f = 0, playing = true, speed = 1, last = null, cutOn = false, hideOn = false;
+let f = 0, playing = true, speed = 1, last = null, cutOn = false, THIN = null, thinOn = false;
+const thinObjs = {};
 const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const rad = d => d * Math.PI / 180;
@@ -115,6 +133,7 @@ async function load() {
   const [m, a] = await Promise.all([fetch('parts/manifest.json').then(r => { if (!r.ok) throw new Error('manifest ' + r.status); return r.json(); }),
                                     fetch('parts/anim.json').then(r => { if (!r.ok) throw new Error('anim ' + r.status); return r.json(); })]);
   M = m; A = a; pose = f32(A.pose); spr = f32(A.springs);
+  THIN = await fetch('parts/thin.json').then(r => r.ok ? r.json() : null).catch(() => null);
   build();
   let n = 0;
   for (const p of M.parts) {
@@ -136,6 +155,12 @@ async function load() {
     if (ins.group === 'fixed') place(grp, A.fixed[ins.name]);
   }
   TT = Tendons(A.tendons, scene, THREE, m => { m.clippingPlanes = []; });
+  if (THIN) for (const ins of M.instances) {
+    const t = THIN.parts[ins.part]; if (!t || !t.pts.length) continue;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(t.pts), 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({color:0xff1a1a, size:0.22, depthTest:false, transparent:true, opacity:.9}));
+    pts.renderOrder = 5; pts.visible = false; G[ins.name].add(pts); thinObjs[ins.name] = pts;
+  }
   iDrum = A.tendons.drums.map(n => A.movers.indexOf(n));
   document.getElementById('load').remove();
   tables(); ui(); setView('all'); show(0); requestAnimationFrame(loop);
@@ -214,7 +239,54 @@ function state(s) {
     `<span class="row chip ${eng <= 0.05 ? 'free' : ''}">${eng > 0.05 ? 'ロック ' + eng.toFixed(2) : '外れ'}</span>` +
     `<span class="row chip ${s.active[j] ? 'on' : ''}">${Math.abs(s.fork[j]) > 1e-3 && Math.abs(s.fork[j] + M.geometry.s_travel) > 1e-3 ? '移動中' : (s.active[j] ? 'ON' : 'OFF')}</span>`).join(''));
 }
+// ---- which parts are shown
+const PARTS_JA = {ring:'反映リング', plunger:'反映プランジャ', plunger_pin:'プランジャのピン', lock_pin:'ロックピン', button:'ボタン（ラッチ）',
+  slider:'予約スライダ', slider_pin:'予約スライダのピン', fork:'シフトフォーク', shifter:'シフタ', sleeve:'クラッチのスリーブ', springs:'ばね',
+  cup:'ターレットのカップ', cam:'カム', rod_body:'押し棒', rod_cap:'押し棒の先', plate:'面2の隔壁', case:'モジュールのケース', housing:'前腕の外筒',
+  input_disc:'入力の爪', input_gear:'入力歯車', pinion:'動力のピニオン', ring_gear:'動力のリングギア', out_shaft:'出力軸', planet:'遊星歯車',
+  pg_housing:'遊星の内歯車', drum:'ドラム', bracket:'ドラムの受け', pulleys:'ガイド滑車', tendons:'腱'};
+const VGROUPS = [
+  ['反映（リングとロック）', ['ring', 'plunger', 'plunger_pin', 'lock_pin'], true],
+  ['予約（モジュールの中）', ['button', 'slider', 'slider_pin', 'fork', 'shifter', 'sleeve', 'springs'], true],
+  ['書き込み係（面2）', ['cup', 'cam', 'rod_body', 'rod_cap'], true],
+  ['案内（固定）', ['plate', 'case'], true],
+  ['動力と出力（機構の外）', ['input_disc', 'input_gear', 'pinion', 'ring_gear', 'out_shaft', 'planet', 'pg_housing', 'drum', 'bracket', 'pulleys', 'tendons', 'housing'], false]];
+const shown = {};
+function applyVis() {
+  for (const g of Object.values(G)) g.visible = !!shown[g.userData.ins.part];
+  springLines.forEach(l => l.visible = !!shown.springs);
+  if (TT) { TT.groups.forEach(g => g.visible = !!shown.tendons); }
+  for (const [n, o] of Object.entries(thinObjs)) o.visible = thinOn;
+  document.querySelectorAll('#vis input[data-p]').forEach(c => c.checked = !!shown[c.dataset.p]);
+  const mech = VGROUPS.every(([, ps, on]) => ps.every(p => !!shown[p] === on)), all = Object.keys(PARTS_JA).every(p => !M || shown[p] || !has(p));
+  document.getElementById('pre-mech').setAttribute('aria-pressed', mech);
+  document.getElementById('pre-all').setAttribute('aria-pressed', all && !mech);
+}
+function has(p) { return p === 'springs' || p === 'tendons' || M.instances.some(i => i.part === p); }
+function preset(kind) { for (const [, ps, on] of VGROUPS) for (const p of ps) shown[p] = kind === 'all' ? true : on; applyVis(); }
+function visUI() {
+  const V = document.getElementById('vis');
+  V.innerHTML = VGROUPS.map(([gl, ps], gi) => `<div class="gh">${esc(gl)}<button data-g="${gi}" data-on="1">出す</button><button data-g="${gi}" data-on="0">隠す</button></div>` +
+    ps.filter(has).map(p => `<label><input type="checkbox" data-p="${p}">${esc(PARTS_JA[p] || p)}</label>`).join('')).join('');
+  V.querySelectorAll('input[data-p]').forEach(c => c.onchange = () => { shown[c.dataset.p] = c.checked; applyVis(); });
+  V.querySelectorAll('button[data-g]').forEach(b => b.onclick = () => { for (const p of VGROUPS[+b.dataset.g][1]) shown[p] = b.dataset.on === '1'; applyVis(); });
+  document.getElementById('pre-mech').onclick = () => preset('mech');
+  document.getElementById('pre-all').onclick = () => preset('all');
+  const T = document.getElementById('thin');
+  T.disabled = !THIN; if (!THIN) T.title = 'thin.json がありません（python -m cad.thickness）';
+  T.onclick = () => { thinOn = !thinOn; T.setAttribute('aria-pressed', thinOn);
+    for (const g of Object.values(G)) { const m = g.userData.mat; m.opacity = thinOn ? Math.min(g.userData.ins.rgba[3], .35) : g.userData.ins.rgba[3]; m.transparent = thinOn || g.userData.ins.rgba[3] < 1; m.depthWrite = !thinOn && g.userData.ins.rgba[3] >= .5; m.needsUpdate = true; }
+    applyVis(); };
+  preset('mech');
+}
+function thinTable() {
+  if (!THIN) { document.getElementById('thinsum').textContent = '確かめていません（python -m cad.thickness）。'; return; }
+  const P = THIN.parts, ng = Object.entries(P).filter(([, v]) => !v.ok);
+  document.getElementById('thinsum').innerHTML = `機構の部品 ${Object.keys(P).length} 種のうち、<b>${ng.length ? ng.length + ' 種に細い所が残っています' : 'すべて基準を満たしています'}</b>。部品を細かい立方体（0.05 mm）に分け、直径 1.2 mm の球が入らない所を探しました（角の丸めほどの浅い所は除く）。「細い所を赤で」で場所を出せます。`;
+  document.getElementById('thintab').innerHTML = Object.entries(P).map(([k, v]) => `<tr><td>${esc(PARTS_JA[k] || k)}</td><td class="r">${v.ok ? '—' : v.worst.toFixed(2) + ' mm'}</td><td class="${v.ok ? 'ok' : 'ng'}">${v.ok ? 'OK' : '細い'}</td></tr>`).join('');
+}
 function tables() {
+  thinTable(); visUI();
   checked = new Set(A.check_frames);
   const ck = M.check;
   document.getElementById('chksum').innerHTML = ck ? `全 ${ck.frames_total} コマのうち ${ck.frames_checked} コマ（2コマおきと、ロックの外れ・かかりの前後や向きが変わる所すべて）で、部品の実体を置いて確かめました。<b>${ck.frames_with_overlap === 0 ? '重なり：なし' : '重なり：' + ck.frames_with_overlap + ' コマ'}</b>。動く部品はどれも、案内とのすきまが下の表の値以内で、浮いていません。` : '確認していません（--no-check）。';
@@ -229,7 +301,6 @@ function tables() {
     ['反映の力（推定）', `最大 ${fo.F_max.toFixed(1)} N（4つとも切り替えるとき）。押し棒の先のばね ${fo.tip_spring} N。溝が角形なら ${fo.F_square_notch.toFixed(1)} N`],
   ];
   document.getElementById('design').innerHTML = rows.map(([a, b]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join('');
-  document.getElementById('parts').innerHTML = M.parts.filter(p => p.name !== 'housing').map(p => `<tr><td>${esc(p.name)}</td><td class="r">${p.count}</td><td class="r">${p.size_mm.join('×')}</td><td>${esc(p.note)}</td></tr>`).join('');
   // chapters from the text changes
   const ch = []; A.state.forEach((s, i) => { if (!ch.length || ch[ch.length - 1].text !== s.text) ch.push({text:s.text, a:i}); });
   ch.forEach((c, i) => c.b = i + 1 < ch.length ? ch[i + 1].a : A.n);
@@ -240,14 +311,13 @@ const VIEWS = {all:['全体', [55, -95, 80], [0, 0, 0]], ring:['反映リング�
   mod:['ABD の中（断面）', [26, -70, 20], [24, 0, 4], true], lock:['ロックピンとフォーク', [6, -26, 16], [17, 0, 5], true],
   side:['横から', [0, -120, 4], [0, 0, 2]],
   drive:['ABD のクラッチの先（遊星・ドラム）', [30, -58, 42], [25, 0, 18], true], power:['リングギアと入力歯車', [10, -95, -70], [0, 0, -25]]};
-function setView(v) { const [, p, t, cut] = VIEWS[v]; camera.position.set(...p); controls.target.set(...t); controls.update();
+function setView(v) { const [, p, t, cut] = VIEWS[v];
+  if (v === 'drive' || v === 'power') { for (const q of VGROUPS[4][1]) if (q !== 'housing') shown[q] = true; applyVis(); } camera.position.set(...p); controls.target.set(...t); controls.update();
   if (cut !== undefined || v === 'all') setCut(!!cut);
   document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); }
 function setCut(on) { cutOn = on; document.getElementById('cut').setAttribute('aria-pressed', on);
   for (const g of Object.values(G)) { const n = g.userData.ins.name;
     g.userData.mat.clippingPlanes = on && (/^(?!planet)[a-z]+_0$/.test(n) || /^planet_0_\d$/.test(n)) && !/plunger|ppin/.test(n) || on && n === 'plate' ? [clip] : []; g.userData.mat.needsUpdate = true; } }
-function setHide(on) { hideOn = on; document.getElementById('hide').setAttribute('aria-pressed', on);
-  for (const g of Object.values(G)) { const p = g.userData.ins.part; if (['case', 'plate', 'housing', 'pg_housing', 'bracket'].includes(p)) g.visible = !on; } }
 function ui() {
   const S = document.getElementById('scrub'); S.max = A.n - 1;
   S.oninput = e => { setPlay(false); show(+e.target.value); };
@@ -259,7 +329,6 @@ function ui() {
     b.onclick = () => { speed = v; sp.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', +x.dataset.s === v)); }; sp.appendChild(b); }
   sp.querySelector('[data-s="1"]').setAttribute('aria-pressed', true);
   document.getElementById('cut').onclick = () => setCut(!cutOn);
-  document.getElementById('hide').onclick = () => setHide(!hideOn);
   const vw = document.getElementById('views');
   for (const [k, [l]] of Object.entries(VIEWS)) { const b = document.createElement('button'); b.textContent = l; b.dataset.v = k; b.onclick = () => setView(k); vw.appendChild(b); }
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === ' ') { e.preventDefault(); setPlay(!playing); }
@@ -276,6 +345,7 @@ function loop(now) {
   const st = A.state[Math.floor(f)];
   for (const t of tags) {
     const g = G[t.at]; if (!g) continue;
+    if (!g.visible) { t.el.style.display = 'none'; continue; }
     if (t.rel) { const c = Math.cos(g.rotation.z), sn = Math.sin(g.rotation.z); v3.set(g.position.x + c * t.off[0] - sn * t.off[1], g.position.y + sn * t.off[0] + c * t.off[1], g.position.z + t.off[2]); }
     else v3.set(g.position.x + t.off[0], g.position.y + t.off[1], g.position.z + t.off[2]);
     if (t.j !== undefined) { t.el.textContent = `${NAMES[t.j]} 予約${st.staged[t.j] ? 'ON' : 'OFF'}／クラッチ${st.active[t.j] ? 'ON' : 'OFF'}`; t.el.className = 'tag ' + (st.active[t.j] ? 'on' : ''); }
@@ -286,7 +356,21 @@ function loop(now) {
   controls.update(); renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
-load().catch(e => { (document.getElementById('load') || document.getElementById('hud')).textContent = '読み込みに失敗しました：' + e; console.error(e); });
+let CAT = null;
+const KINDS = {plunger_pin:'steel', slider_pin:'steel', housing:'ref'};
+function route() {
+  const cat = location.hash.startsWith('#parts');
+  document.getElementById('mainview').hidden = cat;
+  document.getElementById('catalog').hidden = !cat;
+  document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-current', (a.dataset.tab === 'parts') === cat ? 'page' : 'false'));
+  if (cat && M && !CAT)
+    CAT = Catalog({root:document.getElementById('catalog'), thin:THIN && THIN.parts, thinLimit:1.2, bought:M.bought,
+      groups:[{name:'案1の機構（cad/out/preselect/）', parts:M.parts.map(p => ({name:p.name, label:PARTS_JA[p.name] || p.name, file:p.file, count:p.count, size:p.size_mm,
+                 note:p.note, kind:KINDS[p.name] || 'print', stl:KINDS[p.name] === 'ref' ? null : `stl/preselect/${p.name}.stl`}))}]});
+  if (cat) scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+load().then(route).catch(e => { (document.getElementById('load') || document.getElementById('hud')).textContent = '読み込みに失敗しました：' + e; console.error(e); route(); });
 }
 </script>
 </body>

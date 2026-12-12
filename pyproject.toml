@@ -13,6 +13,7 @@ dependencies = [
 [project.optional-dependencies]
 sim = ["mujoco>=3.1"]
 dev = ["pytest>=8"]
+cad = ["cadquery>=2.4", "shapely>=2.0"]
 
 [build-system]
 requires = ["setuptools>=68"]
