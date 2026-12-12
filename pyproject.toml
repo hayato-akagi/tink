@@ -1,5 +1,5 @@
 [project]
-name = "onoff-revolver-finger"
+name = "tink"
 version = "0.1.0"
 description = "Finger with on/off dog-clutch modules in a revolver layout, written by one motor: analysis, MuJoCo simulation, CAD"
 requires-python = ">=3.11"
