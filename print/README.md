@@ -1,11 +1,19 @@
 # 3D プリントする部品
 
-`python -m cad.export_print` が作るフォルダです。手で直さないでください（作り直すと消えます）。
+3D プリントする部品の一覧です。`python -m cad.export_print` が作ります。
+
+**STEP と STL のファイルは git に入れていません。** GitHub の Releases から、次の2つをダウンロードしてください。
+
+- `print_parts.zip`：この一覧と、部品ごとの STEP・STL（`v2/`、`finger/`）
+- `assembly_v2.step.zip`：組み立てた位置の STEP です。購入品と指を含む全部の部品が入っていて、展開すると約 110 MB あります。位置は `viz/web/v2.html` の最初のコマ（全部のクラッチが OFF、指はまっすぐ）です。板ばねは曲げる前の形です。
+
+コードから作るときは、`cad.build_v2` と `cad.build_finger` のあとに `python -m cad.export_print --release` を実行します。`dist/` に2つの zip ができます（約2分）。
+
+ファイルについて：
 
 - `*.step`：形を直すためのファイルです。単位は mm です。CadQuery で作った形そのもので、作図の履歴はありません。Fusion、SolidWorks、FreeCAD などで、面を動かして直します。
 - `*.stl`：そのまま印刷するためのファイルです（許容差 0.02 mm）。
-- 部品はそれぞれ自分の座標で置いてあり、組み立てた位置にはありません。組み立てた様子は `viz/web/v2.html` で見られます。
-- 組み立てた位置の STEP（`assembly_v2.step.zip`：購入品と指も含む全部の部品。展開すると約 110 MB）は大きいので git に入れず、GitHub の Releases に置きます。`python -m cad.export_print --assembly` で作れます（約2分）。位置は `viz/web/v2.html` の最初のコマ（全部のクラッチが OFF、指はまっすぐ）で、板ばねは曲げる前の形です。
+- 部品ごとのファイルは、それぞれ自分の座標で置いてあり、組み立てた位置にはありません。組み立てた様子は `assembly_v2.step.zip` か、`viz/web/v2.html` で見られます。
 - 元になる数値は `config/v2.yaml` と `config/finger.yaml` です。STEP を直したときは、どこをどう直したかを知らせてください。数値に戻すと、重なりと肉厚の確認（`cad.build_v2`、`cad.thickness --v2`）をやり直せます。
 
 ## 案2の機構とモジュール（`v2/`）

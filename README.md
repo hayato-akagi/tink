@@ -65,8 +65,8 @@ uv venv .venv && uv pip install -p .venv -e ".[sim,dev,cad]"
 | `python -m cad.build_v2` | `cad/out/v2/`、`viz/web/v2/`、`results/v2/check.json` | 約40分（`--quick` で短く） |
 | `python -m cad.build_preselect` | `cad/out/preselect/`、`viz/web/parts/` | — |
 | `python -m cad.build_finger` | `cad/out/finger/`、`viz/web/finger/` | 約15分（`--reuse` で短く） |
-| `python -m cad.export_print` | `print/`（3D プリントする部品の STEP と STL） | 数秒 |
-| `python -m cad.export_print --assembly` | 上に加えて `print/assembly_v2.step.zip`（組み立てた位置の STEP。git に入れず Releases に置く） | 約2分 |
+| `python -m cad.export_print` | `print/`（3D プリントする部品の STEP・STL と一覧） | 数秒 |
+| `python -m cad.export_print --release` | 上に加えて、Releases に置く `dist/print_parts.zip` と `dist/assembly_v2.step.zip` | 約2分 |
 
 どれも `.venv/bin/python` で、このフォルダから実行します。くわしくは下の「くわしい説明」を見てください。
 
@@ -80,12 +80,24 @@ uv venv .venv && uv pip install -p .venv -e ".[sim,dev,cad]"
 | `cad/` | CadQuery で部品を作り、各コマで重なりと肉厚を確かめる |
 | `viz/` | ブラウザで見るページと、その生成 |
 | `results/` | 計算と確認の結果 |
-| `print/` | 3D プリントする部品（案2と指）の STEP（直す用）と STL（印刷する用）。部品の一覧は [print/README.md](print/README.md) |
+| `print/` | 3D プリントする部品（案2と指）の一覧（[print/README.md](print/README.md)）。STEP と STL は Releases にある |
 | `spec/` | 仕様 |
 | `tests/` | pytest |
 | `legacy/` | 以前の方式（下を見てください） |
 
-`cad/out/`（全部品の STEP・STL、約 220 MB）は git に入れていません。3D プリントする部品だけを `python -m cad.export_print` で `print/` に写して、git に入れています。
+## CAD のファイル（STEP・STL）
+
+STEP と STL は大きいので、git には入れていません。[Releases](../../releases) から次の2つをダウンロードできます。
+
+| ファイル | 中身 |
+|---|---|
+| `print_parts.zip` | 3D プリントする部品（案2と指）の STEP（直す用）と STL（印刷する用）。部品の一覧は [print/README.md](print/README.md) |
+| `assembly_v2.step.zip` | 組み立てた位置の STEP。購入品と指を含む全部の部品が入っています（展開すると約 110 MB） |
+
+コードから作るときは、次のコマンドを順に実行します。
+
+1. `cad.build_v2` と `cad.build_finger` を実行すると、全部品の STEP・STL が `cad/out/` にできます（約 220 MB）。
+2. `python -m cad.export_print --release` を実行すると、2つの zip が `dist/` にできます。
 
 ## 以前の方式
 
@@ -279,7 +291,7 @@ uv venv .venv && uv pip install -p .venv -e ".[sim,dev,cad]"
 - **購入品**：
   - 案2は `config/v2_bought.yaml`（リンクの種類つき）です。`cad.build_v2` が manifest に入れます。
   - 案1は `config/preselect_bought.yaml` です。`same_as_v2: true` の指定で、動力・電気・指の組を案2のファイルから足します。`cad.build_preselect` が manifest に入れます。
-- **ページ**：表示は「動きと確認」と「部品と購入品」（`#parts`）の2つです。部品の表示は `viz/web/catalog.js`（部品ごとの絵と 3D、購入品の表）です。印刷する部品の STEP と STL は、`cad.build_v2` と `cad.build_finger` のあと `python -m cad.export_print` で `print/` に写します。
+- **ページ**：表示は「動きと確認」と「部品と購入品」（`#parts`）の2つです。部品の表示は `viz/web/catalog.js`（部品ごとの絵と 3D、購入品の表）です。印刷する部品の STEP と STL は、`cad.build_v2` と `cad.build_finger` のあと `python -m cad.export_print --release` で zip にし、Releases に置きます（上の「CAD のファイル」）。
 - **腱の干渉の確認**（`tendon_check`）：
   - 腱の軸の折れ線（`tendon_line`）を、各コマの部品の実体に当てます。折れ線は、かしめ管の上 → ドラムの穴 → 巻き → 滑車 → 手首の板、の順です。
   - 判定の基準は次のとおりです。

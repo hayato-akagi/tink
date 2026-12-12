@@ -5,5 +5,6 @@ __pycache__/
 cad/out/
 viz/web/data_preselect_direct.json
 .claude/
-print/assembly_*.step
-print/assembly_*.step.zip
+dist/
+print/v2/
+print/finger/
