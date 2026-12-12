@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 cad/out/
 viz/web/data_preselect_direct.json
+.claude/
+print/assembly_*.step
+print/assembly_*.step.zip

@@ -1,0 +1,6 @@
+print/** linguist-generated
+viz/web/**/*.json linguist-generated
+results/** linguist-generated
+legacy/**/viz/web/**/*.json linguist-generated
+*.step -diff
+*.stl binary
