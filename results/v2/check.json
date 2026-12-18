@@ -105,10 +105,17 @@
     ]
    }
   ],
+  "overlap_pairs": {
+   "cam / rod": {
+    "max_mm3": 0.001,
+    "frames": 3,
+    "first": 192
+   }
+  },
   "guides": [
    {
     "what": "反映リング：隔壁の軸・受けのつめ",
-    "max_gap": 0.1,
+    "max_gap": 0.0993,
     "limit": 0.12,
     "ok": true,
     "frame": 0
@@ -132,7 +139,7 @@
     "max_gap": 0.1,
     "limit": 0.12,
     "ok": true,
-    "frame": 0
+    "frame": 39
    },
    {
     "what": "予約スライダ：ケースの壁",
@@ -178,21 +185,21 @@
    },
    {
     "what": "入力歯車：リングギア",
-    "max_gap": 0.045,
+    "max_gap": 0.0452,
     "limit": 0.15,
     "ok": true,
-    "frame": 243
+    "frame": 507
    },
    {
     "what": "動力のピニオン：リングギア",
-    "max_gap": 0.045,
+    "max_gap": 0.0452,
     "limit": 0.15,
     "ok": true,
-    "frame": 243
+    "frame": 507
    },
    {
     "what": "受け渡しの歯車：中間軸の歯車と中心の歯車",
-    "max_gap": 0.0479,
+    "max_gap": 0.0482,
     "limit": 0.15,
     "ok": true,
     "frame": 678
@@ -220,10 +227,10 @@
    },
    {
     "what": "G1・G2 の噛み合い",
-    "max_gap": 0.0489,
+    "max_gap": 0.0495,
     "limit": 0.15,
     "ok": true,
-    "frame": 21
+    "frame": 273
    },
    {
     "what": "カップリング：中心軸",
@@ -311,7 +318,7 @@
    },
    {
     "what": "C形の板ばねの根元：スライダのあご",
-    "max_gap": 0.03,
+    "max_gap": 0.0244,
     "limit": 0.06,
     "ok": true,
     "frame": 0
@@ -339,7 +346,7 @@
    },
    {
     "what": "ゼネバのロック：止まっている間の三日月と十字車（すきま 0.3）",
-    "max_gap": 0.3,
+    "max_gap": 0.2927,
     "limit": 0.35,
     "ok": true,
     "frame": 0

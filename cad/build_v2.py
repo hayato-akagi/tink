@@ -100,11 +100,265 @@ def dogs(n, r0, r1, deg, phase, z0, z1):
     return w
 
 
+# ---------------------------------------------------------------------- rounded roots (2026-12-16)
+# Every root where a pin, post, arm, hook, jaw or plate leaves its part gets a concave fillet (printed parts
+# break at sharp inside corners). Only the fits are left sharp: grooves, slots, pockets, holes, dog teeth.
+# The fillets are found as the part's sharp concave edges inside a region (part frame) and rounded by OCC;
+# what they add is checked against every other part in every frame like the rest.
+GEAR_ROOT_R = 0.25          # gear tooth roots (within the root clearance 0.25 m)
+
+
+def gear_poly(pts, z0, z1, internal=False, r=GEAR_ROOT_R):
+    """A gear's outline with the tooth roots rounded (external: closing; internal hole: opening)."""
+    g = Polygon(pts).buffer(0)
+    g = g.buffer(-r, quad_segs=6).buffer(r, quad_segs=6) if internal else g.buffer(r, quad_segs=6).buffer(-r, quad_segs=6)
+    return poly(np.array(g.simplify(0.002).exterior.coords)[:-1], z0, z1)
+
+
+def concave_edges(shape, ang_min=25.0):
+    """Sharp re-entrant edges of a solid: [(edge, midpoint (x, y, z))]."""
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from OCP.TopoDS import TopoDS
+    from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
+    m = TopTools_IndexedDataMapOfShapeListOfShape()
+    TopExp.MapShapesAndAncestors_s(shape.wrapped, TopAbs_EDGE, TopAbs_FACE, m)
+    out = []
+    for i in range(1, m.Extent() + 1):
+        e = cq.Edge(TopoDS.Edge_s(m.FindKey(i)))
+        fs = [cq.Face(TopoDS.Face_s(f)) for f in m.FindFromIndex(i)]
+        if len(fs) != 2 or e.Length() < 0.03:
+            continue
+        p, t = e.positionAt(0.5), e.tangentAt(0.5)
+        try:
+            n1, n2 = fs[0].normalAt(p), fs[1].normalAt(p)
+        except Exception:                                              # noqa: BLE001
+            continue
+        if math.degrees(math.acos(max(-1.0, min(1.0, n1.dot(n2))))) < ang_min:
+            continue
+        d = t.cross(n1)
+        if fs[0].distance(cq.Vertex.makeVertex(*(p + d * 0.02).toTuple())) > fs[0].distance(cq.Vertex.makeVertex(*(p - d * 0.02).toTuple())):
+            d = -d
+        if n2.dot(d) > 0.05:
+            out.append((e, p.toTuple()))
+    return out
+
+
+def section_poly(sh, z, n=0):
+    """The solid's cross-section at height z as a shapely (multi)polygon (holes kept)."""
+    from shapely.geometry import MultiPolygon
+    sl = sh.intersect(cq.Solid.makeBox(400, 400, 0.01, cq.Vector(-200, -200, z - 0.005)))
+    polys = []
+    for f in sl.Faces():
+        if abs(f.normalAt().z) < 0.99 or f.Center().z < z:
+            continue
+        def ring(wire):
+            L = wire.Length()
+            m = max(24, int(L / 0.05))
+            return [wire.positionAt(t).toTuple()[:2] for t in np.linspace(0, 1, m, endpoint=False)]
+        polys.append(Polygon(ring(f.outerWire()), [ring(w) for w in f.innerWires()]).buffer(0))
+    return unary_union(polys) if polys else MultiPolygon()
+
+
+def add_cove(w, z_face, sign, R, region=None, step=0.1):
+    """A concave fillet of radius R all round whatever leaves the face at z_face (sign +1: it rises above the
+    face, -1: it hangs below), on the face's own material only (the face's cross-section; holes, slots and
+    grooves in the face stay as they are). Built from slices `step` thick (finer than a printed layer)."""
+    sh = w.val() if hasattr(w, "val") else w
+    F = section_poly(sh, z_face + sign * 0.03)                        # what leaves the face
+    base = section_poly(sh, z_face - sign * 0.03)                     # the face's material
+    if region is not None:
+        base = base.intersection(region)
+    n = max(4, int(math.ceil(R / step)))
+    inner = F.buffer(-0.03, quad_segs=4)                               # overlap into the protrusion: no coincident faces
+    sls = []
+    for k in range(n):
+        s0, s1 = R * k / n, R * (k + 1) / n
+        sm = 0.5 * (s0 + s1)
+        e = R - math.sqrt(max(R * R - (R - sm) ** 2, 0.0))
+        ring_ = F.buffer(e, quad_segs=8).difference(inner).intersection(base.buffer(-0.01))
+        ring_ = ring_.simplify(0.005)
+        if ring_.is_empty or ring_.area < 1e-4:
+            continue
+        za, zb = sorted((z_face + sign * (s0 - 0.03), z_face + sign * s1))
+        sl = shp(ring_, za, zb)
+        if sl is not None:
+            sls.append(sl.val())
+    if not sls:
+        return cq.Workplane("XY").newObject([sh])
+    return cq.Workplane("XY").newObject([sh.fuse(*sls)])
+
+
+def round_roots(w, rules, log=None):
+    """rules: [(name, test(x, y, z) -> bool, R, clip solid or None)]. Each rule's edges are filleted together;
+    if OCC refuses, each edge alone, then smaller radii."""
+    sh = w.val() if hasattr(w, "val") else w
+    for name, test, R, clip in rules:
+        if isinstance(test, tuple) and test[0] == "cove":                 # ("cove", z_face, sign, region)
+            _k, zf, sg, region = test
+            v0 = sh.Volume()
+            sh = add_cove(sh, zf, sg, R, region).val()
+            if log is not None:
+                log.append((name, "cove", round(sh.Volume() - v0, 3)))
+            continue
+        edges = [e for e, p in concave_edges(sh) if test(*p)]
+        if not edges:
+            if log is not None:
+                log.append((name, 0, None))
+            continue
+        done = None
+        for r in (R, 0.7 * R, 0.5 * R):
+            try:
+                f = sh.fillet(r, edges)
+                if f.isValid():
+                    done = (f, r)
+                    break
+            except Exception:                                          # noqa: BLE001
+                pass
+        if done is None:                                               # one edge at a time
+            n_ok, f = 0, sh
+            for e in edges:
+                for r in (R, 0.7 * R, 0.5 * R, 0.3 * R):
+                    try:
+                        g = f.fillet(r, [x for x in f.Edges() if x.isSame(e)] or [e])
+                        if g.isValid():
+                            f, n_ok = g, n_ok + 1
+                            break
+                    except Exception:                                  # noqa: BLE001
+                        pass
+            done = (f, f"{n_ok}/{len(edges)} edges")
+        sh = done[0]
+        if clip is not None:
+            sh = sh.intersect(clip.val() if hasattr(clip, "val") else clip)
+        if log is not None:
+            log.append((name, len(edges), done[1]))
+    return cq.Workplane("XY").newObject([sh])
+
+
+def _near(c, d):
+    return lambda x, y, z: (x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2 < d * d
+
+
+def _ang_near(x, y, angs, tol):
+    a = math.degrees(math.atan2(y, x))
+    return any(abs((a - b + 180) % 360 - 180) < tol for b in angs)
+
+
+def _ring_cove_region(V):
+    """Where the ring's tooth walls may get their root fillet under the ring: not next to the plate's hooks
+    (their lips reach in under the ring's rim, 1° from the walls' -16° side)."""
+    hk = V.cm["hooks"]
+    reg = Point(0, 0).buffer(30, 256)
+    for m in V.angs:
+        h = m + hk["deg_from_module"]
+        t = np.radians(np.linspace(h - 8, h + 8, 24))
+        reg = reg.difference(Polygon(np.vstack([np.stack([30 * np.cos(t), 30 * np.sin(t)], 1),
+                                                np.stack([13.9 * np.cos(t[::-1]), 13.9 * np.sin(t[::-1])], 1)])))
+    return reg
+
+
+def _plate_cove_region(P):
+    """The plate's top face around the leaf clamp, less the return leaf's footprint (it leaves the clamp
+    0.15 above the face) and 0.3 around it."""
+    x, y, z, a = ring_leaf_root(P.V)
+    lf = P.ring_leaf().val().moved(cq.Location(cq.Vector(x, y, z), cq.Vector(0, 0, 1), a))
+    b = lf.BoundingBox()
+    foot = section_poly(lf, (b.zmin + b.zmax) / 2)
+    return Point(0, 0).buffer(40, 256).difference(foot.buffer(0.3))
+
+
+def round_rules(P, name):
+    """The fillets of each printed part (part frame)."""
+    V, c = P.V, P.c
+    R_ = lambda x, y: math.hypot(x, y)
+    if name == "ring":
+        rg, pn = V.cm["ring"], V.cm["return_leaf"]["pin"]
+        a = math.radians(pn["deg"])
+        px, py, z1 = pn["r"] * math.cos(a), pn["r"] * math.sin(a), rg["z"][1]
+        # the cove first: the pin fillet done first leaves the fused cove an invalid solid
+        return [("歯の壁とリングの根元 R0.6", ("cove", rg["z"][0], -1, _ring_cove_region(V)), 0.6, None),
+                ("リングのピンの根元 R1.2", lambda x, y, z: abs(z - z1) < 0.1 and math.hypot(x - px, y - py) < pn["d"] / 2 + 0.2, 1.2,
+                 tube(rg["r"][0], 40, -20, 40))]
+    if name == "plate":
+        p, hk = c["plate"], V.cm["hooks"]
+        z0, z1 = p["z"]
+        x, y, _z, a = ring_leaf_root(V)
+        hooks = [m + hk["deg_from_module"] for m in V.angs]
+        return [("腕の根元 R1.5", lambda X, Y, Z: p["r"][1] - 0.4 < R_(X, Y) < p["r"][1] + 0.4 and z0 - 0.1 < Z < z1 + 0.1
+                 and _ang_near(X, Y, V.st_angs, 12), 1.5, None),
+                ("つめの根元と受け R0.6", lambda X, Y, Z: 14.5 < R_(X, Y) < hk["r"][1] + 0.3 and hk["lip_z"][1] - 0.1 < Z < z0 + 0.3
+                 and _ang_near(X, Y, hooks, 10), 0.6, None),
+                ("リングの軸の根元 R0.4", lambda X, Y, Z: abs(R_(X, Y) - p["spigot"]["r"][1]) < 0.1 and abs(Z - z0) < 0.1, 0.4, None),
+                ("板ばねの押さえの根元 R0.8（板ばねの下は除く）", ("cove", z1, 1, _plate_cove_region(P)), 0.8, None)]
+    if name == "fork":
+        pd = P.mo["fork_pad"]
+        return [("レールと台の根元 R1.0", ("cove", pd["z"][0], -1, None), 1.0, None),
+                ("柱の根元 R0.8", lambda x, y, z: abs(z - pd["z"][1]) < 0.1, 0.8, None),
+                ("シフタの窓の角 R0.6", lambda x, y, z: z < 0 and 7.3 < R_(x, y) < 9.2, 0.6, None)]
+    if name == "lock_pin":
+        lp = c["lock_pin"]
+        xb = lp["tip_locked"] - lp["blade"]["length"]
+        return [("先の板の根元 R0.5", lambda x, y, z: abs(x - xb) < 0.1, 0.5, None)]
+    if name == "case":
+        cd = P.mo["case_disc"]
+        return [
+                ("ロックピンの案内の根元 R0.6", lambda x, y, z: x < -9.9 and 2.9 < abs(y) < 3.5 and 5.5 < z < 8.5, 0.6, None),
+                ("ボタンの窓の角 R0.8", lambda x, y, z: -9.7 < x < -9.3 and 2.4 < abs(y) < 2.8 and 1.8 < abs(z) < 2.2, 0.8, None)]
+    if name == "input":
+        f, idc = c["gears"]["small_face"], P.mo["input_disc"]
+        return [("軸の根元（歯車の上）R0.8", lambda x, y, z: abs(R_(x, y) - idc["shaft_r"]) < 0.1 and abs(z - f[1]) < 0.1, 0.8, None),
+                ("軸の根元（爪の円板の下）R0.8", lambda x, y, z: abs(R_(x, y) - idc["shaft_r"]) < 0.1 and abs(z - idc["z"][0]) < 0.1, 0.8, None)]
+    if name == "output":
+        return [("軸の段 R0.4（上の段だけ：下の段 z -14.7 は入力歯車の穴の中）", lambda x, y, z: abs(R_(x, y) - 2.0) < 0.1 and abs(z - 29.5) < 0.1, 0.4, None)]
+    if name == "shifter":
+        return [("軸の根元 R0.5", lambda x, y, z: True, 0.5, None)]
+    if name == "slider":
+        # the pin's root is flush with the button's cam face (gap 0): left sharp
+        return [("あごの根元 R0.5", lambda x, y, z: z > 19.0, 0.5, None)]
+    if name == "button":
+        return [("耳の根元 R0.8", lambda x, y, z: 17.0 < x < 20.0 and abs(y - 2.56) < 0.4, 0.8, None)]
+    if name == "cup":
+        ge = c["writer_drive"]["geneva"]
+        cp = c["writer"]["cup"]
+        return [("筒と十字車（外）R1.5", lambda x, y, z: abs(z - ge["z"][1]) < 0.1 and abs(R_(x, y) - cp["r"][1]) < 0.1, 1.5, None),
+                ("筒と十字車（内）R1.0", lambda x, y, z: abs(z - ge["z"][1]) < 0.1 and abs(R_(x, y) - cp["r"][0]) < 0.1, 1.0, None)]
+    if name == "rod":
+        return [("立ち上がりの根元 R0.4", lambda x, y, z: abs(x - 6.6) < 0.1, 0.4, None),
+                ("舌の根元 R0.4", lambda x, y, z: 1.3 < abs(y) < 1.8 and 3.5 < z < 3.9, 0.4, None)]
+    if name == "g1":
+        g = c["writer_drive"]["g1"]
+        return [("ハブの根元 R0.8", lambda x, y, z: abs(R_(x, y) - g["hub"]["r"]) < 0.1 and min(abs(z - g["face"][0]), abs(z - g["face"][1])) < 0.1, 0.8, None)]
+    if name == "g2":
+        za = c["writer_drive"]["g2"]["arm"]["z"][1]
+        return [("ピン・三日月の根元 R0.25（十字車の下 0.3 に収める）", ("cove", za, 1, None), 0.25, None)]
+    if name == "transfer_center":
+        hb = c["power"]["transfer"]["hub"]
+        zt = c["power"]["transfer"]["z"][1]
+        return [("ハブの根元 R0.8", lambda x, y, z: abs(R_(x, y) - hb["r"]) < 0.1 and abs(z - zt) < 0.1, 0.8, None)]
+    if name == "writer_plate":
+        gx, gy = V.g2_xy
+        zt = c["writer_drive"]["plate"]["z"][1]
+        return [("柱の根元 R1.0", lambda x, y, z: abs(z - zt) < 0.1 and math.hypot(x - gx, y - gy) < c["writer_drive"]["tower"]["r"] + 0.1, 1.0, None)]
+    return []
+
+
 # ---------------------------------------------------------------------- parts
 class Parts:
     def __init__(self, V: V2):
         self.V, self.c = V, V.c
         self.mo = V.mo
+        self.round_log = {}
+
+    def get(self, name):
+        """The part as printed: with its roots rounded (round_rules)."""
+        w = getattr(self, name)()
+        rules = round_rules(self, name)
+        if not rules:
+            return w
+        log = []
+        w = round_roots(w, rules, log)
+        self.round_log[name] = log
+        return w
 
     # ---- face 2: writer
     def cam(self):
@@ -218,7 +472,7 @@ class Parts:
     def g1(self):
         V, wd = self.V, self.c["writer_drive"]
         g, o = wd["g1"], wd["oneway"]
-        w = poly(involute.external(V.z_g1, V.m, V.alpha, V.bl, 0.0, n_flank=8), *g["face"])
+        w = gear_poly(involute.external(V.z_g1, V.m, V.alpha, V.bl, 0.0, n_flank=8), *g["face"])
         w = w.union(tube(0, g["hub"]["r"], *g["hub"]["z"]))
         h0 = g["hub"]["z"][0]
         w = w.cut(tube(0, o["d_out"] / 2, h0 - 0.1, h0 + o["L"]))            # one-way A, from below
@@ -229,7 +483,7 @@ class Parts:
         frame (centre at the origin; the pose puts it at 45 deg, r 24). One-way C from below, on the steel pin."""
         V, wd = self.V, self.c["writer_drive"]
         g, o, ge = wd["g2"], wd["oneway"], wd["geneva"]
-        w = poly(involute.external(V.z_s, V.m, V.alpha, V.bl, 0.0, n_flank=8), *g["face"])
+        w = gear_poly(involute.external(V.z_s, V.m, V.alpha, V.bl, 0.0, n_flank=8), *g["face"])
         w = w.union(tube(0, g["arm"]["r"], *g["arm"]["z"]))
         lk = shp(self.lock2d(), g["arm"]["z"][1] - 0.01, ge["z"][1])
         pin = cyl(V.gen.a, 0, ge["pin_d"] / 2, g["arm"]["z"][1] - 0.01, ge["z"][1]).faces(">Z").edges().fillet(0.4)
@@ -387,6 +641,18 @@ class Parts:
         cone = cq.Workplane("XZ").polyline([(0, zr - 1), (ri, zr - 1), (ri, zc), (wb["r"][0] - 0.3, zc + ri - wb["r"][0] + 0.3),
                                             (0, zc + ri - wb["r"][0] + 0.3)]).close().revolve(360, (0, 0, 0), (0, 1, 0))
         w = w.union(web.cut(cone))
+        # round the crease where the tooth's 45-degree top meets the web's walls (2026-12-16): a fillet of radius
+        # crease_R tangent to both, built from slices 0.1 thick (finer than a printed layer)
+        Rc, d = wb["crease_R"], wb["z_full"] - zr
+        s_c = d + (math.sqrt(2) - 1) * Rc
+        s_t = s_c - Rc / math.sqrt(2)
+        n = max(4, int(math.ceil((s_c - s_t) / 0.1)))
+        for k in range(n):
+            sa, sb = s_t + (s_c - s_t) * k / n, s_t + (s_c - s_t) * (k + 1) / n
+            e = Rc - math.sqrt(max(Rc * Rc - (s_c - 0.5 * (sa + sb)) ** 2, 0.0))
+            band = sec.buffer(e, quad_segs=8).difference(sec).intersection(blk)
+            if band.area > 1e-4:
+                w = w.union(shp(band, zr + sa - 0.01, zr + sb))
         # the rib under the ring: 45 degrees from the web's inner face to r rib_r
         h = wb["r"][0] - wb["rib_r"]
         rib = cq.Workplane("XZ").polyline([(wb["r"][0] + 0.5, zt - h), (wb["r"][0] + 0.5, zt + 0.1), (wb["rib_r"], zt + 0.1),
@@ -454,6 +720,14 @@ class Parts:
         disc = disc.cut(sector(fr["r"][0] - 0.1, cd["r"][1] + 0.1, *fr["cut_deg"], cd["z"][0] - 0.1, cd["z"][1] + 0.1))
         dg = mo["dogs"]
         disc = disc.union(dogs(dg["n"], dg["r"][0], dg["r"][1], dg["tooth_deg"], 0.0, cd["z"][0] - dg["height"], cd["z"][0] + 0.01))
+        # the disc's roots on the wall, above and below: a turned fillet (2026-12-16); the fork rail's cut goes through it too
+        Rf, rw = mo["case_disc_root_R"], c["r"][0]
+        t = np.linspace(0, math.pi / 2, 13)
+        for zc, sg in ((cd["z"][1], 1), (cd["z"][0], -1)):
+            arc = [(rw - Rf + Rf * math.sin(a), zc + sg * (Rf - Rf * math.cos(a))) for a in t]      # (rw - Rf, zc) .. (rw, zc + sg Rf)
+            prof = [(rw + 0.03, zc - sg * 0.03)] + arc[::-1] + [(rw - Rf, zc - sg * 0.03)]
+            fil = cq.Workplane("XZ").polyline(prof).close().revolve(360, (0, 0, 0), (0, 1, 0))
+            disc = disc.union(fil.cut(sector(fr["r"][0] - 0.1, c["r"][1] + 0.1, *fr["cut_deg"], zc - 2, zc + 2)))
         w = w.union(disc)
         L = self.c["latch"]
         hb, hz = L["width"] / 2 + 0.1, L["height"] / 2 + 0.1
@@ -471,7 +745,8 @@ class Parts:
 
     def _gear(self, z0, z1):
         V = self.V
-        return poly(involute.external(V.z_s, V.m, V.alpha, V.bl, 0.0, n_flank=8), z0, z1)
+        g = self.c["gears"]
+        return gear_poly(involute.external(V.z_s, V.m, V.alpha, V.bl, 0.0, x=g["shift_small"], s_tip_min=g["tip_min"], n_flank=8), z0, z1)
 
     def input(self):
         """Input gear (12 teeth, m 1) + shaft + the input dog disc with its 10 teeth: one part.
@@ -489,7 +764,7 @@ class Parts:
     # ---- the power train (motor, gearhead, transfer gears, layshaft) and the writer motor
     def _transfer(self, z, phase_deg, bore_r, hub=None):
         V, t = self.V, self.c["power"]["transfer"]
-        w = poly(involute.external(z, V.m, V.alpha, V.bl, math.radians(phase_deg), n_flank=8), *t["z"])
+        w = gear_poly(involute.external(z, V.m, V.alpha, V.bl, math.radians(phase_deg), n_flank=8), *t["z"])
         if hub:
             w = w.union(tube(0, hub["r"], *hub["z"]))
         return w.cut(tube(0, bore_r, t["z"][0] - 0.1, t["z"][1] + 2))
@@ -540,8 +815,8 @@ class Parts:
 
     def ring_gear(self):
         V, rg = self.V, self.c["gears"]["ring_gear"]
-        hole = involute.internal_hole(V.z_r, V.m, V.alpha, V.bl, 0.0, n_flank=6, n_arc=3)
-        return tube(0, rg["r_outer"], *rg["z"]).cut(poly(hole, rg["z"][0] - 0.1, rg["z"][1] + 0.1))
+        hole = involute.internal_hole(V.z_r, V.m, V.alpha, V.bl, 0.0, x=self.c["gears"]["shift_small"], n_flank=6, n_arc=3)
+        return tube(0, rg["r_outer"], *rg["z"]).cut(gear_poly(hole, rg["z"][0] - 0.1, rg["z"][1] + 0.1, internal=True))
 
     def output(self):
         """Output shaft (round journal, tri-lobe where the sleeve slides, round through the case
@@ -827,7 +1102,7 @@ BOUGHT = ("pulley", "power_motor", "gearhead", "writer_motor", "layshaft", "rod_
 
 def build_all(V):
     P = Parts(V)
-    return {k: getattr(P, k)() for k in PART_NAMES}
+    return {k: P.get(k) for k in PART_NAMES}
 
 
 # ---------------------------------------------------------------------- check
@@ -869,11 +1144,32 @@ GUIDES = [  # (moving, guide, max gap, what)
 _W = {}
 
 
+def _brep_cache_ok():
+    srcs = [pathlib.Path(__file__), ROOT / "config" / "v2.yaml", ROOT / "orf" / "v2_mech.py", ROOT / "orf" / "involute.py"]
+    t_src = max(p.stat().st_mtime for p in srcs)
+    fs = [OUT / f"{k}.brep" for k in PART_NAMES]
+    return all(f.exists() and f.stat().st_mtime > t_src for f in fs)
+
+
+def save_breps(W):
+    OUT.mkdir(parents=True, exist_ok=True)
+    for k, w in W.items():
+        w.val().exportBrep(str(OUT / f"{k}.brep"))
+
+
+def load_or_build(V):
+    """The parts as built by main (cad/out/*.brep, written after the build) when they are newer than the sources:
+    the workers need not round every root again."""
+    if _brep_cache_ok():
+        return {k: cq.Workplane("XY").newObject([cq.Shape.importBrep(str(OUT / f"{k}.brep"))]) for k in PART_NAMES}
+    return build_all(V)
+
+
 def _init_worker(P0=None):
     if P0 is not None:
         _W["P0"] = P0
     V = V2()
-    W = build_all(V)
+    W = load_or_build(V)
     _W["V"], _W["shapes"] = V, {k: w.val() for k, w in W.items()}
     _W["P"] = Parts(V)
     _W["inst"] = {n: p for n, p, *_ in instance_list(V)}
@@ -906,9 +1202,12 @@ def check_frame(args):
     S = {n: _placed(n, P[n], f["defl"].get(n)) for n in names}
     B = {n: _bb(S[n]) for n in names}
     hits = []
+    todo = f.get("pairs")
     for x in range(len(names)):
         for y in range(x + 1, len(names)):
             a, b = names[x], names[y]
+            if todo is not None and (a, b) not in todo:
+                continue
             if not _hit(B[a], B[b]):
                 continue
             if _W["group"][a] == "fixed" and _W["group"][b] == "fixed" and i > 0:
@@ -920,9 +1219,14 @@ def check_frame(args):
             if v > 1e-3 or v < 0:
                 hits.append([a, b, round(v, 4)])
     gaps = []
+    gtodo = f.get("gpairs")
     for mv, gd, lim, what in GUIDES:
         for j in range(V.n):
             a, b = mv.format(j=j), gd.format(j=j)
+            if gtodo is not None and (a, b) not in gtodo:
+                if "{" not in mv and "{" not in gd:
+                    break
+                continue
             d = S[a].distance(S[b])
             gaps.append([a, b, round(d, 4), lim, what])
             if "{" not in mv and "{" not in gd:
@@ -1021,13 +1325,77 @@ def tendon_summary(rows_by_frame):
     return [dict(what=f"{k[0]}：{k[1]}", **v) for k, v in sorted(worst.items(), key=lambda kv: kv[1]["min"] - kv[1]["limit"])]
 
 
+def _guide_pairs(V):
+    out = []
+    for mv, gd, _lim, _what in GUIDES:
+        for j in range(V.n):
+            out.append((mv.format(j=j), gd.format(j=j)))
+            if "{" not in mv and "{" not in gd:
+                break
+    return out
+
+
+def _overlap_pairs(res):
+    """Every overlapping pair over all checked frames: its largest volume, the frames it is in."""
+    out = {}
+    for i, h, _g in res:
+        for a, b, v in h:
+            k = f"{a} / {b}"
+            o = out.setdefault(k, dict(max_mm3=0.0, frames=0, first=i))
+            o["max_mm3"], o["frames"] = max(o["max_mm3"], v), o["frames"] + 1
+    return out
+
+
 def run_check(FP, frames, every=3, keep=(), procs=None):
+    """Every pair of parts (and every guide) in every checked frame. A pair whose two poses (and leaf deflections)
+    are the same as in a frame already checked is not computed again: its result is copied from that frame."""
     idx = sorted(set(range(0, len(FP), every)) | set(keep))
+    V = V2()
+    names = list(FP[0])
+    pairs = [(names[x], names[y]) for x in range(len(names)) for y in range(x + 1, len(names))]
+    gpairs = _guide_pairs(V)
+    seen, gseen, args, dups, gdups = {}, {}, [], {}, {}
+    n_all = n_new = 0
+    for i in idx:
+        dfl = deflections(V, frames[i])
+        key = {n: (tuple(round(float(v), 6) for v in FP[i][n]), round(float(dfl.get(n) or 0.0), 6)) for n in names}
+        todo, gtodo = set(), set()
+        for a, b in pairs:
+            k = (a, b, key[a], key[b], i == 0)
+            n_all += 1
+            if k in seen:
+                dups.setdefault(i, {})[(a, b)] = seen[k]
+            else:
+                seen[k] = i
+                todo.add((a, b))
+                n_new += 1
+        for a, b in gpairs:
+            k = (a, b, key[a], key[b])
+            if k in gseen:
+                gdups.setdefault(i, {})[(a, b)] = gseen[k]
+            else:
+                gseen[k] = i
+                gtodo.add((a, b))
+        args.append((i, FP[i], {"th": frames[i]["th"], "out": frames[i]["out"], "drv": frames[i]["drv"], "defl": dfl,
+                                "pairs": todo, "gpairs": gtodo}))
+    print(f"check: {len(idx)} frames, pairs to compute {n_new} of {n_all}", flush=True)
+    args.sort(key=lambda t: -len(t[2]["pairs"]))                      # the big frames first
     ctx = mp.get_context("spawn")
     with ctx.Pool(procs or max(1, min(16, mp.cpu_count() - 2)), initializer=_init_worker) as pool:
-        V = V2()
-        res = pool.map(check_frame, [(i, FP[i], {"th": frames[i]["th"], "out": frames[i]["out"], "drv": frames[i]["drv"], "defl": deflections(V, frames[i])}) for i in idx], chunksize=3)
-    return sorted(res)
+        res = pool.map(check_frame, args, chunksize=1)
+    hitmap = {(i, a, b): h for i, hs, _g, _t in res for h in hs for a, b in [tuple(h[:2])]}
+    whats = {w for *_r, w in GUIDES}
+    gidx = {}
+    for i, _h, gs, _t in res:
+        for g in gs:
+            if g[4] in whats:
+                gidx.setdefault((i, g[0], g[1]), []).append(g)
+    out = []
+    for i, hs, gs, t in sorted(res, key=lambda r: r[0]):
+        hs = list(hs) + [list(hitmap[(i0, a, b)]) for (a, b), i0 in dups.get(i, {}).items() if (i0, a, b) in hitmap]
+        gs = list(gs) + [list(g) for (a, b), i0 in gdups.get(i, {}).items() for g in gidx.get((i0, a, b), [])]
+        out.append((i, hs, gs, t))
+    return out
 
 
 # ---------------------------------------------------------------------- export
@@ -1051,8 +1419,8 @@ NOTES = {
     "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（はめ込み）、外筒への腕、リングのピンの円弧の穴（θ = 0 の止め）、戻しの板ばねの根元のあご",
     "lock_pin": "ロックピン ×4。本体 3×3、足 φ3（一体）、先は 1.6×3.2 の板",
     "case": "モジュールのケース ×4：肉厚 1.5、ケースの爪 10枚（一体）、ボタンの穴、ロックピンの案内（一体）",
-    "input": "入力歯車 ×4 と 動力のピニオン ×1（同じ部品）：12歯 m1.0、軸、入力の爪 10枚が一体。下に中間軸 φ5 の穴（深さ 5.5。ピニオンで使い、入力歯車では支えの軸に使える）",
-    "ring_gear": "動力のリングギア：内歯 64、m1.0",
+    "input": "入力歯車 ×4 と 動力のピニオン ×1（同じ部品）：12歯 m1.0・転位 +0.4・歯幅 9、軸、入力の爪 10枚が一体。下に中間軸 φ5 の穴（深さ 5.5。ピニオンで使い、入力歯車では支えの軸に使える）",
+    "ring_gear": "動力のリングギア：内歯 64、m1.0・転位 +0.4・歯幅 9（歯はピッチ円で 1.15：例外として認めた。根元へ太くなり約 2.2）",
     "output": "出力軸とドラム（一体）：スリーブが乗る所は円弧三角形の断面（キーなし）。N2 = 1。腱の止めの穴 2本（φ0.9：巻き終わりから内向きに入り、上のつばの上面へ。上面でかしめ管を止める）",
     "sleeve": "スリーブ ×4：円弧三角形の穴、両端に爪 10枚、シフタの溝",
     "shifter": "シフタ ×4：スリーブの溝に入る半円と、フォークの窓を通る軸",
@@ -1067,8 +1435,8 @@ NOTES = {
     "cam": "カム（ワンウェイB 内蔵、基礎円 5.0）。ワンウェイB は幅 6 でカムより 1 長く、下へ 1 出る",
     "rod": "押し棒（1部品）：断面 6×3.8、先は半径 3 の半円、まわりの角は R1.2。内側の端はカムを上下のあご（厚さ 1.6、すきま 0.1）ではさみ（上下の止め）、引きばねをかける水平の舌（縦の穴 φ1.2）がある。横向きに印刷",
     "rod_spring": "押し棒の戻しの引張りコイルばね（購入品）：SUS304 線径 0.2・外径 3.0、自由長 7.5（フックの内側）、0.06 N/mm、初張力 0.05 N。カムの上で中心をまたぎ、押し棒の舌とカップの舌をつなぐ（z 3.0〜6.0、ロックピンの下）。力 0.18 N（静止）〜0.45 N（突き出し 4.5）",
-    "transfer_center": "受け渡しの歯車（中心）：34歯 m1.0。ギアヘッドの出力軸 φ6 に付ける（固定の方法は型番が決まってから）",
-    "transfer_lay": "受け渡しの歯車（中間軸）：18歯 m1.0。中間軸 φ5 に付ける。34/18 で 1.89 倍に増速",
+    "transfer_center": "受け渡しの歯車（中心）：34歯 m1.0・歯幅 7。ギアヘッドの出力軸 φ6 に付ける（固定の方法は型番が決まってから）",
+    "transfer_lay": "受け渡しの歯車（中間軸）：18歯 m1.0・歯幅 7。中間軸 φ5 に付ける。34/18 で 1.89 倍に増速",
     "layshaft": "中間軸（鋼 φ5、約 76 mm）：受け渡しの歯車からピニオンまで（225°、r 26）。面1・G1・G2 の層を通る。書き込みモーターの隔壁の穴（すきま 0.05）が軸受を兼ねる。ほかの軸受は未作図",
     "power_motor": "動力モーター（購入品）：マブチ RS-540SH（φ35.8 × 50、軸 φ3.17）。形はデータシートの外形を簡単にしたもの",
     "gearhead": "遊星ギアヘッド（購入品）：540 用 φ36 × 30、約 1:100。出力軸 φ6 は仮の値",
@@ -1078,7 +1446,7 @@ NOTES = {
     "coupling": "固定カップリング φ3–φ3（購入品）：外径 7、長さ 10、止めねじ M2 ×2。モーターの軸（D形）5.8、中心軸 4.0 が入る",
     "writer_shaft": "書き込み係の中心軸（焼入れ軸 φ3 × 50.3）：カップリングから G1（ワンウェイA）・十字車の穴を通り、カム（ワンウェイB）まで。上の端はカムの上面",
     "g1": "G1（36歯、m1.0）：ハブにワンウェイA（下から）。正転で中心軸に回され、逆転では空回り",
-    "g2": "G2（12歯、入力歯車と同じ歯形）＋ゼネバの駆動車（腕、ロックの三日月 r 5.5、ピン φ3）：1部品。鋼のピンにワンウェイC で乗る（逆に回らない＝逆転止め）。G1:G2 = 3：モーター 1/3 回転で1駅",
+    "g2": "G2（12歯、入力歯車と同じ大きさ。転位なし）＋ゼネバの駆動車（腕、ロックの三日月 r 5.5、ピン φ3）：1部品。鋼のピンにワンウェイC で乗る（逆に回らない＝逆転止め）。G1:G2 = 3：モーター 1/3 回転で1駅",
     "g2_pin": "G2 の軸（鋼の平行ピン φ3 × 16.2、購入品）：隔壁の柱に圧入",
     "oneway": "ワンウェイクラッチ INA HF0306（3 × 6.5 × 6、購入品）×3：A は G1、B はカム、C は G2",
 }
@@ -1131,6 +1499,7 @@ def main():
     t0 = time.time()
     V = V2()
     W = build_all(V)
+    save_breps(W)
     print(f"built {len(W)} parts {time.time() - t0:6.1f} s", flush=True)
     for d in (OUT, WEB, RES):
         d.mkdir(parents=True, exist_ok=True)
@@ -1174,11 +1543,14 @@ def main():
         gaps = [dict(what=k, max_gap=v[0], limit=v[1], ok=v[0] <= v[1] + 1e-6, frame=v[2]) for k, v in worst.items()]
         check = dict(frames_checked=len(res), frames_total=len(fr), frames_with_overlap=n_hit,
                      overlaps=[dict(frame=i, t=round(fr[i]["t"], 2), pairs=h) for i, h, _ in res if h][:40],
+                     overlap_pairs=_overlap_pairs(res),
                      guides=gaps, ok=bool(n_hit == 0 and all(g["ok"] for g in gaps)), checked=[i for i, _, _ in res],
                      per_frame={i: dict(hits=h, gaps=[x[:3] for x in g if x[2] > x[3] + 1e-6]) for i, h, g in res},
                      tendons=tend)
         check["ok"] = bool(check["ok"] and not tbad and tend["range"]["n_bad"] == 0)
         print(f"check: {len(res)} frames, overlaps in {n_hit}, guides ok: {all(g['ok'] for g in gaps)}  {time.time() - t0:.0f} s")
+        for k_, o_ in sorted(check["overlap_pairs"].items(), key=lambda kv: -kv[1]["max_mm3"]):
+            print(f"  overlap pair {k_}: max {o_['max_mm3']} mm3 in {o_['frames']} frames (first {o_['first']})")
         for g in gaps:
             print(f"  {g['what']:30s} max gap {g['max_gap']:.3f} (<= {g['limit']}) {'OK' if g['ok'] else 'NG'}")
         for o in check["overlaps"][:8]:

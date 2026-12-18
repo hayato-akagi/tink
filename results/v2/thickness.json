@@ -9,7 +9,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 2994.23,
+   "volume_mm3": 3011.58,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -18,7 +18,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.08,
-   "volume_mm3": 1880.95,
+   "volume_mm3": 1959.24,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -27,7 +27,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 86.05,
+   "volume_mm3": 86.07,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -36,7 +36,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.08,
-   "volume_mm3": 4160.87,
+   "volume_mm3": 4185.12,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -45,7 +45,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 1036.4,
+   "volume_mm3": 1416.64,
    "ok": true,
    "thin": [],
    "teeth_excluded": true
@@ -54,7 +54,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.08,
-   "volume_mm3": 1822.75,
+   "volume_mm3": 1822.28,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -72,7 +72,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 52.03,
+   "volume_mm3": 52.17,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -81,7 +81,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 471.74,
+   "volume_mm3": 473.77,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -90,7 +90,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 473.54,
+   "volume_mm3": 473.62,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -99,7 +99,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 193.81,
+   "volume_mm3": 194.1,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -116,8 +116,8 @@
   "cup": {
    "kind": "printed",
    "t_min": 1.5,
-   "voxel_mm": 0.05,
-   "volume_mm3": 1232.88,
+   "voxel_mm": 0.08,
+   "volume_mm3": 7593.15,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -135,7 +135,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 131.48,
+   "volume_mm3": 230.88,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -144,7 +144,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 4464.87,
+   "volume_mm3": 6121.39,
    "ok": true,
    "thin": [],
    "teeth_excluded": true
@@ -153,13 +153,32 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 1133.09,
+   "volume_mm3": 1589.07,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": true
+  },
+  "g1": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.08,
+   "volume_mm3": 4968.09,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": true
+  },
+  "g2": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 1394.29,
    "ok": true,
    "thin": [],
    "teeth_excluded": true
   }
  },
  "not_voxelised": {
-  "ring_gear": "内歯64・m1.0：ピッチ円の歯の厚さ 1.57、歯底から外周まで 2.75（大きいのでボクセルにしない）"
+  "ring_gear": "内歯64・m1.0・転位 +0.4：ピッチ円の歯の厚さ 1.15（例外として認めた：根元へ太くなり約 2.2、曲げ 12.8 MPa ≤ 15）、歯底から外周まで 2.35（大きいのでボクセルにしない）",
+  "writer_plate": "厚さ 3.0 の円板（r 36.5）、G2 のピンの柱は φ6 に穴 φ3（肉厚 1.5）、座ぐりの下 1.8（大きいのでボクセルにしない）"
  }
 }

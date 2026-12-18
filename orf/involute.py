@@ -15,13 +15,13 @@ def inv(a):
     return math.tan(a) - a
 
 
-def _outline(z, m, alpha, ra, rf, s_pitch, centre0, n_flank=10, n_arc=4):
+def _outline(z, m, alpha, ra, rf, s_pitch, centre0, n_flank=10, n_arc=4, s_tip_min=0.0):
     rp = m * z / 2
     rb = rp * math.cos(alpha)
     psi = s_pitch / (2 * rp)                                   # half thickness at the pitch circle [rad]
     th = lambda r: psi + inv(alpha) - inv(math.acos(min(1.0, rb / r)))
     # the tip is pointed where th = 0: keep ra below that
-    while th(ra) < 0.02 * (2 * math.pi / z):
+    while th(ra) < 0.02 * (2 * math.pi / z) or 2 * th(ra) * ra < s_tip_min:   # s_tip_min: the tip at least this wide [mm]
         ra -= 0.005 * m
     r0 = max(rb, rf)
     rs = np.linspace(r0, ra, n_flank)
@@ -47,18 +47,21 @@ def _outline(z, m, alpha, ra, rf, s_pitch, centre0, n_flank=10, n_arc=4):
     return np.array(pts)
 
 
-def external(z, m, alpha_deg=20.0, backlash=0.0, phase=0.0, **kw):
-    """Outline of an external gear (closed polygon, CCW)."""
+def external(z, m, alpha_deg=20.0, backlash=0.0, phase=0.0, x=0.0, **kw):
+    """Outline of an external gear (closed polygon, CCW). x: profile shift (in modules, + outward)."""
     a = math.radians(alpha_deg)
     rp = m * z / 2
-    return _outline(z, m, a, rp + m, rp - 1.25 * m, math.pi * m / 2 - backlash / 2, phase, **kw)
+    return _outline(z, m, a, rp + m * (1 + x), rp - m * (1.25 - x), math.pi * m / 2 + 2 * x * m * math.tan(a) - backlash / 2, phase, **kw)
 
 
-def internal_hole(z, m, alpha_deg=20.0, backlash=0.0, phase=0.0, **kw):
-    """Hole of an internal gear whose solid teeth are centred on phase + 2 pi k / z."""
+def internal_hole(z, m, alpha_deg=20.0, backlash=0.0, phase=0.0, x=0.0, **kw):
+    """Hole of an internal gear whose solid teeth are centred on phase + 2 pi k / z.
+    x: profile shift (in modules) of the external gear it meshes with; the same x here keeps the
+    centre distance (the spaces widen and move out as the pinion's teeth do)."""
     a = math.radians(alpha_deg)
     rp = m * z / 2
-    return _outline(z, m, a, rp + 1.25 * m, rp - m, math.pi * m / 2 + backlash / 2, phase + math.pi / z, **kw)
+    return _outline(z, m, a, rp + m * (1.25 + x), rp - m * (1 - x), math.pi * m / 2 + 2 * x * m * math.tan(a) + backlash / 2,
+                    phase + math.pi / z, **kw)
 
 
 def frac(x):

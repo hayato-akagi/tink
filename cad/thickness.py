@@ -48,11 +48,8 @@ def triangles(shape, tol=0.01, ang=0.15):
     return tri["v"].astype(float)
 
 
-def voxelise(T, h):
-    """Occupancy on a grid of pitch h (cell centres), by counting crossings of +z rays."""
-    lo = T.reshape(-1, 3).min(0) - 2 * h
-    hi = T.reshape(-1, 3).max(0) + 2 * h
-    n = np.ceil((hi - lo) / h).astype(int)
+def _ray_occ(T, lo, n, h):
+    """Occupancy on a grid of pitch h (cell centres), by counting crossings of rays along the last axis."""
     xs = lo[0] + (np.arange(n[0]) + 0.5) * h
     ys = lo[1] + (np.arange(n[1]) + 0.5) * h
     zs = lo[2] + (np.arange(n[2]) + 0.5) * h
@@ -91,7 +88,21 @@ def voxelise(T, h):
                 c = c[:-1]
             for z0, z1 in zip(c[0::2], c[1::2]):
                 occ[i, k, (zs > z0) & (zs < z1)] = True
-    return occ, lo, h
+    return occ
+
+
+def voxelise(T, h):
+    """Occupancy on a grid of pitch h: rays along x, y and z, a cell inside when 2 of the 3 say so
+    (a mesh of many thin stacked faces, as the sliced fillets give, can fool rays in one direction)."""
+    lo = T.reshape(-1, 3).min(0) - 2 * h
+    hi = T.reshape(-1, 3).max(0) + 2 * h
+    n = np.ceil((hi - lo) / h).astype(int)
+    votes = np.zeros(n, np.uint8)
+    for perm in ((0, 1, 2), (1, 2, 0), (2, 0, 1)):                     # the ray along the last axis of perm
+        p = list(perm)
+        o = _ray_occ(T[:, :, p], lo[p], n[p], h)
+        votes += np.transpose(o, np.argsort(p))
+    return votes >= 2, lo, h
 
 
 def thin_regions(occ, h, t_min, edge_tol=EDGE_TOL, min_region=MIN_REGION):
@@ -126,13 +137,13 @@ def thin_regions(occ, h, t_min, edge_tol=EDGE_TOL, min_region=MIN_REGION):
 # design 2 (cad/build_v2.py): (kind, toothed band (r0, r1, z0, z1) in the part's frame or None)
 V2_PARTS = {
     "ring": ("printed", None), "plate": ("printed", None), "lock_pin": ("printed", None), "case": ("printed", None),
-    "input": ("printed", (4.6, 7.1, -30.1, -23.9)), "output": ("printed", None), "sleeve": ("printed", None),
+    "input": ("printed", (4.9, 7.4, -30.1, -20.9)), "output": ("printed", None), "sleeve": ("printed", None),
     "shifter": ("printed", None), "fork": ("printed", None), "slider": ("printed", None), "button": ("printed", None),
     "bracket": ("printed", None), "cup": ("printed", None), "cam": ("printed", None), "rod": ("printed", None),
-    "transfer_center": ("printed", (15.6, 18.1, -99.1, -93.9)), "transfer_lay": ("printed", (7.6, 10.1, -99.1, -93.9)),
+    "transfer_center": ("printed", (15.6, 18.1, -99.1, -91.9)), "transfer_lay": ("printed", (7.6, 10.1, -99.1, -91.9)),
     "g1": ("printed", (16.6, 19.1, -41.6, -36.4)), "g2": ("printed", (4.6, 7.1, -42.6, -36.2)),
 }
-SKIP_V2 = {"ring_gear": "内歯64・m1.0：ピッチ円の歯の厚さ 1.57、歯底から外周まで 2.75（大きいのでボクセルにしない）",
+SKIP_V2 = {"ring_gear": "内歯64・m1.0・転位 +0.4：ピッチ円の歯の厚さ 1.15（例外として認めた：根元へ太くなり約 2.2、曲げ 12.8 MPa ≤ 15）、歯底から外周まで 2.35（大きいのでボクセルにしない）",
            "writer_plate": "厚さ 3.0 の円板（r 36.5）、G2 のピンの柱は φ6 に穴 φ3（肉厚 1.5）、座ぐりの下 1.8（大きいのでボクセルにしない）"}
 
 
@@ -153,7 +164,7 @@ def run(names=None, h=0.05, design="v1"):
     for name, (kind, band) in parts.items():
         if names and name not in names:
             continue
-        sh = getattr(P, name)().val()
+        sh = (P.get(name) if hasattr(P, "get") else getattr(P, name)()).val()
         T = triangles(sh)
         span = np.ptp(T.reshape(-1, 3), 0).max()
         hh = h if span < 36 else 0.08
