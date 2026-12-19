@@ -60,7 +60,7 @@ groups:
          link: "https://www.monotaro.com/s/?q=M2+%E3%81%AA%E3%81%B9%E5%B0%8F%E3%81%AD%E3%81%98+6mm", link_kind: 検索, note: ""}
       - {name: "六角穴付きボルト M2 × 12", spec: "書き込みモーターの隔壁・ギアヘッドの隔壁を上下の外筒ではさんで止める（頭は下）", qty: 8, price_jpy: 15,
          link: "https://www.monotaro.com/s/?q=%E5%85%AD%E8%A7%92%E7%A9%B4%E4%BB%98%E3%81%8D%E3%83%9C%E3%83%AB%E3%83%88+M2+12mm", link_kind: 検索, note: "六角レンチ 1.5（軸の長さ 100 mm 前後のドライバー形）で下から締める"}
-      - {name: "極低頭ねじ M2 × 25", spec: "頭 φ4 × 高さ 0.8 前後。ドラムの受け・柱・ケースの耳・隔壁の台を1本で締める", qty: 8, price_jpy: 30,
+      - {name: "極低頭ねじ M2 × 25", spec: "頭 φ4 × 高さ 0.8 前後。ドラムの受け・柱・ケースの耳を1本で締める（ナットは棚の溝）", qty: 8, price_jpy: 30,
          link: "https://www.monotaro.com/s/?q=%E6%A5%B5%E4%BD%8E%E9%A0%AD+M2+25", link_kind: 検索,
          note: "上に指の手首の板（z 35.3）があるので、頭の高さ 1.0 以下。M2 × 25 の極低頭が見つからなければ、全ねじ M2 ＋ 薄いナットに替える"}
       - {name: "六角ナット M2", spec: "二面幅 4・厚さ 1.6（1種）", qty: 20, price_jpy: 5,

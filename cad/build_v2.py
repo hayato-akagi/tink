@@ -364,6 +364,8 @@ def round_rules(P, name):
     if name == "bracket":
         ea, bk = c["housing"]["case_ear"], P.mo["bracket"]
         reg = unary_union([Point(ea["x"], sg * ea["y"]).buffer(c["housing"]["pillar"]["r"] + 1.6, 64) for sg in (1, -1)])
+        reg = reg.intersection(section_poly(P.bracket().val(), bk["z"][0] + 0.03).buffer(-1.0))   # not where the plate's edge runs close
+                                                                                                # past the pillar (a thin lip)
         return [("柱の根元（受けの板の下）R1.0", ("cove", bk["z"][0], -1, reg), c["housing"]["pillar"]["root_R"], None)]
     if name == "writer_plate":
         gx, gy = V.g2_xy
@@ -472,7 +474,7 @@ class Parts:
         pn = wd["pin"]
         w = w.cut(self._d_shape(pn["d"] / 2 + pn["clear"], pn["d"] / 2 - pn["flat"] + pn["clear"], pn["z"][0], wd["tower"]["z_top"] + 0.1))
         hs = self.c["housing"]
-        w = w.union(tube(p["r"] - 0.01, hs["r"][1], z0, z1))                  # out to the tube wall: clamped between the tubes
+        w = w.union(tube(p["r"] - 0.01, self._rb(), z0, z1))                 # out to the tubes' rebate: clamped and centred between the tubes
         for d in hs["segments"]["writer"]["top"]["deg"]:
             w = w.cut(self._bolt_hole(d, z0 - 1, z1 + 1))
         return w
@@ -486,6 +488,11 @@ class Parts:
         return cyl(gx, gy, r, z0, z1).cut(flat)
 
     # ---- housing: the outer tube in three pieces, the bulkheads clamped between them, M2 screws and nuts
+    def _rb(self):
+        """Outer radius of a bulkhead: it fits inside the tubes' rebate (the rim r >= rebate.r) with a clearance."""
+        rb = self.c["housing"]["rebate"]
+        return rb["r"] - rb["clear"]
+
     def _bolt_hole(self, deg, z0, z1, r=None):
         hs = self.c["housing"]
         a = math.radians(deg)
@@ -529,9 +536,10 @@ class Parts:
         zs0, zs1 = z_face - b["wall"] - bt["nut_h"] - b["slot_clear"], z_face - b["wall"]
         sw = (bt["nut_af"] + b["slot_clear"]) / 2
         ac = bt["nut_af"] / math.sqrt(3) + b["slot_clear"] / 2
+        sl = hs["slot"] / 2                                              # slots along the shelf's width (round the forearm axis)
         for x, y, sgn in self._shelf_bolts():
-            w = w.cut(cyl(x, y, bt["hole"] / 2, z_face - 40, z_face + 1))
-            ya, yb = sorted((y - sgn * ac, sgn * (hw + 1)))
+            w = w.cut(stadium(x, y - sl, x, y + sl, bt["hole"] / 2, z_face - 40, z_face + 1))
+            ya, yb = sorted((y - sgn * (ac + sl), sgn * (hw + 1)))
             w = w.cut(box(x - sw, x + sw, ya, yb, zs0, zs1))
         return rotz(w, deg)
 
@@ -569,6 +577,12 @@ class Parts:
                 for d in sg[end]["deg"]:
                     zh = zf + sgn * b["h_head"]
                     w = w.cut(rotz(cyl(b["r_bolt"], 0, cp["head_d"] / 2 + cp["bore_clear"], *sorted((zh, zh + sgn * 16))), d))
+        rb = hs["rebate"]                                               # the rebate: the outer rim runs on past the end, round the bulkhead
+        up, dn = rb[key]
+        if up > 0:
+            w = w.union(tube(rb["r"], hs["r"][1], z1 - 0.01, z1 + up))
+        if dn > 0:
+            w = w.union(tube(rb["r"], hs["r"][1], z0 - dn, z0 + 0.01))
         return w
 
     def housing_mid(self):
@@ -598,7 +612,9 @@ class Parts:
         hs, V = self.c["housing"], self.V
         gp, gh = hs["gear_plate"], self.c["power"]["gearhead"]
         z0, z1 = gp["z"]
-        w = tube(gp["shaft_hole_r"], hs["r"][1], z0, z1)
+        w = tube(gp["shaft_hole_r"], self._rb(), z0, z1)
+        pl = gh["pilot"]                                                 # the gearhead's pilot centres it (the screw holes don't)
+        w = w.cut(cyl(0, 0, pl["d"] / 2 + gp["pilot_clear"], z0 - 0.1, z0 + pl["h"] + 0.05))
         sc = gp["screw"]
         for k in range(gh["screws"]["n"]):
             a = math.radians(gh["screws"]["deg0"] + 360.0 * k / gh["screws"]["n"])
@@ -882,25 +898,28 @@ class Parts:
         # the arms, the pads under the case ears and the outer ring (clamped between the tubes), one outline whose
         # inside corners are rounded R1.5 (2026-12-19)
         arm, hs = p["arm"], self.c["housing"]
-        Rh = hs["r"][1]
-        g0 = Point(0, 0).buffer(p["r"][1], 256).union(Point(0, 0).buffer(Rh, 512).difference(Point(0, 0).buffer(hs["r"][0], 512)))
-        w = w.union(tube(hs["r"][0], Rh, z0, z1))
+        Rh, Ri = self._rb(), p["ring_r_in"]                              # the outer ring sits in the mid tube's rebate (centres the plate)
+        g0 = Point(0, 0).buffer(p["r"][1], 256).union(Point(0, 0).buffer(Rh, 512).difference(Point(0, 0).buffer(Ri, 512)))
+        w = w.union(tube(Ri, Rh, z0, z1))
         hw = arm["width"] / 2
         for s_ in V.st_angs:
             w = w.union(rotz(box(p["r"][1] - 0.5, hs["r"][0] + 0.5, -hw, hw, z0, z1), s_))
             g0 = g0.union(srot(sbox(p["r"][1] - 0.5, -hw, hs["r"][0] + 0.5, hw), s_, origin=(0, 0)))
         pads = [pt for j in range(V.n) for pt in self._ear_points(j)]
-        for (ax_, ay_) in pads:
-            w = w.union(cyl(ax_, ay_, hs["plate_pad"]["r"], z0, z1))
-            g0 = g0.union(Point(ax_, ay_).buffer(hs["plate_pad"]["r"], 256))
+        pr = hs["plate_pad"]["r"]
+        pp = self._pad_pairs(pads)                                      # the two ears over one shelf share a pad and one oblong hole
+        for (a_, b_) in pp:
+            w = w.union(stadium(*a_, *b_, pr, z0, z1))
+            g0 = g0.union(LineString([a_, b_]).buffer(pr, 256))
         fill = g0.buffer(1.5, quad_segs=32).buffer(-1.5, quad_segs=32).difference(g0).buffer(-0.02).buffer(0.02)
         for f in getattr(fill, "geoms", [fill]):                         # the inside corners, rounded R1.5 in plan
             if f.area > 0.01:
                 w = w.union(shp(f.buffer(0.03).intersection(g0.buffer(1.5)).simplify(0.005), z0, z1))
         for d in hs["segments"]["mid"]["top"]["deg"]:
             w = w.cut(self._bolt_hole(d, z0 - 1, z1 + 1))
-        for (ax_, ay_) in pads:
-            w = w.cut(cyl(ax_, ay_, hs["bolt"]["hole"] / 2, z0 - 1, z1 + 1))
+        hr = hs["case_ear"]["boss_r"] + hs["plate_pad"]["hole_clear"]    # the ears' bosses fit here: each case is held across the
+        for (a_, b_) in pp:                                              # hole by its sides, and round the axis by the hole's far
+            w = w.cut(stadium(*a_, *b_, hr, z0 - 1, z1 + 1))              # ends (one ear of each case at each end)
         # slot for the ring's pin: its theta = 0 end is the ring's stop (the leaf pushes the pin onto it)
         rl = cm["return_leaf"]
         pn = rl["pin"]
@@ -974,8 +993,25 @@ class Parts:
             L = math.hypot(bx, by)
             wx, wy = bx / L * (c["r"][1] - 0.6), by / L * (c["r"][1] - 0.6)
             ear = stadium(wx, wy, bx, by, ea["r"], *ea["z"]).cut(tube(0, c["r"][0], ea["z"][0] - 1, ea["z"][1] + 1))
-            w = w.union(ear).cut(cyl(bx, by, hole, ea["z"][0] - 1, ea["z"][1] + 1))
+            boss = cyl(bx, by, ea["boss_r"], self.c["plate"]["z"][0], ea["z"][0] + 0.01)      # into the plate's pad hole, on the shelf
+            w = w.union(ear).union(boss).cut(cyl(bx, by, hole, self.c["plate"]["z"][0] - 1, ea["z"][1] + 1))
         return w
+
+    @staticmethod
+    def _pad_pairs(pads):
+        """Pairs of ear points closer than 8 (two cases' ears over one shelf); a lone point pairs with itself."""
+        out, used = [], set()
+        for i, a in enumerate(pads):
+            if i in used:
+                continue
+            k = min((k for k in range(len(pads)) if k != i and k not in used), key=lambda k: math.dist(a, pads[k]), default=None)
+            if k is not None and math.dist(a, pads[k]) < 8.0:
+                used |= {i, k}
+                out.append((a, pads[k]))
+            else:
+                used.add(i)
+                out.append((a, (a[0] + 1e-3, a[1])))
+        return out
 
     def _ear_points(self, j):
         """World (x, y) of module j's two ear bolts."""
@@ -1045,6 +1081,7 @@ class Parts:
         for k in range(sc["n"]):                                         # the output face's M3 tapped holes
             a = math.radians(sc["deg0"] + 360.0 * k / sc["n"])
             w = w.cut(cyl(sc["pcd"] / 2 * math.cos(a), sc["pcd"] / 2 * math.sin(a), 1.5, g["z1"] - sc["tap_depth"], g["z1"] + 0.1))
+        w = w.union(tube(0, g["pilot"]["d"] / 2, g["z1"] - 0.01, g["z1"] + g["pilot"]["h"]))   # the output face's pilot (provisional)
         return w.union(sh)
 
     def writer_motor(self):
@@ -1692,9 +1729,9 @@ def b64f(a):
 
 NOTES = {
     "ring": "反映リング（共通）。下面にロックピンの足の溝4本、反映の位置ごとに押し棒の先が押す歯（面は押し棒の先の通り道から削り出す）。歯とリングへの壁は1つのなめらかな塊（押し棒の上で歯の輪郭を 45° で絞って、角を丸めた −16〜+16° の扇形の壁へ。リングとの角に 45° のリブ。印刷で張り出しなし）。戻しの板ばねが押すピン（一体）",
-    "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（はめ込み）、腕（幅 7.4）と外周の輪（外筒の壁 r 37〜40：mid の筒の上の端に M2 × 6 ×4 で止める）、ケースの耳の台 ×8（下に M2 のナット）、リングのピンの円弧の穴（θ = 0 の止め）、戻しの板ばねの根元のあご",
+    "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（はめ込み）、腕（幅 7.4）と外周の輪（r 36.75〜38.35：mid の筒の上の段にはまって中心が決まり、M2 × 6 ×4 で止める。穴 φ2.5）、ケースの耳の台 ×8（耳のボスがはまる穴 φ5.9：ケースの位置を決める）、リングのピンの円弧の穴（θ = 0 の止め）、戻しの板ばねの根元のあご",
     "lock_pin": "ロックピン ×4。本体 3×3、足 φ3（一体）、先は 1.6×3.2 の板",
-    "case": "モジュールのケース ×4：肉厚 1.5、ケースの爪 10枚（一体）、ボタンの穴、ロックピンの案内（一体）。耳 ×2（z 15.6〜17.6、根元 R1.0）を隔壁の台に乗せ、ドラムの受けの柱と一緒に M2 × 25 で締める",
+    "case": "モジュールのケース ×4：肉厚 1.5、ケースの爪 10枚（一体）、ボタンの穴、ロックピンの案内（一体）。耳 ×2（z 15.6〜17.6、根元 R1.0）。耳の下のボス φ5.6 が隔壁（面2）の台の穴 φ5.9 にはまってケースの位置を決め（入力歯車とリングギアのかみ合い）、棚の上に直に乗る。ドラムの受けの柱と一緒に M2 × 25 で締める（穴 φ2.5）",
     "input": "入力歯車 ×4 と 動力のピニオン ×1（同じ部品）：12歯 m1.0・転位 +0.4・歯幅 9、軸、入力の爪 10枚が一体。下に中間軸 φ5 の穴（深さ 5.5。ピニオンで使い、入力歯車では支えの軸に使える）",
     "ring_gear": "動力のリングギア：内歯 64、m1.0・転位 +0.4・歯幅 9（歯はピッチ円で 1.15：例外として認めた。根元へ太くなり約 2.2）",
     "output": "出力軸とドラム（一体）：スリーブが乗る所は円弧三角形の断面（キーなし）。N2 = 1。腱の止めの穴 2本（φ0.9：巻き終わりから内向きに入り、上のつばの上面へ。上面で腱の端を結び目にして止める）",
@@ -1706,7 +1743,7 @@ NOTES = {
     "ring_leaf": "反映リングの戻しの板ばね ×1（鋼 SUS301-CSP 0.2×3×18、縦に立てる）。隔壁の上で、リングのピンを押し戻す",
     "pulley": "腱のガイド滑車 ×8（玉軸受 681：1×3×1 をそのまま。軸はピアノ線 φ1。案1より 0.9 mm 外）",
     "button": "ラッチのボタン ×4：角を R1.2 で丸めた棒、溝カムの耳（一体）。ハートカムは仕様（未作図）",
-    "bracket": "ドラムの軸の受け ×4：板の厚さ 3.3（z 31.0〜34.3。腱が滑車を上へ引く力を柱のねじまで運ぶ）、脚 3本、腱のガイド滑車 2個のほお板（軸は鋼のピン φ1。穴のまわりは 1.5 mm）。腕 ×2 と柱 ×2（φ5.4、ケースの耳の上まで、根元 R1.0）：M2 × 25 が 受け・柱・ケースの耳・隔壁の台 を通り、隔壁の下のナットで締める。+y の腕は腱をよけて受けの -x の縁から出す",
+    "bracket": "ドラムの軸の受け ×4：板の厚さ 3.3（z 31.0〜34.3。腱が滑車を上へ引く力を柱のねじまで運ぶ）、脚 3本、腱のガイド滑車 2個のほお板（軸は鋼のピン φ1。穴のまわりは 1.5 mm）。腕 ×2 と柱 ×2（φ5.5、ケースの耳の上まで、根元 R1.0、穴 φ2.5）：M2 × 25 が 受け・柱・ケースの耳 を通り、棚の溝のナットで締める（受けの中心は出力軸の上の端で決まる）。+y の腕は腱をよけて受けの -x の縁から出す",
     "cup": "ターレット（1部品）：カップ・筒・ゼネバの十字車（8溝、中心距離 24、z -34.3〜-30.3、中心軸 φ3 に穴 φ3.2 で乗る）。押し棒の切り欠きは下のあごの下（z -4.3）まで。反対側に戻しの引きばねをかける舌（カムの上・ロックピンの下、縦の穴 φ1.2。印刷はサポート）。十字車の角は R0.76 で丸めて 1.5 以上",
     "cam": "カム（ワンウェイB 内蔵、基礎円 5.0）。ワンウェイB は幅 6 でカムより 1 長く、下へ 1 出る",
     "rod": "押し棒（1部品）：断面 6×3.8、先は半径 3 の半円、まわりの角は R1.2。内側の端はカムを上下のあご（厚さ 1.6、すきま 0.1）ではさみ（上下の止め）、引きばねをかける水平の舌（縦の穴 φ1.2）がある。横向きに印刷",
@@ -1715,9 +1752,9 @@ NOTES = {
     "transfer_lay": "受け渡しの歯車（中間軸）：18歯 m1.0・歯幅 7。中間軸 φ5 に付ける。34/18 で 1.89 倍に増速",
     "layshaft": "中間軸（鋼 φ5、約 76 mm）：受け渡しの歯車からピニオンまで（225°、r 26）。面1・G1・G2 の層を通る。軸受は書き込みモーターの隔壁の穴（すきま 0.05）と、ギアヘッドの隔壁の止まり穴（下の端が底に乗る）",
     "power_motor": "動力モーター（購入品）：マブチ RS-540SH（φ35.8 × 50、軸 φ3.17）。形はデータシートの外形を簡単にしたもの",
-    "gearhead": "遊星ギアヘッド（購入品）：540 用 φ36 × 30、約 1:100。出力の面をギアヘッドの隔壁に M3 ×4 で止める。出力軸 φ6 × 12 と M3 の穴（PCD 28）は型番が決まるまでの仮の値",
+    "gearhead": "遊星ギアヘッド（購入品）：540 用 φ36 × 30、約 1:100。出力の面をギアヘッドの隔壁に M3 ×4 で止める。出力軸 φ6 × 12、M3 の穴（PCD 28）、出力の面の段 φ12 × 2 は型番が決まるまでの仮の値",
     "writer_motor": "書き込みモーター（購入品）：Pololu 100:1 HP 6V、12 CPR エンコーダ付き（12×10 × 24 ＋ エンコーダ 8、軸 φ3 D形）。ギアボックスの面を M1.6 ×2 で隔壁の下につるす。軸はカップリングで中心軸へ",
-    "writer_plate": "書き込みモーターの隔壁（z -57〜-54、外周は外筒の壁 r 40 まで：mid と writer の筒ではさみ M2 × 12 ×4 で締める）：モーターを M1.6 × 3 ×2 でつるす（頭は座ぐりの中）、中間軸の軸受の穴、G2 のピンを立てる柱（45°、r 24、φ6.2、D 形の穴）が一体",
+    "writer_plate": "書き込みモーターの隔壁（z -57〜-54、外周 r 38.35：mid と writer の筒の段にはまって中心が決まり、M2 × 12 ×4 で締める。穴 φ2.5）：モーターを M1.6 × 3 ×2 でつるす（頭は座ぐりの中）、中間軸の軸受の穴、G2 のピンを立てる柱（45°、r 24、φ6.2、D 形の穴）が一体",
     "screw": "なべ小ねじ M1.6 × 3（購入品）×2：書き込みモーターを隔壁に止める。ギアボックスの面のねじ穴に 1.2 入る（Pololu の上限 1.3）",
     "coupling": "固定カップリング φ3–φ3（購入品）：外径 7、長さ 10、止めねじ M2 ×2。モーターの軸（D形）5.8、中心軸 4.0 が入る",
     "writer_shaft": "書き込み係の中心軸（焼入れ軸 φ3 × 50.3）：カップリングから G1（ワンウェイA）・十字車の穴を通り、カム（ワンウェイB）まで。上の端はカムの上面",
@@ -1725,13 +1762,13 @@ NOTES = {
     "g2": "G2（12歯、入力歯車と同じ大きさ。転位なし）＋ゼネバの駆動車（腕、ロックの三日月 r 5.5、ピン φ3）：1部品。鋼のピンにワンウェイC で乗る（逆に回らない＝逆転止め）。G1:G2 = 3：モーター 1/3 回転で1駅",
     "g2_pin": "G2 の軸（鋼の平行ピン φ3 × 16、購入品）：根元を片側 0.3 平らに削る（Dカット、長さ 10.4）。柱の D 形の穴にすきまばめ＝回らない。下は穴の底、上は G2 の腕がふさいで抜けない（圧入しない）",
     "oneway": "ワンウェイクラッチ INA HF0306（3 × 6.5 × 6、購入品）×3：A は G1、B はカム、C は G2",
-    "housing_mid": "外筒（中）：r 37〜40、z -54〜14.1。上の端の台 ×4（45° おき）と下の端の台 ×4 に M2 のナットを横から入れる溝。内側にリングギアを下から受ける段（r 34.5〜37、z -30.2、下は 45° の斜面）。台の根元 R1.0、台の下は 45° の斜面（印刷でサポートなし）",
-    "housing_writer": "外筒（書き込みモーター）：r 37〜40、z -99〜-57。上の端はねじの頭の台、下の端の台に M2 のナットの溝",
-    "housing_motor": "外筒（動力モーター）：r 37〜40、z -187〜-103。上の端にねじの頭の台。下の端（肘の側）は開いている",
-    "gear_plate": "ギアヘッドの隔壁（z -103〜-99、外周 r 40）：ギアヘッドの出力の面を M3 低頭ねじ ×4 で止める（頭は座ぐりの中、下に 1.8）、出力軸の穴 φ8、中間軸の下の端の止まり穴（底 2.45）。writer と motor の筒ではさみ M2 × 12 ×4 で締める",
+    "housing_mid": "外筒（中）：r 37〜40、z -54〜14.1（両端の外側の縁 r 38.5〜40 は隔壁の厚さだけ伸びる：位置決めの段）。上の端の棚 ×4（45° おき、穴は周の向きに 1.5 長い長穴、ナットは溝の中でずれる）と下の端の台 ×4 に M2 のナットを横から入れる溝。内側にリングギアを下から受ける段（r 34.5〜37、z -30.2、下は 45° の斜面）。台の根元 R1.0、台の下は 45° の斜面（印刷でサポートなし）",
+    "housing_writer": "外筒（書き込みモーター）：r 37〜40、z -99〜-57（両端に位置決めの段）。上の端はねじの頭の台、下の端の台に M2 のナットの溝",
+    "housing_motor": "外筒（動力モーター）：r 37〜40、z -187〜-103（上の端に位置決めの段）。上の端にねじの頭の台。下の端（肘の側）は開いている",
+    "gear_plate": "ギアヘッドの隔壁（z -103〜-99、外周 r 38.35：writer と motor の筒の段にはまる）：ギアヘッドの出力の面の段 φ12 を下の穴 φ12.2 × 2 にはめて中心を決め、M3 低頭ねじ ×4 で止める（穴 φ3.5、頭は座ぐりの中、下に 1.8）、出力軸の穴 φ8、中間軸の下の端の止まり穴（底 2.45）。writer と motor の筒ではさみ M2 × 12 ×4 で締める",
     "bolt_m2x6": "なべ小ねじ M2 × 6（購入品）×4：面2の隔壁を mid の筒に止める（ナットは筒の台の溝）",
-    "bolt_m2x12": "六角穴付きボルト M2 × 12（購入品）×8：書き込みモーターの隔壁とギアヘッドの隔壁を、上下の筒ではさんで止める（頭は下の筒の台の下、ナットは上の筒の台の溝）。台の下の斜面に頭の逃げ φ4.3 を抜き、六角レンチ 1.5 を下から入れる（書き込みモーターの隔壁は下の台の穴 φ2.4 を通す）",
-    "bolt_m2x25": "極低頭ねじ M2 × 25（頭 φ4 × 0.8、購入品）×8：ドラムの受け・柱・ケースの耳・隔壁の台を1本で締める（ナットは隔壁の下）。頭の上は 35.12（指の手首の板 35.3 の下）",
+    "bolt_m2x12": "六角穴付きボルト M2 × 12（購入品）×8：書き込みモーターの隔壁とギアヘッドの隔壁を、上下の筒ではさんで止める（頭は下の筒の台の下、ナットは上の筒の台の溝）。台の下の斜面に頭の逃げ φ4.3 を抜き、六角レンチ 1.5 を下から入れる（書き込みモーターの隔壁は下の台の穴 φ2.5 を通す）",
+    "bolt_m2x25": "極低頭ねじ M2 × 25（頭 φ4 × 0.8、購入品）×8：ドラムの受け・柱・ケースの耳（とボス）を1本で締める（ナットは棚の長穴の上の溝）。頭の上は 35.12（指の手首の板 35.3 の下）",
     "nut_m2": "六角ナット M2（二面幅 4、厚さ 1.6、購入品）×20",
     "screw_m3": "低頭ねじ M3 × 5（購入品）×4：ギアヘッドの出力の面を隔壁に止める（ギアヘッドのねじ穴に 3.2 入る。型番が決まったら長さを確かめる）",
 }
