@@ -150,9 +150,13 @@ ul{font-size:13px;margin:0;padding-left:1.3em}ul li{margin:3px 0}
       <tr><td>ギアヘッド → ギアヘッドの隔壁</td><td>M3 低頭 × 5 ×4（ギアヘッドのねじ穴：型番が決まるまで仮）</td><td>同じ 0.8 N·m</td><td class="r">ねじ1本 14 N</td></tr>
       <tr><td>書き込みモーター → 隔壁</td><td>M1.6 × 3 ×2（ギアボックスのねじ穴に 1.2：上限 1.3）</td><td>0.22 N·m</td><td class="r">—</td></tr>
       <tr><td>G2 のピン</td><td>根元を Dカット、柱の D 形の穴にすきまばめ（回らない）。下は穴の底、上は G2 の腕がふさぐ</td><td>G2 を止める 0.07 N·m</td><td class="r">—</td></tr>
+      <tr><td>受け渡しの歯車（中心）→ ギアヘッドの出力軸 φ6</td><td>軸を両側 D カット（片側 1.1、厚さ 3.8）、歯車の穴も同じ D 形（すきま 0.05）。ハブをギアヘッドの隔壁の穴の中まで伸ばし、かかる長さ 9.5。片側 D の型番なら反対側をやすりで削る</td><td>0.48 N·m（4つの関節が同時に最大）</td><td class="r ok">平らな面の面圧 14.0 MPa</td></tr>
+      <tr><td>受け渡しの歯車（中間軸側）→ 中間軸</td><td>中間軸は市販の六角ボルト M5 × 75（半ねじ）。頭（二面幅 8 × 3.5）を歯車のハブの六角の穴に入れて回す（削らない）</td><td>0.25 N·m</td><td class="r ok">六角の面圧 6.8 MPa</td></tr>
+      <tr><td>ピニオン → 中間軸</td><td>ボルトの上の端（ねじ部）を両側 D に削る（片側 1.0、厚さ 3.0）、ピニオンの穴も D 形。かかる長さ 7.7</td><td>0.25 N·m</td><td class="r ok">面圧 12.3 MPa</td></tr>
       <tr><td>リングギア</td><td>外筒（中）の内側の段に乗る（すきま 0.2）。上はケースの下の面まで 2</td><td>重さ・振動だけ</td><td class="r">—</td></tr>
       <tr><td>腱の端</td><td>ドラムの上面で 8の字の2回結び＋瞬間接着剤（かしめ管をやめた）</td><td>最大 約 21 N</td><td class="r">糸の破断 100 N 以上</td></tr>
     </tbody></table>
+    <p class="note">動力の経路の歯車は、前は丸い穴で軸に止まっていませんでした（2026-12-19 に直した）。いまは D 形の穴と、ボルトの六角の頭で回る力を伝えます。中間軸は焼入れ軸をやめて市販の六角ボルト M5 × 75（半ねじ）にしました。削るのはピニオンに入る上の端だけです。中心軸 φ3 と G2 のピンは、ワンウェイクラッチのころが軸の表面を直接転がる（焼入れ研削が要る）ので、ボルトにはできません。面圧は、2つの平らな面の上で直線に分布するとして p = 6T / (L w²)（w は平らな面の幅、L はかかる長さ）で見積もり、15 MPa 以下にしました。中間軸の下の軸受は、歯車のハブがギアヘッドの隔壁の穴の中で回る形（すきま 0.1）、上の軸受は書き込みモーターの隔壁の穴（ボルトのねじのない軸部）です。</p>
     <p class="note">ドラムの受けは、前は脚でケースの上に置いてあるだけで、腱の張力で上へ浮く形でした。受けの板を 1.5 → 3.3 mm にして（下へ 1.9 下げる）、2本の柱のねじで下へ止めています。上には指の手首の板（z 35.3〜37）があるので、ねじの頭は極低頭（0.8）にして 35.12 に収めました。応力は、力が全部いちばん遠いねじへ行くとした保守的な見積もりで、印刷の許容 15 MPa（PETG）と比べています。ねじは手で軽く締めます（締めすぎると印刷の部品が縮みます）。</p>
     <h2>設計の数値</h2>
     <table><tbody id="design"></tbody></table>
@@ -180,7 +184,7 @@ const f32 = b64 => { const s = atob(b64), u = new Uint8Array(s.length); for (let
 const PARTS_JA = {ring:'反映リング', lock_pin:'ロックピン', button:'ボタン（ラッチ）', slider:'予約スライダ', fork:'シフトフォーク', shifter:'シフタ',
   sleeve:'クラッチのスリーブ', c_spring:'C形の板ばね（予約）', ring_leaf:'戻しの板ばね（リング）', cup:'ターレット（カップ・筒・十字車）', cam:'カム', rod:'押し棒', plate:'面2の隔壁', case:'モジュールのケース',
   input:'入力歯車と爪（ピニオンも同じ）', ring_gear:'動力のリングギア', output:'出力軸とドラム', bracket:'ドラムの受け', pulley:'腱のガイド滑車', tendons:'腱', finger:'指',
-  transfer_center:'受け渡しの歯車（中心・34歯）', transfer_lay:'受け渡しの歯車（中間軸・18歯）', layshaft:'動力の中間軸（鋼 φ5）', power_motor:'動力モーター（RS-540）',
+  transfer_center:'受け渡しの歯車（中心・34歯）', transfer_lay:'受け渡しの歯車（中間軸・18歯）', layshaft:'動力の中間軸（六角ボルト M5 × 75）', gearhead_shaft:'ギアヘッドの出力軸（両側 D カット）', power_motor:'動力モーター（RS-540）',
   gearhead:'遊星ギアヘッド（φ36）', writer_motor:'書き込みモーター（Pololu）', rod_spring:'押し棒の戻しの引きばね（購入品）',
   writer_plate:'書き込みモーターの隔壁', screw:'なべ小ねじ M1.6 × 3', coupling:'固定カップリング φ3–φ3', writer_shaft:'中心軸（鋼 φ3）',
   g1:'G1（36歯）', g2:'G2（12歯）＋ゼネバの駆動車', g2_pin:'G2 の軸（鋼 φ3、Dカット）', oneway:'ワンウェイクラッチ HF0306',
@@ -193,7 +197,7 @@ const VGROUPS = [
   ['案内（固定）', ['plate', 'case'], 1],
   ['ドラム・腱・指', ['output', 'bracket', 'pulley', 'tendons', 'finger'], 2],
   ['動力（リングギアと入力歯車）', ['input', 'ring_gear'], 0],
-  ['モーターと動力の経路', ['power_motor', 'gearhead', 'transfer_center', 'transfer_lay', 'layshaft'], 0],
+  ['モーターと動力の経路', ['power_motor', 'gearhead', 'gearhead_shaft', 'transfer_center', 'transfer_lay', 'layshaft'], 0],
   ['書き込みモーターと駆動（反映リングも回す）', ['writer_motor', 'writer_plate', 'screw', 'coupling', 'writer_shaft', 'g1', 'g2', 'g2_pin', 'oneway'], 0],
   ['外筒', ['housing_mid', 'housing_writer', 'housing_motor'], 0],
   ['止め具（ねじ・ナット）とギアヘッドの隔壁', ['bolt_m2x6', 'bolt_m2x12', 'bolt_m2x25', 'nut_m2', 'screw_m3', 'gear_plate'], 0]];
@@ -552,7 +556,7 @@ const BUILD = [
    print:'動力のリングギア、入力歯車（残り3つ＋ピニオン1つ）、受け渡しの歯車 2つ、出力軸・スリーブ・シフタ・フォーク（残り3組）、外筒（書き込みモーター・動力モーター）、ギアヘッドの隔壁', buy:'動力モーター RS-540、遊星ギアヘッド φ36、中間軸 φ5、M3 低頭 × 5 ×4（ギアヘッド）、M2 × 12 ×4・ナット ×4',
    check:['リングギアが外筒（中）の内側の段に乗って回る（段にこすれて重くないか）', 'ギアヘッドの出力の面の段が隔壁の穴にはまり（ここで中心が決まる）、M3 で止まる。中間軸の下の端が隔壁の止まり穴に入る。外筒の段にギアヘッドの隔壁がはまる', '空回しで、リングギアと4つの入力歯車・ピニオンが引っかからずに回る（音・電流）', 'クラッチを ON にしたモジュールのドラムだけが回り、OFF のドラムは止まっている',
           '歯の強さ：ドラムに腱の最大の張力（約 21 N、ドラム半径 5 mm）をかけて止めた状態で、動力を少しずつ回す。4つ同時が設計の最大（ピニオン 13.3 MPa の見込み）。歯と爪が欠けたり白くなったりしないか'],
-   ins:['ringgear', 'pinion', 'layshaft', 'tr_center', 'tr_lay', 'gearhead', 'pmotor', 'gplate', 'hs_writer', 'hs_motor', 'm3_0', 'm3_1', 'm3_2', 'm3_3', ...J3, ...ALL4(MOD), ...ALL4(PRE), 'plate', 'ring', 'ringleaf'], cam:'motor', seg:[[198, 267], [389, 515]]},
+   ins:['ringgear', 'pinion', 'layshaft', 'tr_center', 'tr_lay', 'gearhead', 'ghshaft', 'pmotor', 'gplate', 'hs_writer', 'hs_motor', 'm3_0', 'm3_1', 'm3_2', 'm3_3', ...J3, ...ALL4(MOD), ...ALL4(PRE), 'plate', 'ring', 'ringleaf'], cam:'motor', seg:[[198, 267], [389, 515]]},
   {t:'7. ドラム・腱・指をつないで全体', why:'最後に腱と指をつなぎ、デモの順番（予約 → 反映 → 動力）を通しで動かす。',
    print:'ドラムの受け ×4（柱つき）、指（手のひら・ヨーク・基節・中節・末節・手首の板）', buy:'ガイド滑車（玉軸受 681）×8、指の軸（鋼）、腱、瞬間接着剤（腱の端の結び目）、極低頭ねじ M2 × 25 ×8（3 の M2 × 6 と替える）',
    check:['ドラムの受けの柱をケースの耳に乗せ、M2 × 25 で 受け・柱・耳 を棚のナットまでまとめて締める（受けがドラムの軸の上で傾かない）', '腱の端をドラムの上面で 8の字の2回結びにし、瞬間接着剤をしみ込ませる。張っても結び目が穴に引き込まれない', '予約 → 反映 → 動力の順で、選んだ関節だけが曲がり、ほかは止まって保持される', '腱がドラムの巻きの上で重ならず、滑車から外れない', '指先で 2 N を出せる（ばねばかりで押す）'],
@@ -574,7 +578,7 @@ function playStep(i) {
 }
 function clearStep() { onlyIns = null; segs = null; document.querySelectorAll('#build .bstep').forEach(d => d.classList.remove('cur')); }
 let CAT = null;
-const KINDS = {c_spring:'steel', ring_leaf:'steel', pulley:'bought', layshaft:'bought', power_motor:'bought', gearhead:'bought', writer_motor:'bought', rod_spring:'bought', screw:'bought', coupling:'bought', writer_shaft:'bought', g2_pin:'bought', oneway:'bought'};
+const KINDS = {c_spring:'steel', ring_leaf:'steel', pulley:'bought', layshaft:'bought', power_motor:'bought', gearhead:'bought', gearhead_shaft:'bought', writer_motor:'bought', rod_spring:'bought', screw:'bought', coupling:'bought', writer_shaft:'bought', g2_pin:'bought', oneway:'bought'};
 function route() {
   const cat = location.hash.startsWith('#parts');
   document.getElementById('mainview').hidden = cat;

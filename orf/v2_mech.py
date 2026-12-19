@@ -414,6 +414,7 @@ def instance_list(V: V2):
           ("rspring", "rod_spring", [0.75, 0.76, 0.8], 1, "move"),
           ("tr_center", "transfer_center", ORANGE, 1, "move"), ("tr_lay", "transfer_lay", ORANGE, 1, "move"),
           ("layshaft", "layshaft", [0.7, 0.72, 0.76], 1, "move"), ("gearhead", "gearhead", [0.42, 0.44, 0.48], 1, "fixed"),
+          ("ghshaft", "gearhead_shaft", [0.7, 0.72, 0.76], 1, "move"),
           ("pmotor", "power_motor", [0.62, 0.64, 0.68], 1, "fixed"), ("wmotor", "writer_motor", [0.78, 0.66, 0.3], 1, "fixed"),
           ("wplate", "writer_plate", FRAME, 0.55, "fixed"), ("gpin", "g2_pin", [0.7, 0.72, 0.76], 1, "fixed"),
           ("screw_0", "screw", [0.45, 0.46, 0.5], 1, "fixed"), ("screw_1", "screw", [0.45, 0.46, 0.5], 1, "fixed"),
@@ -588,6 +589,7 @@ def poses(V: V2, f: dict) -> dict:
     P["tr_lay"] = [V.Rm * math.cos(pa), V.Rm * math.sin(pa), 0, math.degrees(V.c_lay) + f["inp"]]
     P["layshaft"] = list(P["tr_lay"])
     P["tr_center"] = [0, 0, 0, -f["inp"] * V.z_tl / V.z_tc]
+    P["ghshaft"] = list(P["tr_center"])
     for k in ("gearhead", "pmotor", "wmotor", "wplate", "gpin"):
         P[k] = [0, 0, 0, 0]
     wd = V.wd

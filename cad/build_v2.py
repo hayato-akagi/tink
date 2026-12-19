@@ -71,6 +71,17 @@ def rotz(w, deg):
     return w.rotate((0, 0, 0), (0, 0, 1), deg)
 
 
+def hexagon(af, z0, z1):
+    """A hexagonal prism on the z axis, af across flats (flats normal to x at 0 deg)."""
+    return cq.Workplane("XY").polygon(6, af / math.cos(math.pi / 6)).extrude(z1 - z0).translate((0, 0, z0))
+
+
+def dd_bore(r, flat_r, z0, z1, deg=0.0):
+    """A double-D hole (or shaft) on the z axis: a circle of radius r cut by two flats at +-flat_r (normal along x,
+    turned by deg)."""
+    return rotz(cyl(0, 0, r, z0, z1).intersect(box(-flat_r, flat_r, -r - 1, r + 1, z0 - 1, z1 + 1)), deg)
+
+
 def shp(g, z0, z1):
     """shapely polygon (or multipolygon) -> extruded solid (holes kept)."""
     geoms = getattr(g, "geoms", [g])
@@ -622,7 +633,7 @@ class Parts:
             w = w.cut(cyl(x, y, sc["hole_r"], z0 - 0.1, z1 + 0.1)).cut(cyl(x, y, sc["cbore_r"], z1 - sc["cbore_depth"], z1 + 0.1))
         ls = self.c["power"]["layshaft"]
         pa = math.radians(V.pin_ang)
-        w = w.cut(cyl(V.Rm * math.cos(pa), V.Rm * math.sin(pa), ls["d"] / 2 + ls["bore_clear"], z0 + gp["lay_floor"], z1 + 0.1))
+        w = w.cut(cyl(V.Rm * math.cos(pa), V.Rm * math.sin(pa), ls["hub"]["r"] + ls["hub"]["clear"], z0 + gp["lay_floor"], z1 + 0.1))   # the layshaft gear's hub turns in it
         for d in hs["segments"]["writer"]["bottom"]["deg"]:
             w = w.cut(self._bolt_hole(d, z0 - 1, z1 + 1))
         return w
@@ -1039,27 +1050,53 @@ class Parts:
         dg = mo["dogs"]
         w = w.union(dogs(dg["n"], dg["r"][0], dg["r"][1], dg["tooth_deg"], V.dog_in_phase, idc["z"][1] - 0.01, idc["z"][1] + dg["height"]))
         ls = self.c["power"]["layshaft"]                               # the layshaft's hole (the pinion); the input gears keep it empty
-        return w.cut(tube(0, ls["d"] / 2 + ls["bore_clear"], f[0] - 0.1, ls["z"][1]))
+        rot = math.degrees(V.c_lay - V.c_pin)                          # the layshaft turns with the layshaft gear: its flats in this part's frame
+        return w.cut(dd_bore(ls["d"] / 2 + ls["bore_clear"], ls["d"] / 2 - ls["flat"] + ls["bore_clear"], f[0] - 0.1, ls["z"][1] + 0.1, rot))
 
     # ---- the power train (motor, gearhead, transfer gears, layshaft) and the writer motor
-    def _transfer(self, z, phase_deg, bore_r, hub=None):
+    def _transfer(self, z, phase_deg, bore_r, flat_r, hub=None):
         V, t = self.V, self.c["power"]["transfer"]
         w = gear_poly(involute.external(z, V.m, V.alpha, V.bl, math.radians(phase_deg), n_flank=8), *t["z"])
+        z0 = t["z"][0]
         if hub:
             w = w.union(tube(0, hub["r"], *hub["z"]))
-        return w.cut(tube(0, bore_r, t["z"][0] - 0.1, t["z"][1] + 2))
+            z0 = min(z0, hub["z"][0])
+        return w.cut(dd_bore(bore_r, flat_r, z0 - 0.1, t["z"][1] + 2))          # double-D: the torque goes into the flats
 
     def transfer_center(self):
         pw = self.c["power"]
-        return self._transfer(pw["transfer"]["z_center"], 0.0, pw["gearhead"]["shaft"]["d"] / 2 + 0.05, pw["transfer"]["hub"])
+        s = pw["gearhead"]["shaft"]
+        return self._transfer(pw["transfer"]["z_center"], 0.0, s["d"] / 2 + 0.05, s["d"] / 2 - s["flat"] + 0.05, pw["transfer"]["hub"])
 
     def transfer_lay(self):
         pw = self.c["power"]
-        return self._transfer(pw["transfer"]["z_lay"], 0.0, pw["layshaft"]["d"] / 2 + pw["layshaft"]["bore_clear"])
+        ls = pw["layshaft"]                                            # the layshaft is an M5 bolt: its hex head drives this gear
+        bt, hb = ls["bolt"], ls["hub"]
+        V, t = self.V, pw["transfer"]
+        w = gear_poly(involute.external(pw["transfer"]["z_lay"], V.m, V.alpha, V.bl, 0.0, n_flank=8), *t["z"])
+        w = w.union(tube(0, hb["r"], hb["z"][0], hb["z"][1] + 0.01))
+        w = w.cut(tube(0, ls["d"] / 2 + ls["bore_clear"], hb["z"][0] - 0.1, t["z"][1] + 0.1))
+        return w.cut(hexagon(bt["head_af"] + bt["pocket_clear"], hb["z"][0] - 0.1, bt["under_head_z"] + 0.05))
 
     def layshaft(self):
+        """An M5 hex bolt (partly threaded; the thread drawn as plain): head down in the layshaft gear's hex pocket,
+        the top end filed to two flats (double-D) inside the pinion."""
         ls = self.c["power"]["layshaft"]
-        return tube(0, ls["d"] / 2, *ls["z"]).faces(">Z or <Z").chamfer(0.3)
+        bt, r = ls["bolt"], ls["d"] / 2
+        zu = bt["under_head_z"]
+        w = tube(0, r, zu - 0.01, zu + bt["L"]).faces(">Z").chamfer(0.3)
+        w = w.union(hexagon(bt["head_af"], zu - bt["head_k"], zu).edges("not |Z").chamfer(0.3))
+        for z0, z1 in ls["flat_zones"]:
+            w = w.cut(tube(0, r + 1, z0, z1).cut(box(-(r - ls["flat"]), r - ls["flat"], -r - 2, r + 2, z0 - 1, z1 + 1)))
+        return w
+
+    def gearhead_shaft(self):
+        """The gearhead's output shaft (turns with the centre transfer gear): two flats from just above the pilot."""
+        g = self.c["power"]["gearhead"]
+        s, z0 = g["shaft"], g["z1"] + g["pilot"]["h"]
+        r = s["d"] / 2
+        w = tube(0, r, z0, g["z1"] + s["L"]).faces(">Z").chamfer(0.3)
+        return w.cut(tube(0, r + 1, z0 - 0.1, g["z1"] + s["L"] + 1).cut(box(-(r - s["flat"]), r - s["flat"], -r - 2, r + 2, z0 - 1, g["z1"] + s["L"] + 2)))
 
     def power_motor(self):
         m = self.c["power"]["motor"]
@@ -1075,14 +1112,11 @@ class Parts:
         w = tube(0, g["d"] / 2, z0, g["z1"]).faces(">Z").edges().chamfer(1.0)
         m = self.c["power"]["motor"]                                   # the input socket: the motor's shaft (its pinion) goes in
         w = w.cut(tube(0, m["shaft"]["d"] / 2 + 0.3, z0 - 0.1, m["z1"] + m["boss"]["h"] + m["shaft"]["L"] + 0.5))
-        s = g["shaft"]
-        sh = tube(0, s["d"] / 2, g["z1"] - 0.01, g["z1"] + s["L"]).cut(box(s["d"] / 2 - 0.5, 5, -5, 5, g["z1"] + 1.0, g["z1"] + s["L"] + 1))
         sc = g["screws"]
         for k in range(sc["n"]):                                         # the output face's M3 tapped holes
             a = math.radians(sc["deg0"] + 360.0 * k / sc["n"])
             w = w.cut(cyl(sc["pcd"] / 2 * math.cos(a), sc["pcd"] / 2 * math.sin(a), 1.5, g["z1"] - sc["tap_depth"], g["z1"] + 0.1))
-        w = w.union(tube(0, g["pilot"]["d"] / 2, g["z1"] - 0.01, g["z1"] + g["pilot"]["h"]))   # the output face's pilot (provisional)
-        return w.union(sh)
+        return w.union(tube(0, g["pilot"]["d"] / 2, g["z1"] - 0.01, g["z1"] + g["pilot"]["h"]))   # the output face's pilot (provisional); the shaft is gearhead_shaft
 
     def writer_motor(self):
         wm = self.c["power"]["writer_motor"]
@@ -1405,11 +1439,11 @@ def _strip_mesh(sec, c0, c1, axis):
 
 PART_NAMES = ("plate", "ring", "lock_pin", "case", "input", "ring_gear", "output", "sleeve", "shifter", "fork", "slider",
               "button", "bracket", "cup", "cam", "rod", "c_spring", "ring_leaf", "rod_spring", "pulley",
-              "transfer_center", "transfer_lay", "layshaft", "power_motor", "gearhead", "writer_motor",
+              "transfer_center", "transfer_lay", "layshaft", "gearhead_shaft", "power_motor", "gearhead", "writer_motor",
               "writer_plate", "screw", "coupling", "writer_shaft", "g1", "g2", "g2_pin", "oneway",
               "housing_mid", "housing_writer", "housing_motor", "gear_plate", "bolt_m2x6", "bolt_m2x12", "bolt_m2x25", "nut_m2", "screw_m3")
 STEEL_SHEET = ("c_spring", "ring_leaf")                     # spring steel, not printed
-BOUGHT = ("pulley", "power_motor", "gearhead", "writer_motor", "layshaft", "rod_spring", "screw", "coupling", "writer_shaft", "g2_pin", "oneway",
+BOUGHT = ("pulley", "power_motor", "gearhead", "gearhead_shaft", "writer_motor", "layshaft", "rod_spring", "screw", "coupling", "writer_shaft", "g2_pin", "oneway",
           "bolt_m2x6", "bolt_m2x12", "bolt_m2x25", "nut_m2", "screw_m3")   # bought (bearing, motors, ground shaft)
 
 
@@ -1435,7 +1469,7 @@ GUIDES = [  # (moving, guide, max gap, what)
     ("tr_lay", "tr_center", 0.15, "受け渡しの歯車：中間軸の歯車と中心の歯車"),
     ("layshaft", "pinion", 0.06, "中間軸：ピニオンの穴"),
     ("layshaft", "tr_lay", 0.06, "中間軸：受け渡しの歯車の穴"),
-    ("tr_center", "gearhead", 0.06, "中心の歯車：ギアヘッドの出力軸"),
+    ("tr_center", "ghshaft", 0.06, "中心の歯車：ギアヘッドの出力軸"),
     ("g1", "g2", 0.15, "G1・G2 の噛み合い"),
     ("coupling", "wshaft", 0.06, "カップリング：中心軸"),
     ("coupling", "wmotor", 0.06, "カップリング：モーターの軸"),
@@ -1445,6 +1479,7 @@ GUIDES = [  # (moving, guide, max gap, what)
     ("oneway_c", "gpin", 0.06, "ワンウェイC：G2 のピン"),
     ("oneway_b", "cam", 0.06, "ワンウェイB：カムの穴"),
     ("layshaft", "wplate", 0.06, "中間軸：書き込みモーターの隔壁の穴"),
+    ("tr_lay", "gplate", 0.12, "中間軸の歯車のハブ：ギアヘッドの隔壁の穴"),
     ("rod", "cup", 0.15, "押し棒：ターレットのカップ（静止時は先の丸みの所で 0.14）"),
     ("rod", "cam", 0.02, "押し棒：カム"),
     ("rspring", "rod", 0.25, "戻しの引きばね：押し棒の柱"),
@@ -1748,11 +1783,12 @@ NOTES = {
     "cam": "カム（ワンウェイB 内蔵、基礎円 5.0）。ワンウェイB は幅 6 でカムより 1 長く、下へ 1 出る",
     "rod": "押し棒（1部品）：断面 6×3.8、先は半径 3 の半円、まわりの角は R1.2。内側の端はカムを上下のあご（厚さ 1.6、すきま 0.1）ではさみ（上下の止め）、引きばねをかける水平の舌（縦の穴 φ1.2）がある。横向きに印刷",
     "rod_spring": "押し棒の戻しの引張りコイルばね（購入品）：SUS304 線径 0.2・外径 3.0、自由長 7.5（フックの内側）、0.06 N/mm、初張力 0.05 N。カムの上で中心をまたぎ、押し棒の舌とカップの舌をつなぐ（z 3.0〜6.0、ロックピンの下）。力 0.18 N（静止）〜0.45 N（突き出し 4.5）",
-    "transfer_center": "受け渡しの歯車（中心）：34歯 m1.0・歯幅 7。ギアヘッドの出力軸 φ6 に付ける（固定の方法は型番が決まってから）。z -98〜-91（2026-12-19 に 1 上げた）",
-    "transfer_lay": "受け渡しの歯車（中間軸）：18歯 m1.0・歯幅 7。中間軸 φ5 に付ける。34/18 で 1.89 倍に増速",
-    "layshaft": "中間軸（鋼 φ5、約 76 mm）：受け渡しの歯車からピニオンまで（225°、r 26）。面1・G1・G2 の層を通る。軸受は書き込みモーターの隔壁の穴（すきま 0.05）と、ギアヘッドの隔壁の止まり穴（下の端が底に乗る）",
+    "transfer_center": "受け渡しの歯車（中心）：34歯 m1.0・歯幅 7。ギアヘッドの出力軸 φ6 に D 形の穴（両側、すきま 0.05）で付ける。ハブは下へ -100.8 まで（ギアヘッドの隔壁の穴の中）、かかる長さ 9.5・面圧 14.0 MPa",
+    "transfer_lay": "受け渡しの歯車（中間軸）：18歯 m1.0・歯幅 7。中間軸の M5 ボルトの頭（二面幅 8）がハブの六角の穴に入って歯車を回す（面圧 6.8 MPa）。ハブはギアヘッドの隔壁の穴の中で回る（中間軸の下の軸受、すきま 0.1）。34/18 で 1.89 倍に増速",
+    "layshaft": "中間軸 = 市販の六角ボルト M5 × 75（半ねじ、ねじ部 16）：頭を下にして受け渡しの歯車の六角の穴へ、上の端（ねじ部）はピニオンの中で両側 D に削る（片側 1.0）。225°・r 26。軸受は書き込みモーターの隔壁の穴（ねじのない軸部）",
     "power_motor": "動力モーター（購入品）：マブチ RS-540SH（φ35.8 × 50、軸 φ3.17）。形はデータシートの外形を簡単にしたもの",
     "gearhead": "遊星ギアヘッド（購入品）：540 用 φ36 × 30、約 1:100。出力の面をギアヘッドの隔壁に M3 ×4 で止める。出力軸 φ6 × 12、M3 の穴（PCD 28）、出力の面の段 φ12 × 2 は型番が決まるまでの仮の値",
+    "gearhead_shaft": "ギアヘッドの出力軸（ギアヘッドの一部。型番が決まるまで仮の φ6 × 12）：両側 D カット（片側 1.1、厚さ 3.8）。片側 D の型番なら反対側をやすりで削る",
     "writer_motor": "書き込みモーター（購入品）：Pololu 100:1 HP 6V、12 CPR エンコーダ付き（12×10 × 24 ＋ エンコーダ 8、軸 φ3 D形）。ギアボックスの面を M1.6 ×2 で隔壁の下につるす。軸はカップリングで中心軸へ",
     "writer_plate": "書き込みモーターの隔壁（z -57〜-54、外周 r 38.35：mid と writer の筒の段にはまって中心が決まり、M2 × 12 ×4 で締める。穴 φ2.5）：モーターを M1.6 × 3 ×2 でつるす（頭は座ぐりの中）、中間軸の軸受の穴、G2 のピンを立てる柱（45°、r 24、φ6.2、D 形の穴）が一体",
     "screw": "なべ小ねじ M1.6 × 3（購入品）×2：書き込みモーターを隔壁に止める。ギアボックスの面のねじ穴に 1.2 入る（Pololu の上限 1.3）",

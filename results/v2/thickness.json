@@ -45,7 +45,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 1416.64,
+   "volume_mm3": 1409.38,
    "ok": true,
    "thin": [],
    "teeth_excluded": true
@@ -144,7 +144,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 6121.39,
+   "volume_mm3": 6429.76,
    "ok": true,
    "thin": [],
    "teeth_excluded": true
@@ -153,7 +153,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 1589.07,
+   "volume_mm3": 1714.21,
    "ok": true,
    "thin": [],
    "teeth_excluded": true
