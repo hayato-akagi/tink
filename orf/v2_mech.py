@@ -421,7 +421,50 @@ def instance_list(V: V2):
           ("g1", "g1", [0.2, 0.62, 0.35], 1, "move"), ("g2", "g2", [0.15, 0.5, 0.3], 1, "move"),
           ("oneway_a", "oneway", [0.3, 0.3, 0.33], 1, "move"), ("oneway_b", "oneway", [0.3, 0.3, 0.33], 1, "move"),
           ("oneway_c", "oneway", [0.3, 0.3, 0.33], 1, "move")]
+    HOUSE, BOLT = [0.62, 0.66, 0.72], [0.3, 0.31, 0.34]
+    L += [("hs_mid", "housing_mid", HOUSE, 0.18, "fixed"), ("hs_writer", "housing_writer", HOUSE, 0.18, "fixed"),
+          ("hs_motor", "housing_motor", HOUSE, 0.18, "fixed"), ("gplate", "gear_plate", FRAME, 0.55, "fixed")]
+    for k in range(4):
+        L += [(f"m3_{k}", "screw_m3", BOLT, 1, "fixed")]
+    for nm, _deg, kind in fastener_spots(V):
+        L += [(nm, kind, BOLT, 1, "fixed")]
     return L
+
+
+def fastener_spots(V: V2):
+    """(instance name, pose, part) of every M2 screw and nut (housing joints and the case ears)."""
+    hs = V.c["housing"]
+    seg, b, bt = hs["segments"], hs["boss"], hs["bolt"]
+    rb = b["r_bolt"]
+    out = []
+
+    def at(deg, z, rz=None):
+        a = math.radians(deg)
+        return [rb * math.cos(a), rb * math.sin(a), z, deg if rz is None else rz]
+    z_pl1 = V.c["plate"]["z"][1]
+    z_mid1 = seg["mid"]["z"][1]
+    for k, d in enumerate(seg["mid"]["top"]["deg"]):                              # face-2 bulkhead -> mid tube (the shelf)
+        out.append((f"j1_bolt_{k}", at(d, z_pl1 + 0.02), "bolt_m2x6"))
+        out.append((f"j1_nut_{k}", at(d, z_mid1 - b["wall"] - bt["nut_h"] - 0.02, d + 90), "nut_m2"))
+    for k, d in enumerate(seg["mid"]["bottom"]["deg"]):                           # writer bulkhead: mid tube / writer tube
+        z0 = seg["mid"]["z"][0]
+        out.append((f"j2_bolt_{k}", at(d, seg["writer"]["z"][1] - b["h_head"] - 0.02), "bolt_m2x12"))
+        out.append((f"j2_nut_{k}", at(d, z0 + b["wall"] + 0.02), "nut_m2"))
+    for k, d in enumerate(seg["writer"]["bottom"]["deg"]):                        # gearhead bulkhead: writer tube / motor tube
+        z0 = seg["writer"]["z"][0]
+        out.append((f"j3_bolt_{k}", at(d, seg["motor"]["z"][1] - b["h_head"] - 0.02), "bolt_m2x12"))
+        out.append((f"j3_nut_{k}", at(d, z0 + b["wall"] + 0.02), "nut_m2"))
+    ea = hs["case_ear"]
+    zb = V.mo["bracket"]["z"][1]
+    for j, a in enumerate(V.angs):                                                # case ears: bracket + pillar + ear + pad
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        for q, sg in enumerate((1, -1)):
+            x, y = V.Rm + ea["x"], sg * ea["y"]
+            X, Y = x * ca - y * sa, x * sa + y * ca
+            out.append((f"ear_bolt_{j}_{q}", [X, Y, zb + 0.02, a], "bolt_m2x25"))
+            st = min(V.st_angs, key=lambda s_: abs((math.degrees(math.atan2(Y, X)) - s_ + 180) % 360 - 180))
+            out.append((f"ear_nut_{j}_{q}", [X, Y, z_mid1 - b["wall"] - bt["nut_h"] - 0.02, st + 90], "nut_m2"))   # in the shelf's side slot
+    return out
 
 
 DEFORM = {"c_spring": [0, 0, 1], "ring_leaf": [0, 1, 0], "rod_spring": [1, 0, 0]}     # part -> local direction its deflection moves it
@@ -561,6 +604,14 @@ def poses(V: V2, f: dict) -> dict:
     gx, gy = V.g2_xy
     P["g2"] = [gx, gy, 0, V.c_g2 - math.degrees(f["drv"] - math.pi)]
     P["oneway_c"] = [gx, gy, wd["g2"]["face"][0], P["g2"][3]]
+    for k in ("hs_mid", "hs_writer", "hs_motor", "gplate"):
+        P[k] = [0, 0, 0, 0]
+    gp, gs = V.c["housing"]["gear_plate"], V.c["power"]["gearhead"]["screws"]
+    for k in range(gs["n"]):
+        a = math.radians(gs["deg0"] + 360.0 * k / gs["n"])
+        P[f"m3_{k}"] = [gs["pcd"] / 2 * math.cos(a), gs["pcd"] / 2 * math.sin(a), gp["z"][1] - gp["screw"]["cbore_depth"] + 0.02, 0]
+    for nm, pose, _kind in fastener_spots(V):
+        P[nm] = pose
     P["ring"] = [0, 0, 0, f["th"]]
     P["cup"] = [0, 0, 0, f["A"]]
     P["cam"] = [0, 0, 0, f["A"] - math.degrees(f["cam"])]

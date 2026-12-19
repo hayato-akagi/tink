@@ -140,11 +140,15 @@ V2_PARTS = {
     "input": ("printed", (4.9, 7.4, -30.1, -20.9)), "output": ("printed", None), "sleeve": ("printed", None),
     "shifter": ("printed", None), "fork": ("printed", None), "slider": ("printed", None), "button": ("printed", None),
     "bracket": ("printed", None), "cup": ("printed", None), "cam": ("printed", None), "rod": ("printed", None),
-    "transfer_center": ("printed", (15.6, 18.1, -99.1, -91.9)), "transfer_lay": ("printed", (7.6, 10.1, -99.1, -91.9)),
+    "transfer_center": ("printed", (15.6, 18.1, -98.1, -90.9)), "transfer_lay": ("printed", (7.6, 10.1, -98.1, -90.9)),
     "g1": ("printed", (16.6, 19.1, -41.6, -36.4)), "g2": ("printed", (4.6, 7.1, -42.6, -36.2)),
 }
 SKIP_V2 = {"ring_gear": "内歯64・m1.0・転位 +0.4：ピッチ円の歯の厚さ 1.15（例外として認めた：根元へ太くなり約 2.2、曲げ 12.8 MPa ≤ 15）、歯底から外周まで 2.35（大きいのでボクセルにしない）",
-           "writer_plate": "厚さ 3.0 の円板（r 36.5）、G2 のピンの柱は φ6 に穴 φ3（肉厚 1.5）、座ぐりの下 1.8（大きいのでボクセルにしない）"}
+           "writer_plate": "厚さ 3.0 の円板（r 40）、G2 のピンの柱は φ6.2 に D 形の穴 φ3.06（肉厚 1.57）、座ぐりの下 1.8、M2 の穴 φ2.4 のまわり 5.5 以上（大きいのでボクセルにしない）",
+           "housing_mid": "外筒（中）：壁 3.0（r 37〜40）、ナットの溝のまわり 1.5 以上（溝の上 1.5、横 1.6、外は壁まで 3.1）、棚の幅 14.8（大きいのでボクセルにしない）",
+           "housing_writer": "外筒（書き込みモーター）：壁 3.0、台の溝のまわり 1.5 以上（大きいのでボクセルにしない）",
+           "housing_motor": "外筒（動力モーター）：壁 3.0、ねじの頭の台 4.0（大きいのでボクセルにしない）",
+           "gear_plate": "ギアヘッドの隔壁：厚さ 4.0、M3 の座ぐりの下 1.8、中間軸の止まり穴の底 2.45、出力軸の穴 φ8 のまわり 10 以上（大きいのでボクセルにしない）"}
 
 
 def _builder(design):

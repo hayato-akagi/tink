@@ -381,6 +381,15 @@
      "frame": 0
     },
     {
+     "what": "結び目：bracket",
+     "a": "tendon_0b_sleeve",
+     "b": "bracket_0",
+     "min": 0.1,
+     "limit": 0.05,
+     "ok": true,
+     "frame": 0
+    },
+    {
      "what": "腱：bracket",
      "a": "tendon_0b",
      "b": "bracket_0",
@@ -397,15 +406,6 @@
      "limit": 0.5,
      "ok": true,
      "frame": 207
-    },
-    {
-     "what": "かしめ管：bracket",
-     "a": "tendon_0b_sleeve",
-     "b": "bracket_0",
-     "min": 1.4,
-     "limit": 0.05,
-     "ok": true,
-     "frame": 0
     }
    ],
    "frames_bad": 0,
@@ -436,6 +436,15 @@
       "frame": "-32°"
      },
      {
+      "what": "結び目：bracket",
+      "a": "tendon_0b_sleeve",
+      "b": "bracket_0",
+      "min": 0.1,
+      "limit": 0.05,
+      "ok": true,
+      "frame": "-32°"
+     },
+     {
       "what": "腱：bracket",
       "a": "tendon_0b",
       "b": "bracket_0",
@@ -450,15 +459,6 @@
       "b": "tendon_0b",
       "min": 1.062,
       "limit": 0.5,
-      "ok": true,
-      "frame": "-32°"
-     },
-     {
-      "what": "かしめ管：bracket",
-      "a": "tendon_0b_sleeve",
-      "b": "bracket_0",
-      "min": 1.4,
-      "limit": 0.05,
       "ok": true,
       "frame": "-32°"
      }

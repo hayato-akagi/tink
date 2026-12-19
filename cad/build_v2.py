@@ -85,6 +85,24 @@ def shp(g, z0, z1):
     return out
 
 
+def stadium(x0, y0, x1, y1, r, z0, z1, r1=None, end1=True):
+    """The hull of two circles (radius r at (x0, y0), r1 at (x1, y1)) with true arcs: two cylinders and the
+    quadrilateral between their outer tangents."""
+    r1 = r if r1 is None else r1
+    dx, dy = x1 - x0, y1 - y0
+    L = math.hypot(dx, dy)
+    ux, uy = dx / L, dy / L
+    s_ = (r - r1) / L                                                  # outer tangents of two circles
+    c_ = math.sqrt(max(1 - s_ * s_, 0.0))
+    pts = []
+    for q in (1, -1):
+        nx, ny = s_ * ux - q * c_ * uy, s_ * uy + q * c_ * ux          # unit normal of the tangent line
+        pts.append(((x0 + r * nx, y0 + r * ny), (x1 + r1 * nx, y1 + r1 * ny)))
+    quad = poly([pts[0][0], pts[0][1], pts[1][1], pts[1][0]], z0, z1)
+    w = quad.union(cyl(x0, y0, r, z0, z1))
+    return w.union(cyl(x1, y1, r1, z0, z1)) if end1 else w
+
+
 def trilobe(r0, e, n=180):
     t = np.linspace(0, 2 * math.pi, n, endpoint=False)
     r = r0 + e * np.cos(3 * t)
@@ -284,9 +302,8 @@ def round_rules(P, name):
         z0, z1 = p["z"]
         x, y, _z, a = ring_leaf_root(V)
         hooks = [m + hk["deg_from_module"] for m in V.angs]
-        return [("腕の根元 R1.5", lambda X, Y, Z: p["r"][1] - 0.4 < R_(X, Y) < p["r"][1] + 0.4 and z0 - 0.1 < Z < z1 + 0.1
-                 and _ang_near(X, Y, V.st_angs, 12), 1.5, None),
-                ("つめの根元と受け R0.6", lambda X, Y, Z: 14.5 < R_(X, Y) < hk["r"][1] + 0.3 and hk["lip_z"][1] - 0.1 < Z < z0 + 0.3
+        # the arms' roots (and the pads', the outer ring's): rounded R1.5 in the outline itself (plate())
+        return [("つめの根元と受け R0.6", lambda X, Y, Z: 14.5 < R_(X, Y) < hk["r"][1] + 0.3 and hk["lip_z"][1] - 0.1 < Z < z0 + 0.3
                  and _ang_near(X, Y, hooks, 10), 0.6, None),
                 ("リングの軸の根元 R0.4", lambda X, Y, Z: abs(R_(X, Y) - p["spigot"]["r"][1]) < 0.1 and abs(Z - z0) < 0.1, 0.4, None),
                 ("板ばねの押さえの根元 R0.8（板ばねの下は除く）", ("cove", z1, 1, _plate_cove_region(P)), 0.8, None)]
@@ -301,7 +318,10 @@ def round_rules(P, name):
         return [("先の板の根元 R0.5", lambda x, y, z: abs(x - xb) < 0.1, 0.5, None)]
     if name == "case":
         cd = P.mo["case_disc"]
+        ea = c["housing"]["case_ear"]
         return [
+                ("耳の根元 R1.0（下の面は隔壁の台に乗るので除く）", lambda x, y, z: abs(R_(x, y) - P.mo["case"]["r"][1]) < 0.15 and abs(y) > 4.0 and x < 0
+                 and ea["z"][0] + 0.1 < z < ea["z"][1] + 0.1, ea["root_R"], None),
                 ("ロックピンの案内の根元 R0.6", lambda x, y, z: x < -9.9 and 2.9 < abs(y) < 3.5 and 5.5 < z < 8.5, 0.6, None),
                 ("ボタンの窓の角 R0.8", lambda x, y, z: -9.7 < x < -9.3 and 2.4 < abs(y) < 2.8 and 1.8 < abs(z) < 2.2, 0.8, None)]
     if name == "input":
@@ -335,6 +355,16 @@ def round_rules(P, name):
         hb = c["power"]["transfer"]["hub"]
         zt = c["power"]["transfer"]["z"][1]
         return [("ハブの根元 R0.8", lambda x, y, z: abs(R_(x, y) - hb["r"]) < 0.1 and abs(z - zt) < 0.1, 0.8, None)]
+    if name.startswith("housing_"):
+        hs = c["housing"]
+        sg = hs["segments"][name.split("_", 1)[1]]
+        angs = [d for e in ("top", "bottom") if e in sg for d in sg[e]["deg"]]
+        R0 = hs["r"][0]
+        return [("台の根元（筒の壁）R1.0", lambda x, y, z: abs(R_(x, y) - R0) < 0.04 and _ang_near(x, y, angs, 14), hs["boss"]["root_R"], None)]
+    if name == "bracket":
+        ea, bk = c["housing"]["case_ear"], P.mo["bracket"]
+        reg = unary_union([Point(ea["x"], sg * ea["y"]).buffer(c["housing"]["pillar"]["r"] + 1.6, 64) for sg in (1, -1)])
+        return [("柱の根元（受けの板の下）R1.0", ("cove", bk["z"][0], -1, reg), c["housing"]["pillar"]["root_R"], None)]
     if name == "writer_plate":
         gx, gy = V.g2_xy
         zt = c["writer_drive"]["plate"]["z"][1]
@@ -439,7 +469,182 @@ class Parts:
         w = w.cut(cyl(V.Rm * math.cos(pa), V.Rm * math.sin(pa), ls["d"] / 2 + p["lay_clear"], z0 - 0.1, z1 + 0.1))
         gx, gy = V.g2_xy
         w = w.union(cyl(gx, gy, wd["tower"]["r"], z1 - 0.01, wd["tower"]["z_top"]))
-        return w.cut(cyl(gx, gy, wd["pin"]["d"] / 2, wd["pin"]["z"][0], wd["tower"]["z_top"] + 0.1))
+        pn = wd["pin"]
+        w = w.cut(self._d_shape(pn["d"] / 2 + pn["clear"], pn["d"] / 2 - pn["flat"] + pn["clear"], pn["z"][0], wd["tower"]["z_top"] + 0.1))
+        hs = self.c["housing"]
+        w = w.union(tube(p["r"] - 0.01, hs["r"][1], z0, z1))                  # out to the tube wall: clamped between the tubes
+        for d in hs["segments"]["writer"]["top"]["deg"]:
+            w = w.cut(self._bolt_hole(d, z0 - 1, z1 + 1))
+        return w
+
+    def _d_shape(self, r, u_flat, z0, z1):
+        """G2's pin (or its hole): a circle of radius r at G2's axis, cut flat at u_flat (the flat faces away from
+        the forearm axis)."""
+        gx, gy = self.V.g2_xy
+        a = math.degrees(math.atan2(gy, gx))
+        flat = rotz(box(u_flat, 10, -10, 10, z0 - 1, z1 + 1), a).translate((gx, gy, 0))
+        return cyl(gx, gy, r, z0, z1).cut(flat)
+
+    # ---- housing: the outer tube in three pieces, the bulkheads clamped between them, M2 screws and nuts
+    def _bolt_hole(self, deg, z0, z1, r=None):
+        hs = self.c["housing"]
+        a = math.radians(deg)
+        rb = hs["boss"]["r_bolt"] if r is None else r
+        return cyl(rb * math.cos(a), rb * math.sin(a), hs["bolt"]["hole"] / 2, z0, z1)
+
+    def _boss(self, deg, z_face, sgn, nut):
+        """A boss inside the tube at its end z_face (sgn -1: the boss hangs below a top end, +1: it stands on a
+        bottom end), with the M2 hole and, if nut, the slot a nut slides into from the inside. Its far side runs
+        into the wall at 45 degrees (printed without support)."""
+        hs = self.c["housing"]
+        b, bt = hs["boss"], hs["bolt"]
+        h = b["h_nut"] if nut else b["h_head"]
+        r_in, hw, R0 = b["r_in"], b["half_w"], hs["r"][0]
+        z_far = z_face + sgn * h
+        blk = box(r_in, R0 + 0.5, -hw, hw, *sorted((z_face, z_far)))
+        dz = R0 - r_in
+        prof = [(r_in, z_far), (R0 + 0.5, z_far), (R0 + 0.5, z_far + sgn * (dz + 0.5))]
+        wedge = cq.Workplane("XZ").polyline(prof).close().extrude(hw, both=True)
+        w = blk.union(wedge)
+        w = w.cut(cyl(b["r_bolt"], 0, bt["hole"] / 2, z_face - 30, z_face + 30))
+        if nut:
+            zs = z_face + sgn * b["wall"]
+            zs1 = zs + sgn * (bt["nut_h"] + b["slot_clear"])
+            ac = bt["nut_af"] / math.sqrt(3)                                 # half the width across corners
+            w = w.cut(box(r_in - 1, b["r_bolt"] + ac + b["slot_clear"] / 2, -(bt["nut_af"] + b["slot_clear"]) / 2,
+                          (bt["nut_af"] + b["slot_clear"]) / 2, *sorted((zs, zs1))))
+        return rotz(w, deg)
+
+    def _shelf(self, deg, z_face):
+        """The mid tube's top boss as a long shelf under the face-2 bulkhead's arm: the bulkhead's screw (r_bolt)
+        and the two neighbouring case ears' screws, each nut in a slot from the shelf's side."""
+        hs = self.c["housing"]
+        b, bt, sh = hs["boss"], hs["bolt"], hs["shelf"]
+        R0, hw, r_in = hs["r"][0], sh["half_w"], sh["r_in"]
+        z_far = z_face - sh["h"]
+        w = box(r_in, R0 + 0.5, -hw, hw, z_far, z_face)
+        dz = R0 + 0.5 - r_in
+        prof = [(r_in, z_far), (R0 + 0.5, z_far), (R0 + 0.5, z_far - dz)]
+        w = w.union(cq.Workplane("XZ").polyline(prof).close().extrude(hw, both=True))
+        zs0, zs1 = z_face - b["wall"] - bt["nut_h"] - b["slot_clear"], z_face - b["wall"]
+        sw = (bt["nut_af"] + b["slot_clear"]) / 2
+        ac = bt["nut_af"] / math.sqrt(3) + b["slot_clear"] / 2
+        for x, y, sgn in self._shelf_bolts():
+            w = w.cut(cyl(x, y, bt["hole"] / 2, z_face - 40, z_face + 1))
+            ya, yb = sorted((y - sgn * ac, sgn * (hw + 1)))
+            w = w.cut(box(x - sw, x + sw, ya, yb, zs0, zs1))
+        return rotz(w, deg)
+
+    def _shelf_bolts(self):
+        """(x, y, side) in the shelf's frame (x along its angle): the bulkhead's screw, then the two ear screws.
+        side: the way its nut slot opens."""
+        V, hs = self.V, self.c["housing"]
+        a0 = math.radians(V.angs[0] - V.st_angs[0])                      # module 0 seen from the shelf at st_angs[0]
+        out = [(hs["boss"]["r_bolt"], 0.0, 1)]
+        for j in (0, 1):
+            for (X, Y) in self._ear_points(j):
+                t = -math.radians(V.st_angs[0])
+                x, y = X * math.cos(t) - Y * math.sin(t), X * math.sin(t) + Y * math.cos(t)
+                if abs(y) < hs["shelf"]["half_w"] and x > hs["shelf"]["r_in"]:
+                    out.append((x, y, 1 if y > 0 else -1))
+        return out
+
+    def _housing(self, key):
+        hs = self.c["housing"]
+        sg = hs["segments"][key]
+        z0, z1 = sg["z"]
+        w = tube(hs["r"][0], hs["r"][1], z0, z1)
+        for end, zf, sgn in (("top", z1, -1), ("bottom", z0, 1)):
+            if end in sg:
+                for d in sg[end]["deg"]:
+                    w = w.union(self._shelf(d, zf) if sg[end].get("shelf") else self._boss(d, zf, sgn, sg[end]["nut"]))
+        w = w.intersect(tube(0, hs["r"][1], z0, z1))
+        for end, zf in (("top", z1), ("bottom", z0)):                   # the bolt holes go right through the boss and its slope
+            if end in sg and not sg[end].get("shelf"):
+                for d in sg[end]["deg"]:
+                    w = w.cut(self._bolt_hole(d, zf - 16, zf + 16))
+        cp, b = hs["bolt_cap"], hs["boss"]                              # head side: the cap screw's head and the hex key from below
+        for end, zf, sgn in (("top", z1, -1), ("bottom", z0, 1)):
+            if end in sg and not sg[end].get("shelf") and not sg[end]["nut"]:
+                for d in sg[end]["deg"]:
+                    zh = zf + sgn * b["h_head"]
+                    w = w.cut(rotz(cyl(b["r_bolt"], 0, cp["head_d"] / 2 + cp["bore_clear"], *sorted((zh, zh + sgn * 16))), d))
+        return w
+
+    def housing_mid(self):
+        """Outer tube between the face-2 bulkhead (top) and the writer motor's bulkhead (bottom); inside, the ledge
+        the ring gear rests on."""
+        hs = self.c["housing"]
+        w = self._housing("mid")
+        lg = hs["ledge"]
+        R0 = hs["r"][0]
+        za, zb = lg["z"]
+        prof = [(lg["r"], zb), (R0 + 0.5, zb), (R0 + 0.5, za - (R0 + 0.5 - lg["r"])), (lg["r"], za)]
+        ring = cq.Workplane("XZ").polyline(prof).close().revolve(360, (0, 0, 0), (0, 1, 0))
+        w = w.union(ring)
+        V, ge = self.V, self.c["writer_drive"]["geneva"]                 # G2's driving pin sweeps r 24 + 9.2 + 1.5: a relief in the ledge
+        gx, gy = V.g2_xy
+        return w.cut(cyl(gx, gy, V.gen.a + ge["pin_d"] / 2 + 0.4, ge["z"][0] - 2, zb + 0.1))
+
+    def housing_writer(self):
+        return self._housing("writer")
+
+    def housing_motor(self):
+        return self._housing("motor")
+
+    def gear_plate(self):
+        """The gearhead's bulkhead: its output face hangs under it on four M3 screws (heads in counterbores), the
+        layshaft's lower end sits in a blind hole, and it is clamped between the writer and motor tubes."""
+        hs, V = self.c["housing"], self.V
+        gp, gh = hs["gear_plate"], self.c["power"]["gearhead"]
+        z0, z1 = gp["z"]
+        w = tube(gp["shaft_hole_r"], hs["r"][1], z0, z1)
+        sc = gp["screw"]
+        for k in range(gh["screws"]["n"]):
+            a = math.radians(gh["screws"]["deg0"] + 360.0 * k / gh["screws"]["n"])
+            x, y = gh["screws"]["pcd"] / 2 * math.cos(a), gh["screws"]["pcd"] / 2 * math.sin(a)
+            w = w.cut(cyl(x, y, sc["hole_r"], z0 - 0.1, z1 + 0.1)).cut(cyl(x, y, sc["cbore_r"], z1 - sc["cbore_depth"], z1 + 0.1))
+        ls = self.c["power"]["layshaft"]
+        pa = math.radians(V.pin_ang)
+        w = w.cut(cyl(V.Rm * math.cos(pa), V.Rm * math.sin(pa), ls["d"] / 2 + ls["bore_clear"], z0 + gp["lay_floor"], z1 + 0.1))
+        for d in hs["segments"]["writer"]["bottom"]["deg"]:
+            w = w.cut(self._bolt_hole(d, z0 - 1, z1 + 1))
+        return w
+
+    def _m2(self, L, up=False, low=False):
+        """M2 pan-head screw (low: a very low head). Down: the head's underside at z = 0, the shank below. Up: the
+        head below z = 0."""
+        bt = self.c["housing"]["bolt"]
+        hdd = self.c["housing"]["bolt_low"] if low else bt
+        hd = tube(0, hdd["head_d"] / 2, 0, hdd["head_h"]).faces(">Z").edges().fillet(0.3 if low else 0.5)
+        hd = hd.cut(box(-0.25, 0.25, -2, 2, hdd["head_h"] - (0.35 if low else 0.5), hdd["head_h"] + 0.1))
+        w = hd.union(tube(0, bt["d"] / 2 - 0.05, -L, 0.01))
+        return w.rotate((0, 0, 0), (1, 0, 0), 180) if up else w
+
+    def bolt_m2x6(self):
+        return self._m2(6.0)
+
+    def bolt_m2x25(self):
+        return self._m2(25.0, low=True)
+
+    def bolt_m2x12(self):
+        """M2 x 12 hex socket cap screw, head down (its top at z = 0)."""
+        bt, cp = self.c["housing"]["bolt"], self.c["housing"]["bolt_cap"]
+        hd = tube(0, cp["head_d"] / 2, 0, cp["head_h"]).faces(">Z").edges().fillet(0.2)
+        hx = cq.Workplane("XY").polygon(6, cp["key_af"] / math.cos(math.pi / 6)).extrude(1.2).translate((0, 0, cp["head_h"] - 1.2))
+        w = hd.cut(hx).union(tube(0, bt["d"] / 2 - 0.05, -12.0, 0.01))
+        return w.rotate((0, 0, 0), (1, 0, 0), 180)
+
+    def nut_m2(self):
+        bt = self.c["housing"]["bolt"]
+        return (cq.Workplane("XY").polygon(6, 2 * bt["nut_af"] / math.sqrt(3)).extrude(bt["nut_h"])
+                .cut(tube(0, bt["d"] / 2, -1, 3)).edges("not |Z").chamfer(0.15))
+
+    def screw_m3(self):
+        sc = self.c["housing"]["gear_plate"]["screw"]
+        w = tube(0, sc["head_r"], 0, sc["head_h"]).faces(">Z").edges().chamfer(0.3)
+        w = w.cut(cq.Workplane("XY").polygon(6, 1.5 / math.cos(math.pi / 6)).extrude(1.5).translate((0, 0, sc["head_h"] - 1.2)))
+        return w.union(tube(0, sc["d"] / 2 - 0.05, -sc["L"], 0.01))
 
     def screw(self):
         sc, p = self.c["writer_drive"]["screw"], self.c["writer_drive"]["plate"]
@@ -463,7 +668,8 @@ class Parts:
     def g2_pin(self):
         gx, gy = self.V.g2_xy
         pn = self.c["writer_drive"]["pin"]
-        return cyl(gx, gy, pn["d"] / 2, *pn["z"]).faces(">Z or <Z").chamfer(0.2)
+        w = cyl(gx, gy, pn["d"] / 2, *pn["z"]).faces(">Z or <Z").chamfer(0.2)
+        return w.cut(cyl(gx, gy, 5, pn["z"][0] - 1, pn["flat_z_top"]).cut(self._d_shape(5, pn["d"] / 2 - pn["flat"], pn["z"][0] - 2, pn["flat_z_top"] + 1)))
 
     def oneway(self):
         o = self.c["writer_drive"]["oneway"]
@@ -673,10 +879,28 @@ class Parts:
             w = w.union(sector(hk["r"][0], hk["r"][1], ah - ha, ah + ha, hk["lip_z"][0], z1, 8))
             w = w.union(sector(p["r"][1] - 0.5, hk["r"][0] + 0.01, ah - ha, ah + ha, z0, z1, 8))     # plate -> hook
             w = w.union(sector(hk["lip_r"], hk["r"][1], ah - ha, ah + ha, *hk["lip_z"], 8))
-        arm = p["arm"]
-        for s in V.st_angs:
-            w = w.union(rotz(box(p["r"][1] - 0.5, arm["r_outer"], -arm["width"] / 2, arm["width"] / 2, z0, z1)
-                             .intersect(tube(0, arm["r_outer"], z0 - 1, z1 + 1)), s))
+        # the arms, the pads under the case ears and the outer ring (clamped between the tubes), one outline whose
+        # inside corners are rounded R1.5 (2026-12-19)
+        arm, hs = p["arm"], self.c["housing"]
+        Rh = hs["r"][1]
+        g0 = Point(0, 0).buffer(p["r"][1], 256).union(Point(0, 0).buffer(Rh, 512).difference(Point(0, 0).buffer(hs["r"][0], 512)))
+        w = w.union(tube(hs["r"][0], Rh, z0, z1))
+        hw = arm["width"] / 2
+        for s_ in V.st_angs:
+            w = w.union(rotz(box(p["r"][1] - 0.5, hs["r"][0] + 0.5, -hw, hw, z0, z1), s_))
+            g0 = g0.union(srot(sbox(p["r"][1] - 0.5, -hw, hs["r"][0] + 0.5, hw), s_, origin=(0, 0)))
+        pads = [pt for j in range(V.n) for pt in self._ear_points(j)]
+        for (ax_, ay_) in pads:
+            w = w.union(cyl(ax_, ay_, hs["plate_pad"]["r"], z0, z1))
+            g0 = g0.union(Point(ax_, ay_).buffer(hs["plate_pad"]["r"], 256))
+        fill = g0.buffer(1.5, quad_segs=32).buffer(-1.5, quad_segs=32).difference(g0).buffer(-0.02).buffer(0.02)
+        for f in getattr(fill, "geoms", [fill]):                         # the inside corners, rounded R1.5 in plan
+            if f.area > 0.01:
+                w = w.union(shp(f.buffer(0.03).intersection(g0.buffer(1.5)).simplify(0.005), z0, z1))
+        for d in hs["segments"]["mid"]["top"]["deg"]:
+            w = w.cut(self._bolt_hole(d, z0 - 1, z1 + 1))
+        for (ax_, ay_) in pads:
+            w = w.cut(cyl(ax_, ay_, hs["bolt"]["hole"] / 2, z0 - 1, z1 + 1))
         # slot for the ring's pin: its theta = 0 end is the ring's stop (the leaf pushes the pin onto it)
         rl = cm["return_leaf"]
         pn = rl["pin"]
@@ -741,7 +965,27 @@ class Parts:
             y0, y1 = sorted((sg * nz["y_wall"][0], sg * nz["y_wall"][1]))
             w = w.union(box(x0, x1, y0, y1, nz["floor_z"][0], nz["top_z"]).intersect(tube(0, c["r"][1] + 4, -30, 30)))
         w = w.union(box(x0, x1, -nz["y_wall"][1], nz["y_wall"][1], *nz["floor_z"]))
+        # two ears (2026-12-19) on the face-2 bulkhead's pads: one M2 x 25 each clamps the drum bracket's pillar, the
+        # ear and the pad (nut under the pad)
+        ea = self.c["housing"]["case_ear"]
+        hole = self.c["housing"]["bolt"]["hole"] / 2
+        for sg in (1, -1):
+            bx, by = ea["x"], sg * ea["y"]
+            L = math.hypot(bx, by)
+            wx, wy = bx / L * (c["r"][1] - 0.6), by / L * (c["r"][1] - 0.6)
+            ear = stadium(wx, wy, bx, by, ea["r"], *ea["z"]).cut(tube(0, c["r"][0], ea["z"][0] - 1, ea["z"][1] + 1))
+            w = w.union(ear).cut(cyl(bx, by, hole, ea["z"][0] - 1, ea["z"][1] + 1))
         return w
+
+    def _ear_points(self, j):
+        """World (x, y) of module j's two ear bolts."""
+        ea = self.c["housing"]["case_ear"]
+        a = math.radians(self.V.angs[j])
+        out = []
+        for sg in (1, -1):
+            x, y = self.V.Rm + ea["x"], sg * ea["y"]
+            out.append((x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)))
+        return out
 
     def _gear(self, z0, z1):
         V = self.V
@@ -797,6 +1041,10 @@ class Parts:
         w = w.cut(tube(0, m["shaft"]["d"] / 2 + 0.3, z0 - 0.1, m["z1"] + m["boss"]["h"] + m["shaft"]["L"] + 0.5))
         s = g["shaft"]
         sh = tube(0, s["d"] / 2, g["z1"] - 0.01, g["z1"] + s["L"]).cut(box(s["d"] / 2 - 0.5, 5, -5, 5, g["z1"] + 1.0, g["z1"] + s["L"] + 1))
+        sc = g["screws"]
+        for k in range(sc["n"]):                                         # the output face's M3 tapped holes
+            a = math.radians(sc["deg0"] + 360.0 * k / sc["n"])
+            w = w.cut(cyl(sc["pcd"] / 2 * math.cos(a), sc["pcd"] / 2 * math.sin(a), 1.5, g["z1"] - sc["tap_depth"], g["z1"] + 0.1))
         return w.union(sh)
 
     def writer_motor(self):
@@ -810,7 +1058,7 @@ class Parts:
         s = wm["shaft"]
         sh = tube(0, s["d"] / 2, wm["z1"] - 0.01, wm["z1"] + s["L"]).cut(box(s["d"] / 2 - 0.5, 3, -3, 3, wm["z1"] + 1.0, wm["z1"] + s["L"] + 1))
         for x in (wm["screws_x"], -wm["screws_x"]):                      # the gearbox face's M1.6 tapped holes
-            w = w.cut(cyl(x, 0, 0.8, wm["z1"] - 3.0, wm["z1"] + 0.1))
+            w = w.cut(cyl(x, 0, 0.8, wm["z1"] - self.c["writer_drive"]["screw"]["tap_depth"], wm["z1"] + 0.1))
         return w.union(sh)
 
     def ring_gear(self):
@@ -1048,6 +1296,32 @@ class Parts:
         mo, V = self.mo, self.V
         bk, sh, pu = mo["bracket"], mo["shaft"], mo["pulley"]
         w = tube(sh["journal_r"] + 0.1, bk["r"], *bk["z"])
+        # two arms and pillars down to the case ears (2026-12-19): the ear's M2 x 25 goes through the pillar. The +y arm
+        # leaves from the -x edge, clear of the tendons (x +-5, y 10.15, going up)
+        hs = self.c["housing"]
+        ea, pl = hs["case_ear"], hs["pillar"]
+        g0 = Point(0, 0).buffer(bk["r"], 256)
+        for sg in (1, -1):
+            px, py = ea["x"], sg * ea["y"]
+            if sg > 0:
+                fx, fy = pl["arm_from"]
+            else:
+                L = math.hypot(px, py)
+                fx, fy = px / L * (bk["r"] - 1.0), py / L * (bk["r"] - 1.0)
+            w = w.union(stadium(fx, fy, px, py, pl["arm_w"] / 2, *bk["z"], r1=pl["r"], end1=False))
+            g0 = g0.union(Point(fx, fy).buffer(pl["arm_w"] / 2, 256).union(Point(px, py).buffer(pl["r"], 256)).convex_hull)
+        # the arms' roots on the disc, rounded R1.0 in plan: the corner fillers of a closing of the outline
+        R_ = pl["root_R"]
+        fill = g0.buffer(R_, quad_segs=32).buffer(-R_, quad_segs=32).difference(g0).buffer(-0.02).buffer(0.02)
+        for f in getattr(fill, "geoms", [fill]):
+            if f.area > 0.01:
+                w = w.union(shp(f.buffer(0.03).intersection(g0.buffer(R_)), *bk["z"]))
+        for sg in (1, -1):
+            px, py = ea["x"], sg * ea["y"]
+            w = w.union(cyl(px, py, pl["r"], ea["z"][1] + 0.02, bk["z"][1]))
+            w = w.cut(cyl(px, py, hs["bolt"]["hole"] / 2, ea["z"][1] - 1, bk["z"][1] + 1))
+        an, dr = mo["anchor"], mo["drum"]                                 # the tendon's end knot (on the drum's top, r 3.15) turns under here
+        w = w.cut(cyl(0, 0, an["r_exit"] + an["sleeve"]["r"] + 0.15, bk["z"][0] - 0.1, dr["z"][1] + an["sleeve"]["h"] + 0.1))
         for a in bk["legs_deg"]:
             ha = math.degrees(bk["leg_w"] / 2 / (bk["r"] - 1.5))
             w = w.union(sector(bk["r"] - 1.5, bk["r"], a - ha, a + ha, mo["case"]["z"][1], bk["z"][0] + 0.01, 8))
@@ -1095,9 +1369,11 @@ def _strip_mesh(sec, c0, c1, axis):
 PART_NAMES = ("plate", "ring", "lock_pin", "case", "input", "ring_gear", "output", "sleeve", "shifter", "fork", "slider",
               "button", "bracket", "cup", "cam", "rod", "c_spring", "ring_leaf", "rod_spring", "pulley",
               "transfer_center", "transfer_lay", "layshaft", "power_motor", "gearhead", "writer_motor",
-              "writer_plate", "screw", "coupling", "writer_shaft", "g1", "g2", "g2_pin", "oneway")
+              "writer_plate", "screw", "coupling", "writer_shaft", "g1", "g2", "g2_pin", "oneway",
+              "housing_mid", "housing_writer", "housing_motor", "gear_plate", "bolt_m2x6", "bolt_m2x12", "bolt_m2x25", "nut_m2", "screw_m3")
 STEEL_SHEET = ("c_spring", "ring_leaf")                     # spring steel, not printed
-BOUGHT = ("pulley", "power_motor", "gearhead", "writer_motor", "layshaft", "rod_spring", "screw", "coupling", "writer_shaft", "g2_pin", "oneway")   # bought (bearing, motors, ground shaft)
+BOUGHT = ("pulley", "power_motor", "gearhead", "writer_motor", "layshaft", "rod_spring", "screw", "coupling", "writer_shaft", "g2_pin", "oneway",
+          "bolt_m2x6", "bolt_m2x12", "bolt_m2x25", "nut_m2", "screw_m3")   # bought (bearing, motors, ground shaft)
 
 
 def build_all(V):
@@ -1316,7 +1592,7 @@ def tendon_summary(rows_by_frame):
     worst = {}
     for i, rows in rows_by_frame:
         for a, b, d, lim in rows:
-            ka = "かしめ管" if a.endswith("_sleeve") else "腱"
+            ka = "結び目" if a.endswith("_sleeve") else "腱"
             pb = b.split("_")[0]
             kb = "腱どうし" if pb == "tendon" else pb
             key = (ka, kb)
@@ -1416,12 +1692,12 @@ def b64f(a):
 
 NOTES = {
     "ring": "反映リング（共通）。下面にロックピンの足の溝4本、反映の位置ごとに押し棒の先が押す歯（面は押し棒の先の通り道から削り出す）。歯とリングへの壁は1つのなめらかな塊（押し棒の上で歯の輪郭を 45° で絞って、角を丸めた −16〜+16° の扇形の壁へ。リングとの角に 45° のリブ。印刷で張り出しなし）。戻しの板ばねが押すピン（一体）",
-    "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（はめ込み）、外筒への腕、リングのピンの円弧の穴（θ = 0 の止め）、戻しの板ばねの根元のあご",
+    "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（はめ込み）、腕（幅 7.4）と外周の輪（外筒の壁 r 37〜40：mid の筒の上の端に M2 × 6 ×4 で止める）、ケースの耳の台 ×8（下に M2 のナット）、リングのピンの円弧の穴（θ = 0 の止め）、戻しの板ばねの根元のあご",
     "lock_pin": "ロックピン ×4。本体 3×3、足 φ3（一体）、先は 1.6×3.2 の板",
-    "case": "モジュールのケース ×4：肉厚 1.5、ケースの爪 10枚（一体）、ボタンの穴、ロックピンの案内（一体）",
+    "case": "モジュールのケース ×4：肉厚 1.5、ケースの爪 10枚（一体）、ボタンの穴、ロックピンの案内（一体）。耳 ×2（z 15.6〜17.6、根元 R1.0）を隔壁の台に乗せ、ドラムの受けの柱と一緒に M2 × 25 で締める",
     "input": "入力歯車 ×4 と 動力のピニオン ×1（同じ部品）：12歯 m1.0・転位 +0.4・歯幅 9、軸、入力の爪 10枚が一体。下に中間軸 φ5 の穴（深さ 5.5。ピニオンで使い、入力歯車では支えの軸に使える）",
     "ring_gear": "動力のリングギア：内歯 64、m1.0・転位 +0.4・歯幅 9（歯はピッチ円で 1.15：例外として認めた。根元へ太くなり約 2.2）",
-    "output": "出力軸とドラム（一体）：スリーブが乗る所は円弧三角形の断面（キーなし）。N2 = 1。腱の止めの穴 2本（φ0.9：巻き終わりから内向きに入り、上のつばの上面へ。上面でかしめ管を止める）",
+    "output": "出力軸とドラム（一体）：スリーブが乗る所は円弧三角形の断面（キーなし）。N2 = 1。腱の止めの穴 2本（φ0.9：巻き終わりから内向きに入り、上のつばの上面へ。上面で腱の端を結び目にして止める）",
     "sleeve": "スリーブ ×4：円弧三角形の穴、両端に爪 10枚、シフタの溝",
     "shifter": "シフタ ×4：スリーブの溝に入る半円と、フォークの窓を通る軸",
     "fork": "シフトフォーク ×4：ケースの壁に沿うレール（-y 側、シフタの窓）、ロックの台（溝2つ）、C形の板ばねの先をはさむ柱（上下の山）",
@@ -1430,25 +1706,34 @@ NOTES = {
     "ring_leaf": "反映リングの戻しの板ばね ×1（鋼 SUS301-CSP 0.2×3×18、縦に立てる）。隔壁の上で、リングのピンを押し戻す",
     "pulley": "腱のガイド滑車 ×8（玉軸受 681：1×3×1 をそのまま。軸はピアノ線 φ1。案1より 0.9 mm 外）",
     "button": "ラッチのボタン ×4：角を R1.2 で丸めた棒、溝カムの耳（一体）。ハートカムは仕様（未作図）",
-    "bracket": "ドラムの軸の受け ×4：脚 3本、腱のガイド滑車 2個のほお板（軸は鋼のピン φ1。穴のまわりは 1.5 mm）",
+    "bracket": "ドラムの軸の受け ×4：板の厚さ 3.3（z 31.0〜34.3。腱が滑車を上へ引く力を柱のねじまで運ぶ）、脚 3本、腱のガイド滑車 2個のほお板（軸は鋼のピン φ1。穴のまわりは 1.5 mm）。腕 ×2 と柱 ×2（φ5.4、ケースの耳の上まで、根元 R1.0）：M2 × 25 が 受け・柱・ケースの耳・隔壁の台 を通り、隔壁の下のナットで締める。+y の腕は腱をよけて受けの -x の縁から出す",
     "cup": "ターレット（1部品）：カップ・筒・ゼネバの十字車（8溝、中心距離 24、z -34.3〜-30.3、中心軸 φ3 に穴 φ3.2 で乗る）。押し棒の切り欠きは下のあごの下（z -4.3）まで。反対側に戻しの引きばねをかける舌（カムの上・ロックピンの下、縦の穴 φ1.2。印刷はサポート）。十字車の角は R0.76 で丸めて 1.5 以上",
     "cam": "カム（ワンウェイB 内蔵、基礎円 5.0）。ワンウェイB は幅 6 でカムより 1 長く、下へ 1 出る",
     "rod": "押し棒（1部品）：断面 6×3.8、先は半径 3 の半円、まわりの角は R1.2。内側の端はカムを上下のあご（厚さ 1.6、すきま 0.1）ではさみ（上下の止め）、引きばねをかける水平の舌（縦の穴 φ1.2）がある。横向きに印刷",
     "rod_spring": "押し棒の戻しの引張りコイルばね（購入品）：SUS304 線径 0.2・外径 3.0、自由長 7.5（フックの内側）、0.06 N/mm、初張力 0.05 N。カムの上で中心をまたぎ、押し棒の舌とカップの舌をつなぐ（z 3.0〜6.0、ロックピンの下）。力 0.18 N（静止）〜0.45 N（突き出し 4.5）",
-    "transfer_center": "受け渡しの歯車（中心）：34歯 m1.0・歯幅 7。ギアヘッドの出力軸 φ6 に付ける（固定の方法は型番が決まってから）",
+    "transfer_center": "受け渡しの歯車（中心）：34歯 m1.0・歯幅 7。ギアヘッドの出力軸 φ6 に付ける（固定の方法は型番が決まってから）。z -98〜-91（2026-12-19 に 1 上げた）",
     "transfer_lay": "受け渡しの歯車（中間軸）：18歯 m1.0・歯幅 7。中間軸 φ5 に付ける。34/18 で 1.89 倍に増速",
-    "layshaft": "中間軸（鋼 φ5、約 76 mm）：受け渡しの歯車からピニオンまで（225°、r 26）。面1・G1・G2 の層を通る。書き込みモーターの隔壁の穴（すきま 0.05）が軸受を兼ねる。ほかの軸受は未作図",
+    "layshaft": "中間軸（鋼 φ5、約 76 mm）：受け渡しの歯車からピニオンまで（225°、r 26）。面1・G1・G2 の層を通る。軸受は書き込みモーターの隔壁の穴（すきま 0.05）と、ギアヘッドの隔壁の止まり穴（下の端が底に乗る）",
     "power_motor": "動力モーター（購入品）：マブチ RS-540SH（φ35.8 × 50、軸 φ3.17）。形はデータシートの外形を簡単にしたもの",
-    "gearhead": "遊星ギアヘッド（購入品）：540 用 φ36 × 30、約 1:100。出力軸 φ6 は仮の値",
+    "gearhead": "遊星ギアヘッド（購入品）：540 用 φ36 × 30、約 1:100。出力の面をギアヘッドの隔壁に M3 ×4 で止める。出力軸 φ6 × 12 と M3 の穴（PCD 28）は型番が決まるまでの仮の値",
     "writer_motor": "書き込みモーター（購入品）：Pololu 100:1 HP 6V、12 CPR エンコーダ付き（12×10 × 24 ＋ エンコーダ 8、軸 φ3 D形）。ギアボックスの面を M1.6 ×2 で隔壁の下につるす。軸はカップリングで中心軸へ",
-    "writer_plate": "書き込みモーターの隔壁（z -57〜-54、外筒へ r 36.5）：モーターを M1.6 ×2 でつるす（頭は座ぐりの中）、中間軸の軸受の穴、G2 の鋼のピンを立てる柱（45°、r 24）が一体",
-    "screw": "なべ小ねじ M1.6 × 4（購入品）×2：書き込みモーターを隔壁に止める",
+    "writer_plate": "書き込みモーターの隔壁（z -57〜-54、外周は外筒の壁 r 40 まで：mid と writer の筒ではさみ M2 × 12 ×4 で締める）：モーターを M1.6 × 3 ×2 でつるす（頭は座ぐりの中）、中間軸の軸受の穴、G2 のピンを立てる柱（45°、r 24、φ6.2、D 形の穴）が一体",
+    "screw": "なべ小ねじ M1.6 × 3（購入品）×2：書き込みモーターを隔壁に止める。ギアボックスの面のねじ穴に 1.2 入る（Pololu の上限 1.3）",
     "coupling": "固定カップリング φ3–φ3（購入品）：外径 7、長さ 10、止めねじ M2 ×2。モーターの軸（D形）5.8、中心軸 4.0 が入る",
     "writer_shaft": "書き込み係の中心軸（焼入れ軸 φ3 × 50.3）：カップリングから G1（ワンウェイA）・十字車の穴を通り、カム（ワンウェイB）まで。上の端はカムの上面",
     "g1": "G1（36歯、m1.0）：ハブにワンウェイA（下から）。正転で中心軸に回され、逆転では空回り",
     "g2": "G2（12歯、入力歯車と同じ大きさ。転位なし）＋ゼネバの駆動車（腕、ロックの三日月 r 5.5、ピン φ3）：1部品。鋼のピンにワンウェイC で乗る（逆に回らない＝逆転止め）。G1:G2 = 3：モーター 1/3 回転で1駅",
-    "g2_pin": "G2 の軸（鋼の平行ピン φ3 × 16.2、購入品）：隔壁の柱に圧入",
+    "g2_pin": "G2 の軸（鋼の平行ピン φ3 × 16、購入品）：根元を片側 0.3 平らに削る（Dカット、長さ 10.4）。柱の D 形の穴にすきまばめ＝回らない。下は穴の底、上は G2 の腕がふさいで抜けない（圧入しない）",
     "oneway": "ワンウェイクラッチ INA HF0306（3 × 6.5 × 6、購入品）×3：A は G1、B はカム、C は G2",
+    "housing_mid": "外筒（中）：r 37〜40、z -54〜14.1。上の端の台 ×4（45° おき）と下の端の台 ×4 に M2 のナットを横から入れる溝。内側にリングギアを下から受ける段（r 34.5〜37、z -30.2、下は 45° の斜面）。台の根元 R1.0、台の下は 45° の斜面（印刷でサポートなし）",
+    "housing_writer": "外筒（書き込みモーター）：r 37〜40、z -99〜-57。上の端はねじの頭の台、下の端の台に M2 のナットの溝",
+    "housing_motor": "外筒（動力モーター）：r 37〜40、z -187〜-103。上の端にねじの頭の台。下の端（肘の側）は開いている",
+    "gear_plate": "ギアヘッドの隔壁（z -103〜-99、外周 r 40）：ギアヘッドの出力の面を M3 低頭ねじ ×4 で止める（頭は座ぐりの中、下に 1.8）、出力軸の穴 φ8、中間軸の下の端の止まり穴（底 2.45）。writer と motor の筒ではさみ M2 × 12 ×4 で締める",
+    "bolt_m2x6": "なべ小ねじ M2 × 6（購入品）×4：面2の隔壁を mid の筒に止める（ナットは筒の台の溝）",
+    "bolt_m2x12": "六角穴付きボルト M2 × 12（購入品）×8：書き込みモーターの隔壁とギアヘッドの隔壁を、上下の筒ではさんで止める（頭は下の筒の台の下、ナットは上の筒の台の溝）。台の下の斜面に頭の逃げ φ4.3 を抜き、六角レンチ 1.5 を下から入れる（書き込みモーターの隔壁は下の台の穴 φ2.4 を通す）",
+    "bolt_m2x25": "極低頭ねじ M2 × 25（頭 φ4 × 0.8、購入品）×8：ドラムの受け・柱・ケースの耳・隔壁の台を1本で締める（ナットは隔壁の下）。頭の上は 35.12（指の手首の板 35.3 の下）",
+    "nut_m2": "六角ナット M2（二面幅 4、厚さ 1.6、購入品）×20",
+    "screw_m3": "低頭ねじ M3 × 5（購入品）×4：ギアヘッドの出力の面を隔壁に止める（ギアヘッドのねじ穴に 3.2 入る。型番が決まったら長さを確かめる）",
 }
 
 
@@ -1511,7 +1796,7 @@ def main():
             tri, wt = getattr(PP, k + "_mesh")()
             js = dict(tri=len(tri), pos=b64f(tri.ravel()), w=b64f(wt.ravel()))
         else:
-            js = mesh(w, 0.03 if k in ("case", "plate", "ring_gear", "power_motor", "gearhead", "transfer_center") else 0.02)
+            js = mesh(w, 0.06 if k.startswith("housing") else 0.03 if k in ("case", "plate", "ring_gear", "power_motor", "gearhead", "transfer_center", "gear_plate") else 0.02)
         (WEB / f"{k}.json").write_text(json.dumps(js))
     fr = Timeline(V).run()
     FP = [poses(V, f) for f in fr]

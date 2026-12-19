@@ -31,10 +31,12 @@ DIST = ROOT / "dist"
 V2_ALL = ("plate", "ring", "lock_pin", "case", "input", "ring_gear", "output", "sleeve", "shifter", "fork", "slider",
           "button", "bracket", "cup", "cam", "rod", "c_spring", "ring_leaf", "rod_spring", "pulley",
           "transfer_center", "transfer_lay", "layshaft", "power_motor", "gearhead", "writer_motor",
-          "writer_plate", "screw", "coupling", "writer_shaft", "g1", "g2", "g2_pin", "oneway")
+          "writer_plate", "screw", "coupling", "writer_shaft", "g1", "g2", "g2_pin", "oneway",
+          "housing_mid", "housing_writer", "housing_motor", "gear_plate", "bolt_m2x6", "bolt_m2x12", "bolt_m2x25", "nut_m2", "screw_m3")
 V2_NOT_PRINTED = ("c_spring", "ring_leaf",                                       # spring steel
                   "pulley", "power_motor", "gearhead", "writer_motor", "layshaft", "rod_spring", "screw",
-                  "coupling", "writer_shaft", "g2_pin", "oneway")                 # bought
+                  "coupling", "writer_shaft", "g2_pin", "oneway",
+                  "bolt_m2x6", "bolt_m2x12", "bolt_m2x25", "nut_m2", "screw_m3")                # bought
 V2_PRINTED = tuple(k for k in V2_ALL if k not in V2_NOT_PRINTED)
 
 FINGER_PRINTED = {
