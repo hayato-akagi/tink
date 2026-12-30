@@ -48,3 +48,29 @@ def test_demo_switches_as_staged():
     for f in fr:
         for q, (lo, hi) in zip(f["q"], V.c.get("joint_range", [[-20, 20], [0, 90], [0, 100], [0, 80]])):
             assert lo - 1e-9 <= q <= hi + 1e-9
+
+
+def test_cup_post_wall_and_clearance():
+    """The return spring's tab stands on the cup rim's whole width; its 45-degree wall stays 1.5 thick between the
+    cam's corner and the ring's cone, and clear of both."""
+    V = V2()
+    cp, cup, wb = V.rs["cup_post"], V.c["writer"]["cup"], V.cm["web"]
+    ri, ro = cup["r"]
+    assert ro - ri >= 1.5
+    r2 = math.sqrt(2)
+    outer = ro + cp["z_v"]                                                # the wall's outer face: r + z
+    zu = V.c["writer"]["cam"]["z"][1] + cp["cam_gap"]
+    neck = (outer - (ri + zu)) / r2 + cp["root_R"] * (r2 - 1)
+    assert neck >= 1.5
+    assert (cup["r"][1] + wb["cup_gap"] + wb["z_cone"] - outer) / r2 >= 0.19
+    assert ri - (V.r_base + V.cam.lift) >= 0.5
+
+
+def test_ring_goes_in_past_the_hooks():
+    """The ring's rim notches: over the plate's hooks when it is turned by insert_deg, never while it works (0 .. theta max)."""
+    V = V2()
+    hk = V.cm["hooks"]
+    lip = math.degrees(hk["width"] / 2 / hk["r"][0])
+    assert hk["notch_half_deg"] >= lip + 0.5 and hk["notch_r"] < hk["lip_r"]
+    notch = -hk["insert_deg"] + V.theta(V.d_max())                        # its centre, from the hook, at the most turned
+    assert notch + hk["notch_half_deg"] < -lip - 5

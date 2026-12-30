@@ -115,7 +115,7 @@
   "guides": [
    {
     "what": "反映リング：隔壁の軸・受けのつめ",
-    "max_gap": 0.0993,
+    "max_gap": 0.0584,
     "limit": 0.12,
     "ok": true,
     "frame": 0
@@ -248,7 +248,7 @@
    },
    {
     "what": "ターレット（十字車の穴）：中心軸",
-    "max_gap": 0.0999,
+    "max_gap": 0.098,
     "limit": 0.12,
     "ok": true,
     "frame": 0
@@ -318,7 +318,7 @@
    },
    {
     "what": "戻しの引きばね：カップの柱",
-    "max_gap": 0.068,
+    "max_gap": 0.0686,
     "limit": 0.25,
     "ok": true,
     "frame": 0
@@ -353,10 +353,10 @@
    },
    {
     "what": "ゼネバのロック：止まっている間の三日月と十字車（すきま 0.3）",
-    "max_gap": 0.2927,
+    "max_gap": 0.2921,
     "limit": 0.35,
     "ok": true,
-    "frame": 0
+    "frame": 390
    },
    {
     "what": "押し棒の先：リングの歯（回している間）",
@@ -407,12 +407,12 @@
     },
     {
      "what": "腱：腱どうし",
-     "a": "tendon_1t",
-     "b": "tendon_1t",
-     "min": 1.3386,
+     "a": "tendon_0t",
+     "b": "tendon_0t",
+     "min": 1.2307,
      "limit": 0.5,
      "ok": true,
-     "frame": 207
+     "frame": 0
     }
    ],
    "frames_bad": 0,
@@ -464,7 +464,7 @@
       "what": "腱：腱どうし",
       "a": "tendon_0b",
       "b": "tendon_0b",
-      "min": 1.062,
+      "min": 1.0623,
       "limit": 0.5,
       "ok": true,
       "frame": "-32°"

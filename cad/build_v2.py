@@ -215,7 +215,10 @@ def add_cove(w, z_face, sign, R, region=None, step=0.1):
             sls.append(sl.val())
     if not sls:
         return cq.Workplane("XY").newObject([sh])
-    return cq.Workplane("XY").newObject([sh.fuse(*sls)])
+    f = sh.fuse(*sls)
+    if len(f.Solids()) > len(sh.Solids()):                             # chips of the cove cut off by the region's edge
+        f = cq.Compound.makeCompound(sorted(f.Solids(), key=lambda q: -q.Volume())[:len(sh.Solids())]) if len(sh.Solids()) > 1 else max(f.Solids(), key=lambda q: q.Volume())
+    return cq.Workplane("XY").newObject([f])
 
 
 def round_roots(w, rules, log=None):
@@ -296,6 +299,19 @@ def _plate_cove_region(P):
     return Point(0, 0).buffer(40, 256).difference(foot.buffer(0.3))
 
 
+def _hook_cove_region(P):
+    """The plate's underside round the hooks: inside the mid tube's shelves (r 18.1), 0.2 clear of the cases."""
+    V, hk = P.V, P.V.cm["hooks"]
+    out = []
+    for m in V.angs:
+        h = m + hk["deg_from_module"]
+        t = np.radians(np.linspace(h - 12, h + hk["body_deg"] + 8, 32))
+        out.append(Polygon(np.vstack([np.stack([17.8 * np.cos(t), 17.8 * np.sin(t)], 1), np.stack([13.5 * np.cos(t[::-1]), 13.5 * np.sin(t[::-1])], 1)])))
+        a = math.radians(m)
+        out[-1] = out[-1].difference(Point(V.Rm * math.cos(a), V.Rm * math.sin(a)).buffer(P.mo["case"]["r"][1] + 0.2, 128))
+    return unary_union(out)
+
+
 def round_rules(P, name):
     """The fillets of each printed part (part frame)."""
     V, c = P.V, P.c
@@ -314,8 +330,9 @@ def round_rules(P, name):
         x, y, _z, a = ring_leaf_root(V)
         hooks = [m + hk["deg_from_module"] for m in V.angs]
         # the arms' roots (and the pads', the outer ring's): rounded R1.5 in the outline itself (plate())
-        return [("つめの根元と受け R0.6", lambda X, Y, Z: 14.5 < R_(X, Y) < hk["r"][1] + 0.3 and hk["lip_z"][1] - 0.1 < Z < z0 + 0.3
-                 and _ang_near(X, Y, hooks, 10), 0.6, None),
+        near_hk = lambda X, Y: 14.5 < R_(X, Y) < hk["r"][1] + 0.3 and _ang_near(X, Y, hooks, 20)
+        return [("つめの根元 R0.8", ("cove", z0, -1, _hook_cove_region(P)), 0.8, None),
+                ("つめの受け R0.6", lambda X, Y, Z: near_hk(X, Y) and abs(Z - hk["lip_z"][1]) < 0.1, 0.6, None),
                 ("リングの軸の根元 R0.4", lambda X, Y, Z: abs(R_(X, Y) - p["spigot"]["r"][1]) < 0.1 and abs(Z - z0) < 0.1, 0.4, None),
                 ("板ばねの押さえの根元 R0.8（板ばねの下は除く）", ("cove", z1, 1, _plate_cove_region(P)), 0.8, None)]
     if name == "fork":
@@ -340,7 +357,8 @@ def round_rules(P, name):
         return [("軸の根元（歯車の上）R0.8", lambda x, y, z: abs(R_(x, y) - idc["shaft_r"]) < 0.1 and abs(z - f[1]) < 0.1, 0.8, None),
                 ("軸の根元（爪の円板の下）R0.8", lambda x, y, z: abs(R_(x, y) - idc["shaft_r"]) < 0.1 and abs(z - idc["z"][0]) < 0.1, 0.8, None)]
     if name == "output":
-        return [("軸の段 R0.4（上の段だけ：下の段 z -14.7 は入力歯車の穴の中）", lambda x, y, z: abs(R_(x, y) - 2.0) < 0.1 and abs(z - 29.5) < 0.1, 0.4, None)]
+        return [("軸の段 R0.3（上の段だけ：下の段 z -14.7 は入力歯車の穴の中）", lambda x, y, z: abs(R_(x, y) - P.mo["shaft"]["top_journal_r"]) < 0.1 and abs(z - 29.5) < 0.1, 0.3, None),
+                ("ドラムの下の根元 R1.0", lambda x, y, z: abs(R_(x, y) - P.mo["shaft"]["r"]) < 0.1 and abs(z - P.mo["drum"]["z"][0]) < 0.1, 1.0, None)]
     if name == "shifter":
         return [("軸の根元 R0.5", lambda x, y, z: True, 0.5, None)]
     if name == "slider":
@@ -372,12 +390,6 @@ def round_rules(P, name):
         angs = [d for e in ("top", "bottom") if e in sg for d in sg[e]["deg"]]
         R0 = hs["r"][0]
         return [("台の根元（筒の壁）R1.0", lambda x, y, z: abs(R_(x, y) - R0) < 0.04 and _ang_near(x, y, angs, 14), hs["boss"]["root_R"], None)]
-    if name == "bracket":
-        ea, bk = c["housing"]["case_ear"], P.mo["bracket"]
-        reg = unary_union([Point(ea["x"], sg * ea["y"]).buffer(c["housing"]["pillar"]["r"] + 1.6, 64) for sg in (1, -1)])
-        reg = reg.intersection(section_poly(P.bracket().val(), bk["z"][0] + 0.03).buffer(-1.0))   # not where the plate's edge runs close
-                                                                                                # past the pillar (a thin lip)
-        return [("柱の根元（受けの板の下）R1.0", ("cove", bk["z"][0], -1, reg), c["housing"]["pillar"]["root_R"], None)]
     if name == "writer_plate":
         gx, gy = V.g2_xy
         zt = c["writer_drive"]["plate"]["z"][1]
@@ -410,29 +422,49 @@ class Parts:
 
     def cup(self):
         """The turret's cup: the rod's slot (down past the fork's lower jaw) and, on the far side, the tab the
-        return spring hooks onto (over the cam, under the lock pins; a 45-degree foot into the rim)."""
+        return spring hooks onto (over the cam, under the lock pins), on a wall that stands on the rim's whole width."""
         V, c, rod = self.V, self.c["writer"]["cup"], self.V.rod
         cam, fk, rs = self.c["writer"]["cam"], rod["fork"], V.rs
-        w = tube(*c["r"], *c["z"])
-        h = rod["width"] / 2 + 0.1
-        z_slot = cam["z"][0] - fk["gap"] - fk["t"] - 0.1
-        w = w.cut(box(c["r"][0] - 0.5, c["r"][1] + 0.5, -h, h, z_slot, c["z"][1] + 0.1))
+        co = c["collar"]                                               # a collar round the slot's root, 45 degrees below
+        rc, (zc0, zc1) = co["r"], co["z"]
+        w = tube(*c["r"], *c["z"]).union(cq.Workplane("XZ").polyline([(c["r"][0], zc0 - 1), (c["r"][1], zc0 - rc + c["r"][1]), (rc, zc0), (rc, zc1), (c["r"][0], zc1)])
+                                          .close().revolve(360, (0, 0, 0), (0, 1, 0)))
+        h, Rs = rod["width"] / 2 + 0.1, c["slot_R"]
+        z_slot = cam["z"][0] - fk["gap"] - fk["t"] - 0.1 - c["slot_drop"]
+        sl = box(c["r"][0] - 0.5, rc + 0.5, -h, h, z_slot, c["z"][1] + 0.1).edges("|X and <Z").fillet(Rs)
+        w = w.cut(sl)
         cp, zc = rs["cup_post"], c["z"][1]
         g = V.rs_geom()
         z0, z1 = fk["tab_z"]
         r_hole_out = -g["hole_post"] + rs["hole_d"] / 2
-        r_cam = V.r_base + V.cam.lift + 0.1
-        ro, rf = cp["r_out"], cp["foot_r"]
-        prof = [(cp["r_e"], z0), (r_hole_out, z0), (r_hole_out, zc), (r_cam, zc), (r_cam, zc - 0.1), (rf, zc - 0.1),
-                (rf, zc + 0.7), (ro, zc + 0.7 + rf - ro), (ro, z1), (cp["r_e"], z1)]
-        hw = cp["width"] / 2
-        pg = Polygon([(-x, z) for x, z in prof]).buffer(-0.4, quad_segs=8).buffer(0.4, quad_segs=8).simplify(0.005)
-        post = cq.Workplane("XZ", origin=(0, hw, 0)).polyline([tuple(q) for q in np.array(pg.exterior.coords)[:-1]]).close().extrude(2 * hw)
+        ri, ro = c["r"]
+        zu, zv, rt = cam["z"][1] + cp["cam_gap"], cp["z_v"], cp["r_out"]
+        # section (r, z): the wall stands on the rim's whole width, leans in at 45 degrees (the ring's cone passes outside it),
+        # and carries the tab over the cam; inside corners rounded root_R, outside ones R0.4
+        prof = Polygon([(cp["r_e"], z0), (r_hole_out, z0), (r_hole_out, zu), (ri, zu), (ri, zc - 3), (ro, zc - 3), (ro, zv),
+                        (rt, zv + ro - rt), (rt, z1), (cp["r_e"], z1)])
+        prof = prof.buffer(cp["root_R"], quad_segs=8).buffer(-cp["root_R"] - 0.4, quad_segs=8).buffer(0.4, quad_segs=8).simplify(0.005)
+        post = cq.Workplane("XZ").polyline([tuple(q) for q in np.array(prof.exterior.coords)[:-1]]).close().revolve(360, (0, 0, 0), (0, 1, 0))
+        # plan: the tab's lip (width) widening to the wall (+-half_deg on the rim)
+        h_, t = cp["width"] / 2, np.radians(np.linspace(180 - cp["half_deg"], 180 + cp["half_deg"], 24))
+        # the lip widens straight to the rim's inner edge, then the wall's ends are radial
+        k0, k1 = (ri * math.cos(t[0]), ri * math.sin(t[0])), (ri * math.cos(t[-1]), ri * math.sin(t[-1]))
+        plan = Polygon([(-cp["r_e"] + 1, h_), (-cp["r_e"], h_), k0, *[(1.3 * ro * math.cos(a), 1.3 * ro * math.sin(a)) for a in t], k1,
+                        (-cp["r_e"], -h_), (-cp["r_e"] + 1, -h_)])
+        post = post.intersect(shp(plan, zc - 2, z1 + 1))
         post = post.cut(cyl(g["hole_post"], 0, rs["hole_d"] / 2, z0 - 0.2, z1 + 0.2))
+        # the wall's ends on the rim, rounded R end_R: slices 0.1 thick (finer than a printed layer), inside the wall's own outline
+        Re, n = cp["end_R"], max(4, int(round(cp["end_R"] / 0.1)))
+        for k in range(n):
+            s0, s1 = Re * k / n, Re * (k + 1) / n
+            e = math.degrees((Re - math.sqrt(Re * Re - (Re - 0.5 * (s0 + s1)) ** 2)) / (0.5 * (ri + ro)))
+            r1 = min(ro, ro + zv - (zc + s1))
+            for a0, a1 in ((180 - cp["half_deg"] - e, 180 - cp["half_deg"] + 2), (180 + cp["half_deg"] - 2, 180 + cp["half_deg"] + e)):
+                post = post.union(sector(ri, r1, a0, a1, zc + s0 - 0.02, zc + s1, 8))
         w = w.union(rotz(post, cp["deg"] - 180.0))
         ge = self.c["writer_drive"]["geneva"]                          # the tube goes down to the Geneva star: one part (the turret)
         w = w.union(tube(*c["r"], ge["z"][1] - 0.01, c["z"][0] + 0.01))
-        return w.union(shp(self.star2d(), *ge["z"]))
+        return w.union(shp(self.star2d().simplify(0.002), *ge["z"]))   # arcs of 1024 facets made this union take minutes
 
     # ---- face 1: the writer's drive (motor -> coupling -> shaft -> G1 / G2 -> Geneva)
     def star2d(self):
@@ -828,6 +860,11 @@ class Parts:
             path = np.array([rot(a - t) @ np.array([V.R_lock - V.drop(t), 0.0]) for t in ths])
             g = LineString(path).buffer(gr["width"] / 2, quad_segs=12)
             w = w.cut(shp(g, z0 - 0.1, z0 + gr["depth"]))
+        # notches in the rim: the plate's hooks pass through them when the ring goes in turned by insert_deg
+        hk = cm["hooks"]
+        for a in V.angs:
+            c_ = a + hk["deg_from_module"] - hk["insert_deg"]
+            w = w.cut(sector(hk["notch_r"], rg["r"][1] + 0.5, c_ - hk["notch_half_deg"], c_ + hk["notch_half_deg"], z0 - 0.1, z1 + 0.1, 8))
         # teeth and their posts
         for s in V.st_angs:
             w = w.union(rotz(self.tooth(), s))
@@ -870,7 +907,7 @@ class Parts:
         sec = sec.buffer(-0.8, quad_segs=12).buffer(0.8, quad_segs=12).simplify(0.01)
         web = shp(sec, zr, zt + 0.1)
         cp = self.c["writer"]["cup"]                                        # clear the turret's cup (r to 11.5, z to 2.6): a 45-degree inner chamfer
-        ri, zc = cp["r"][1] + wb["cup_gap"], cp["z"][1] + wb["cup_gap"] / 2
+        ri, zc = cp["r"][1] + wb["cup_gap"], wb["z_cone"]
         cone = cq.Workplane("XZ").polyline([(0, zr - 1), (ri, zr - 1), (ri, zc), (wb["r"][0] - 0.3, zc + ri - wb["r"][0] + 0.3),
                                             (0, zc + ri - wb["r"][0] + 0.3)]).close().revolve(360, (0, 0, 0), (0, 1, 0))
         w = w.union(web.cut(cone))
@@ -903,8 +940,9 @@ class Parts:
         for a in V.angs:
             ah = a + hk["deg_from_module"]
             ha = math.degrees(hk["width"] / 2 / hk["r"][0])
-            w = w.union(sector(hk["r"][0], hk["r"][1], ah - ha, ah + ha, hk["lip_z"][0], z1, 8))
-            w = w.union(sector(p["r"][1] - 0.5, hk["r"][0] + 0.01, ah - ha, ah + ha, z0, z1, 8))     # plate -> hook
+            hb = hk["body_deg"]                                          # the body: wider than the lip on the station's side (the case is on the other)
+            w = w.union(sector(hk["r"][0], hk["r"][1], ah - ha, ah + hb, hk["lip_z"][0], z1, 6))
+            w = w.union(sector(p["r"][1] - 0.5, hk["r"][0] + 0.01, ah - ha, ah + hb, z0, z1, 6))     # plate -> hook
             w = w.union(sector(hk["lip_r"], hk["r"][1], ah - ha, ah + ha, *hk["lip_z"], 8))
         # the arms, the pads under the case ears and the outer ring (clamped between the tubes), one outline whose
         # inside corners are rounded R1.5 (2026-12-19)
@@ -936,7 +974,7 @@ class Parts:
         pn = rl["pin"]
         r, rr = pn["r"], pn["d"] / 2 + rl["slot_clear"]
         a0 = math.radians(pn["deg"]) - (rl["slot_clear"] - rl["stop_gap"]) / r
-        a1 = math.radians(pn["deg"] + V.theta(V.d_max()) + 1.5)
+        a1 = math.radians(pn["deg"] + max(V.theta(V.d_max()), cm["hooks"]["insert_deg"]) + 1.5)   # as far as the ring is turned to go in
         arc = LineString([(r * math.cos(t), r * math.sin(t)) for t in np.linspace(a0, a1, 40)]).buffer(rr, quad_segs=12)
         w = w.cut(shp(arc, z0 - 0.1, z1 + 0.1))
         # the leaf's root clamp (one with the plate): two jaws and a bridge over the leaf
@@ -1150,7 +1188,7 @@ class Parts:
         w = w.union(tube(0, dr["flange_r"], dr["z"][0], dr["z"][0] + dr["flange_t"]))
         w = w.union(tube(0, dr["flange_r"], dr["z"][1] - dr["flange_t"], dr["z"][1]))
         bk = mo["bracket"]
-        w = w.union(tube(0, sh["journal_r"], dr["z"][1] - 0.01, bk["z"][1]))
+        w = w.union(tube(0, sh["top_journal_r"], dr["z"][1] - 0.01, bk["z"][1]))
         for h in self.anchor_holes():
             w = w.cut(h)
         return w
@@ -1166,7 +1204,7 @@ class Parts:
         for a in tendon_anchor(self.V):
             A, M, K, Q = (np.array(a[k], float) for k in ("A", "M", "K", "Q"))
             d = np.array(a["dir_in"])
-            pts = [A - 0.8 * d, M, K, Q + np.array([0, 0, 0.6])]
+            pts = [A - 0.8 * d, M, K, Q + (Q - K) * 0.6 / (Q[2] - K[2])]           # out through the top along its own slant
             for p, q in zip(pts[:-1], pts[1:]):
                 v = q - p
                 out.append(cq.Solid.makeCylinder(r, float(np.linalg.norm(v)), V3(*p), V3(*(v / np.linalg.norm(v)))))
@@ -1211,7 +1249,9 @@ class Parts:
         lim = tube(0, rl["r"][1], pd["z"][0] - 1, pd["z"][1] + 1)
         pad = box(pd["x"][0], pd["x"][1], -pd["y"], pd["y"], *pd["z"])
         bridge = sector(rl["r"][0], rl["r"][1], 160, rl["deg"][0] + 1, pd["z"][0], z_top)
-        w = w.union(pad.intersect(lim)).union(bridge)
+        gu = pd["gusset"]                                              # the rail's top end, held over its whole width
+        gus = box(pd["x"][0] - 1, gu["x_max"], gu["y_min"], -pd["y"] + 0.5, *pd["z"]).intersect(sector(5.0, rl["r"][1], 170, rl["deg"][1], pd["z"][0], pd["z"][1]))
+        w = w.union(pad.intersect(lim)).union(bridge).union(gus)
         # the column that holds the C leaf's tip: lower jaw with a ridge, upper jaw (cap) with a ridge,
         # joined by a wall beyond the tip's tongue (+y)
         fc, cs = mo["fork_column"], mo["c_spring"]
@@ -1366,43 +1406,49 @@ class Parts:
         """Top bearing of the output and the cheeks of the two guide pulleys (holes for steel pins of 1 mm)."""
         mo, V = self.mo, self.V
         bk, sh, pu = mo["bracket"], mo["shaft"], mo["pulley"]
-        w = tube(sh["journal_r"] + 0.1, bk["r"], *bk["z"])
-        # two arms and pillars down to the case ears (2026-12-19): the ear's M2 x 25 goes through the pillar. The +y arm
-        # leaves from the -x edge, clear of the tendons (x +-5, y 10.15, going up)
         hs = self.c["housing"]
-        ea, pl = hs["case_ear"], hs["pillar"]
-        g0 = Point(0, 0).buffer(bk["r"], 256)
-        for sg in (1, -1):
-            px, py = ea["x"], sg * ea["y"]
-            if sg > 0:
-                fx, fy = pl["arm_from"]
-            else:
-                L = math.hypot(px, py)
-                fx, fy = px / L * (bk["r"] - 1.0), py / L * (bk["r"] - 1.0)
-            w = w.union(stadium(fx, fy, px, py, pl["arm_w"] / 2, *bk["z"], r1=pl["r"], end1=False))
-            g0 = g0.union(Point(fx, fy).buffer(pl["arm_w"] / 2, 256).union(Point(px, py).buffer(pl["r"], 256)).convex_hull)
-        # the arms' roots on the disc, rounded R1.0 in plan: the corner fillers of a closing of the outline
-        R_ = pl["root_R"]
-        fill = g0.buffer(R_, quad_segs=32).buffer(-R_, quad_segs=32).difference(g0).buffer(-0.02).buffer(0.02)
-        for f in getattr(fill, "geoms", [fill]):
-            if f.area > 0.01:
-                w = w.union(shp(f.buffer(0.03).intersection(g0.buffer(R_)), *bk["z"]))
-        for sg in (1, -1):
-            px, py = ea["x"], sg * ea["y"]
-            w = w.union(cyl(px, py, pl["r"], ea["z"][1] + 0.02, bk["z"][1]))
-            w = w.cut(cyl(px, py, hs["bolt"]["hole"] / 2, ea["z"][1] - 1, bk["z"][1] + 1))
-        an, dr = mo["anchor"], mo["drum"]                                 # the tendon's end knot (on the drum's top, r 3.15) turns under here
-        w = w.cut(cyl(0, 0, an["r_exit"] + an["sleeve"]["r"] + 0.15, bk["z"][0] - 0.1, dr["z"][1] + an["sleeve"]["h"] + 0.1))
-        for a in bk["legs_deg"]:
-            ha = math.degrees(bk["leg_w"] / 2 / (bk["r"] - 1.5))
-            w = w.union(sector(bk["r"] - 1.5, bk["r"], a - ha, a + ha, mo["case"]["z"][1], bk["z"][0] + 0.01, 8))
+        ea, pl, dk, wb = hs["case_ear"], hs["pillar"], bk["deck"], bk["web"]
+        z0, z1 = bk["z"]
         half = pu["width"] / 2 + pu["gap"]
+        # one deck: over the drum, out over both pulleys' cheeks and to the two pillars (2026-12-30)
+        disc = Point(0, 0).buffer(bk["r"], 128)
+        pil = [Point(ea["x"], sg * ea["y"]).buffer(pl["r"], 64) for sg in (1, -1)]
+        d_ = dk["R"]
+        rect = sbox(-dk["x"][0] + d_, 0, dk["x"][1] - d_, dk["y"] - d_).buffer(d_, quad_segs=16)
+        g0 = unary_union([unary_union([disc, rect, pil[0]]).convex_hull, unary_union([disc, pil[1]]).convex_hull])
+        g0 = g0.buffer(2.0, quad_segs=16).buffer(-2.0, quad_segs=16).simplify(0.004)
+        w = shp(g0, z0, z1)
+        # the skirt: a tube on the case's top, open on the tendons' side; a wall from it to each pillar, down to the ear
+        zb = mo["case"]["z"][1]
+        w = w.union(sector(bk["r"] - bk["skirt_t"], bk["r"], *bk["skirt_deg"], zb, z0 + 0.01, 96))
+        case_o = Point(0, 0).buffer(mo["case"]["r"][1] + ea["root_R"] + 0.25, 128)   # below the case's top: outside it and the ear's root fillet
+        for sg in (1, -1):
+            px, py = ea["x"], sg * ea["y"]
+            q = LineString([(px * 0.55, py * 0.55), (px, py)]).buffer(wb["t"] / 2, cap_style=2)
+            if sg > 0:                                                 # clear of the upper strand (x -5)
+                q = Polygon([(-7.5, 4.5), (wb["x_max"], 6.2), (wb["x_max"], py), (wb["x_max"] - wb["t"], py)])
+            q = q.difference(Point(0, 0).buffer(bk["r"] - bk["skirt_t"] + 0.2, 128))
+            w = w.union(shp(q, zb + 0.05, z0 + 0.01))
+            low = q.union(pil[0 if sg > 0 else 1]).difference(case_o).buffer(-0.8, quad_segs=8).buffer(0.8, quad_segs=8).simplify(0.004)   # no thin tips
+            if not low.is_empty:
+                w = w.union(shp(low, ea["z"][1] + 0.02, zb + 0.06))
+            w = w.union(cyl(px, py, pl["r"], ea["z"][1] + 0.02, z1))
+        w = w.cut(cyl(0, 0, sh["top_journal_r"] + 0.1, z0 - 1, z1 + 1))
+        for sg in (1, -1):
+            w = w.cut(cyl(ea["x"], sg * ea["y"], hs["bolt"]["hole"] / 2, ea["z"][1] - 1, z1 + 1))
+        an, dr = mo["anchor"], mo["drum"]                                 # the tendon's end knot (on the drum's top) turns under here
+        w = w.cut(cyl(0, 0, an["r_exit"] + an["sleeve"]["r"] + 0.15, z0 - 0.1, dr["z"][1] + an["sleeve"]["h"] + 0.1))
+        th = bk["tendon_hole"]
+        for xl, _zc in pulley_spots(V):
+            w = w.cut(stadium(xl, th["y"][0] + th["half"], xl, th["y"][1] - th["half"], th["half"], z0 - 1, z1 + 1))
         for xl, zc in pulley_spots(V):
             for sg in (1, -1):
-                xa, xb = sorted((xl + sg * half, xl + sg * (half + pu["cheek_t"])))
-                w = w.union(box(xa, xb, pu["y"] - pu["boss"], pu["y"] + pu["boss"], zc - pu["boss"], bk["z"][0] + 0.01))
-            w = w.cut(cq.Workplane("YZ").center(pu["y"], zc).circle(pu["axle_r"]).extrude(2 * (half + pu["cheek_t"]) + 1)
-                      .translate((xl - half - pu["cheek_t"] - 0.5, 0, 0)))                  # hole for the steel axle (pin 1 mm)
+                xa, xb = sorted((xl + sg * half, xl + sg * (half + (pu["cheek_t_out"] if xl > 0 and sg > 0 else pu["cheek_t"]))))
+                yb, ya, zt = pu["y"] + pu["boss"], pu["y"] - pu["boss"], bk["z"][0] + 0.01
+                prof = [(ya, zc - pu["boss"]), (yb, zc - pu["boss"]), (yb, zc), (max(yb, dk["y"] - dk["R"]), min(zt - 0.8, zc + 3.0)), (max(yb, dk["y"] - dk["R"]), zt), (ya - 1.3, zt), (ya, zt - 1.3)]
+                w = w.union(cq.Workplane("YZ").polyline(prof).close().extrude(xb - xa).translate((xa, 0, 0)))   # wider at the root
+            w = w.cut(cq.Workplane("YZ").center(pu["y"], zc).circle(pu["axle_r"]).extrude(2 * (half + pu["cheek_t"]) + (6 if xl < 0 else 2))
+                      .translate((xl - half - pu["cheek_t"] - (5.5 if xl < 0 else 0.5), 0, 0)))                  # hole for the steel axle (pin 1 mm)
         return w
 
 
@@ -1763,8 +1809,8 @@ def b64f(a):
 
 
 NOTES = {
-    "ring": "反映リング（共通）。下面にロックピンの足の溝4本、反映の位置ごとに押し棒の先が押す歯（面は押し棒の先の通り道から削り出す）。歯とリングへの壁は1つのなめらかな塊（押し棒の上で歯の輪郭を 45° で絞って、角を丸めた −16〜+16° の扇形の壁へ。リングとの角に 45° のリブ。印刷で張り出しなし）。戻しの板ばねが押すピン（一体）",
-    "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（はめ込み）、腕（幅 7.4）と外周の輪（r 36.75〜38.35：mid の筒の上の段にはまって中心が決まり、M2 × 6 ×4 で止める。穴 φ2.5）、ケースの耳の台 ×8（耳のボスがはまる穴 φ5.9：ケースの位置を決める）、リングのピンの円弧の穴（θ = 0 の止め）、戻しの板ばねの根元のあご",
+    "ring": "反映リング（共通）。下面にロックピンの足の溝4本、反映の位置ごとに押し棒の先が押す歯（面は押し棒の先の通り道から削り出す）。歯とリングへの壁は1つのなめらかな塊（押し棒の上で歯の輪郭を 45° で絞って、角を丸めた −16〜+16° の扇形の壁へ。リングとの角に 45° のリブ。印刷で張り出しなし）。戻しの板ばねが押すピン（一体）。縁に、隔壁のつめを通す切り欠き ×4",
+    "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（リングの縁の切り欠きを合わせて入れ、40° 回してかける）、腕（幅 7.4）と外周の輪（r 36.75〜38.35：mid の筒の上の段にはまって中心が決まり、M2 × 6 ×4 で止める。穴 φ2.5）、ケースの耳の台 ×8（耳のボスがはまる穴 φ5.9：ケースの位置を決める）、リングのピンの円弧の穴（θ = 0 の止め。入れるときの 40° まで長い）、戻しの板ばねの根元のあご",
     "lock_pin": "ロックピン ×4。本体 3×3、足 φ3（一体）、先は 1.6×3.2 の板",
     "case": "モジュールのケース ×4：肉厚 1.5、ケースの爪 10枚（一体）、ボタンの穴、ロックピンの案内（一体）。耳 ×2（z 15.6〜17.6、根元 R1.0）。耳の下のボス φ5.6 が隔壁（面2）の台の穴 φ5.9 にはまってケースの位置を決め（入力歯車とリングギアのかみ合い）、棚の上に直に乗る。ドラムの受けの柱と一緒に M2 × 25 で締める（穴 φ2.5）",
     "input": "入力歯車 ×4 と 動力のピニオン ×1（同じ部品）：12歯 m1.0・転位 +0.4・歯幅 9、軸、入力の爪 10枚が一体。下に中間軸 φ5 の穴（深さ 5.5。ピニオンで使い、入力歯車では支えの軸に使える）",
@@ -1778,8 +1824,8 @@ NOTES = {
     "ring_leaf": "反映リングの戻しの板ばね ×1（鋼 SUS301-CSP 0.2×3×18、縦に立てる）。隔壁の上で、リングのピンを押し戻す",
     "pulley": "腱のガイド滑車 ×8（玉軸受 681：1×3×1 をそのまま。軸はピアノ線 φ1。案1より 0.9 mm 外）",
     "button": "ラッチのボタン ×4：角を R1.2 で丸めた棒、溝カムの耳（一体）。ハートカムは仕様（未作図）",
-    "bracket": "ドラムの軸の受け ×4：板の厚さ 3.3（z 31.0〜34.3。腱が滑車を上へ引く力を柱のねじまで運ぶ）、脚 3本、腱のガイド滑車 2個のほお板（軸は鋼のピン φ1。穴のまわりは 1.5 mm）。腕 ×2 と柱 ×2（φ5.5、ケースの耳の上まで、根元 R1.0、穴 φ2.5）：M2 × 25 が 受け・柱・ケースの耳 を通り、棚の溝のナットで締める（受けの中心は出力軸の上の端で決まる）。+y の腕は腱をよけて受けの -x の縁から出す",
-    "cup": "ターレット（1部品）：カップ・筒・ゼネバの十字車（8溝、中心距離 24、z -34.3〜-30.3、中心軸 φ3 に穴 φ3.2 で乗る）。押し棒の切り欠きは下のあごの下（z -4.3）まで。反対側に戻しの引きばねをかける舌（カムの上・ロックピンの下、縦の穴 φ1.2。印刷はサポート）。十字車の角は R0.76 で丸めて 1.5 以上",
+    "bracket": "ドラムの軸の受け ×4：板（厚さ 3.3、z 31.0〜34.3）が滑車 2個のほお板の上と柱 2本まで1枚でつながり、腱は板の穴を通る。腱の側だけ開いた筒（厚さ 1.5）でケースの上に乗り、柱（φ5.5）とは縦の壁 4.0 でつながる。M2 × 25 が 受け・柱・ケースの耳 を通り、棚の溝のナットで締める。滑車の軸は鋼のピン φ1（穴のまわりは 1.5 mm）",
+    "cup": "ターレット（1部品）：カップ・筒・ゼネバの十字車（8溝、中心距離 24、z -34.3〜-30.3、中心軸 φ3 に穴 φ3.2 で乗る）。押し棒の切り欠きは z -5.1 まで（底の角 R0.8、まわりの帯 r 13）。反対側に戻しの引きばねをかける舌（カムの上・ロックピンの下、縦の穴 φ1.2。印刷はサポート）：カップの縁の全厚 1.5 に ±35° の幅で立つ壁から張り出し、根元 R0.5・両端 R1.0。十字車の角は R0.76 で丸めて 1.5 以上",
     "cam": "カム（ワンウェイB 内蔵、基礎円 5.0）。ワンウェイB は幅 6 でカムより 1 長く、下へ 1 出る",
     "rod": "押し棒（1部品）：断面 6×3.8、先は半径 3 の半円、まわりの角は R1.2。内側の端はカムを上下のあご（厚さ 1.6、すきま 0.1）ではさみ（上下の止め）、引きばねをかける水平の舌（縦の穴 φ1.2）がある。横向きに印刷",
     "rod_spring": "押し棒の戻しの引張りコイルばね（購入品）：SUS304 線径 0.2・外径 3.0、自由長 7.5（フックの内側）、0.06 N/mm、初張力 0.05 N。カムの上で中心をまたぎ、押し棒の舌とカップの舌をつなぐ（z 3.0〜6.0、ロックピンの下）。力 0.18 N（静止）〜0.45 N（突き出し 4.5）",

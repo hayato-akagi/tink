@@ -9,7 +9,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 3011.58,
+   "volume_mm3": 2982.34,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -18,7 +18,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.08,
-   "volume_mm3": 2902.21,
+   "volume_mm3": 2973.03,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -54,7 +54,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.08,
-   "volume_mm3": 1821.27,
+   "volume_mm3": 1859.27,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -81,7 +81,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 473.77,
+   "volume_mm3": 614.89,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -90,7 +90,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 473.62,
+   "volume_mm3": 476.1,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -99,7 +99,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 194.1,
+   "volume_mm3": 210.91,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -108,7 +108,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 1975.56,
+   "volume_mm3": 2983.19,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -117,7 +117,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.08,
-   "volume_mm3": 7593.15,
+   "volume_mm3": 8300.83,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -178,7 +178,7 @@
   }
  },
  "not_voxelised": {
-  "ring_gear": "内歯64・m1.0・転位 +0.4：ピッチ円の歯の厚さ 1.15（例外として認めた：根元へ太くなり約 2.2、曲げ 12.8 MPa ≤ 15）、歯底から外周まで 2.35（大きいのでボクセルにしない）",
+  "ring_gear": "内歯64・m1.0・転位 +0.4：ピッチ円の歯の厚さ 1.15（例外として認めた：根元へ太くなり約 2.2、曲げ 12.8 MPa ≤ 15）、歯底から外周まで 2.75（大きいのでボクセルにしない）",
   "writer_plate": "厚さ 3.0 の円板（r 38.35）、G2 のピンの柱は φ6.2 に D 形の穴 φ3.06（肉厚 1.57）、座ぐりの下 1.8、M2 の穴 φ2.5 のまわり 2.6 以上（大きいのでボクセルにしない）",
   "housing_mid": "外筒（中）：壁 3.0（r 37〜40）、位置決めの段の縁 1.5（r 38.5〜40）、棚の長穴のまわり 1.9 以上、ナットの溝のまわり 1.5 以上（溝の上 1.5、横 1.6、外は壁まで 3.1）、棚の幅 14.8（大きいのでボクセルにしない）",
   "housing_writer": "外筒（書き込みモーター）：壁 3.0、段の縁 1.5、台の溝のまわり 1.5 以上（大きいのでボクセルにしない）",

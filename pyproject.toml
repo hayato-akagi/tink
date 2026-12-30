@@ -14,6 +14,7 @@ dependencies = [
 sim = ["mujoco>=3.1"]
 dev = ["pytest>=8"]
 cad = ["cadquery>=2.4", "shapely>=2.0"]
+fem = ["scikit-fem>=10", "pytetwild>=0.4", "pyvista>=0.44", "manifold3d>=3"]
 
 [build-system]
 requires = ["setuptools>=68"]
