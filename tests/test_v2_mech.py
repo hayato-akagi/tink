@@ -60,8 +60,9 @@ def test_cup_post_wall_and_clearance():
     r2 = math.sqrt(2)
     outer = ro + cp["z_v"]                                                # the wall's outer face: r + z
     zu = V.c["writer"]["cam"]["z"][1] + cp["cam_gap"]
-    neck = (outer - (ri + zu)) / r2 + cp["root_R"] * (r2 - 1)
-    assert neck >= 1.5
+    rs, z0 = V.rs, V.rod["fork"]["tab_z"][0]
+    inner = -V.rs_geom()["hole_post"] + rs["hole_d"] / 2 + 0.2 + z0        # the 45-degree rib under the lip: r + z
+    assert (outer - inner) / r2 >= 1.5 and inner - zu < ri                 # the wall between them; the rib starts on the rim
     assert (cup["r"][1] + wb["cup_gap"] + wb["z_cone"] - outer) / r2 >= 0.19
     assert ri - (V.r_base + V.cam.lift) >= 0.5
 
@@ -73,4 +74,4 @@ def test_ring_goes_in_past_the_hooks():
     lip = math.degrees(hk["width"] / 2 / hk["r"][0])
     assert hk["notch_half_deg"] >= lip + 0.5 and hk["notch_r"] < hk["lip_r"]
     notch = -hk["insert_deg"] + V.theta(V.d_max())                        # its centre, from the hook, at the most turned
-    assert notch + hk["notch_half_deg"] < -lip - 5
+    assert notch + hk["notch_half_deg"] + hk["wider_deg"] < -lip - 5

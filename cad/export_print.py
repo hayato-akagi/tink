@@ -39,6 +39,10 @@ V2_NOT_PRINTED = ("c_spring", "ring_leaf",                                      
                   "bolt_m2x6", "bolt_m2x12", "bolt_m2x25", "nut_m2", "screw_m3")                # bought
 V2_PRINTED = tuple(k for k in V2_ALL if k not in V2_NOT_PRINTED)
 
+# the direction each part is printed in (up, in the part's own axes)
+BUILD_DIR = {k: "+z" for k in V2_PRINTED} | dict(ring="-z", plate="-z", bracket="-z", rod="-y", transfer_lay="-z",
+                                                 palm="+x", wrist_plate="+x", yoke="-x", prox="-x", mid="+x", dist="+x")
+
 FINGER_PRINTED = {
     "palm": "手のひら：ABD の軸（上下）を持つ",
     "wrist_plate": "手首の板：腱の入口",

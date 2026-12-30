@@ -91,10 +91,21 @@ def cases():
          [(lambda x, y, z, n: (R(x, y) > 17) & (z < -30.3) & near_ang(x, y, 22.5, 7) & (n[:, 1] * c(0.3927) - n[:, 0] * s(0.3927) > 0.8), F(-6 * s(0.3927), 6 * c(0.3927), 0))])])
     pn = math.radians(300)
     px, py = 9.5 * c(pn), 9.5 * s(pn)
+    # the tooth's push F (radial 16.5, tangential 21, at z 0.4) bears on the spigot's far side (z 11.6) and tips the ring onto the
+    # plate's underside over its rim (near side) and hook under it (292.5 deg); the lock pins in the grooves stop it turning
+    ft_, tq = math.hypot(16.5, 21), 45 + math.degrees(math.atan2(21, 16.5))
+    uq = (c(math.radians(tq)), s(math.radians(tq)))
+    TIP = ft_ * 11.1 / 28.0
+    far = lambda x, y, z, n: (R(x, y) > 15.2) & near_ang(x, y, 240, 10) & (z > 9.6)     # the loads balance: this only keeps it from drifting
+    grooves = lambda x, y, z, n: (z > 9.6) & (z < 10.95) & (np.abs(n[:, 2]) < 0.3) & (R(x, y) > 9) & (R(x, y) < 15.25) & np.any([near_ang(x, y, m - 5, 14) for m in (0, 90, 180, 270)], axis=0)
     C["ring"] = dict(h=1.8, spots=[((px, py, 12.7), 2.2, 0.4), ((14 * e45[0], 14 * e45[1], 3), 4, 0.6), ((11 * e45[0], 11 * e45[1], 9), 3, 0.6)], build=(0, 0, -1), cases=[
-        ("ピンの先 5 N", "handling", [(bore(7.6, z0=9.5, tol=0.05), "xyz")], [(lambda x, y, z, n: (R(x - px, y - py) < 1.6) & (z > 16) & (z < 18.9), F(5 * s(pn), -5 * c(pn), 0))]),
-        ("歯：押し棒 半径 16.5・接線 21 N（電流制限）", "jam", [(bore(7.6, z0=9.5, tol=0.05), "xyz")],
-         [(lambda x, y, z, n: near_ang(x, y, 45, 25) & (z < 1.9) & (n[:, 0] * e45[0] + n[:, 1] * e45[1] < -0.3) & (R(x, y) < 17), F(16.5 * e45[0] - 21 * e45[1], 16.5 * e45[1] + 21 * e45[0], 0))])])
+        ("ピンの先 5 N", "handling", [(bore(5.1, z0=9.5, tol=0.05), "xyz")], [(lambda x, y, z, n: (R(x - px, y - py) < 1.6) & (z > 16) & (z < 18.9), F(5 * s(pn), -5 * c(pn), 0))]),
+        ("歯：押し棒 半径 16.5・接線 21 N（電流制限）", "jam", [(far, "xyz")],
+         [(lambda x, y, z, n: near_ang(x, y, 45, 25) & (z < 1.9) & (n[:, 0] * e45[0] + n[:, 1] * e45[1] < -0.3) & (R(x, y) < 17), F(16.5 * e45[0] - 21 * e45[1], 16.5 * e45[1] + 21 * e45[0], 0)),
+          (grooves, ("torque", -267.0, (0, 0))),                       # the push's moment (at r 14.0)
+          (lambda x, y, z, n: bore(5.1, tol=0.05)(x, y, z, n) & near_ang(x, y, tq + 180, 60), F(-ft_ * uq[0], -ft_ * uq[1], 0)),
+          (lambda x, y, z, n: (z > 13.85) & (R(x, y) > 13.4) & near_ang(x, y, tq, 12) & (n[:, 2] > 0.9), F(0, 0, -TIP)),
+          (lambda x, y, z, n: (z < 9.55) & (z > 9.4) & (R(x, y) > 14.1) & near_ang(x, y, 292.5, 6) & (n[:, 2] < -0.9), F(0, 0, TIP))])])
     C["cam"] = dict(h=0.8, build=Z, cases=[("押し棒 16.5 N（電流制限）", "jam", [(bore(3.25), "xyz")], [(lambda x, y, z, n: (x < -8) & (np.abs(n[:, 2]) < 0.3), F(JAM, 0, 0))])])
     C["rod"] = dict(h=0.6, build=(0, 1, 0), cases=[
         ("先に 軸 16.5・横 21 N（電流制限）", "jam", [(lambda x, y, z, n: (x < 5.05) & (x > 4.9) & (n[:, 0] < -0.9), "xz"), (lambda x, y, z, n: (x > 9.0) & (x < 10.2) & (np.abs(y) > 2.95), "y"), (lambda x, y, z, n: (x > 5.2) & (x < 6.2) & (np.abs(y) > 2.95), "y")],
@@ -118,9 +129,16 @@ def cases():
 
     lip = lambda x, y, z, n: (R(x, y) < 14.2) & (R(x, y) > 14.0) & (z < 9.35) & (np.abs(n[:, 2]) < 0.3)
     arms = lambda x, y, z, n: R(x, y) > 30
-    C["plate"] = dict(h=1.5, spots=[((16 * c(hk), 16 * s(hk), 12), 4, 0.4)], build=(0, 0, -1), cases=[
-        ("リングの軸に半径 16.5 N（電流制限）", "jam", [(arms, "xyz")], [(lambda x, y, z, n: (np.abs(R(x, y) - 7.5) < 0.05) & (z < 12.5) & (x > 4), F(JAM, 0, 0))]),
-("つめの先 5 N", "handling", [(arms, "xyz")], [(lambda x, y, z, n: lip(x, y, z, n) & near_ang(x, y, 22.5, 15), F(5 * c(hk), 5 * s(hk), 0))])])
+    sp7 = lambda x, y, z, n: (np.abs(R(x, y) - 5.0) < 0.05) & (np.abs(n[:, 2]) < 0.3)
+    # on the mid tube's shelves (r 18.1 out, +-7.4) where it is pulled down (far side), under the case ears' feet (r 4.45) where it is pushed up
+    shelf = lambda x, y, z, n: (np.abs(z - 14.1) < 0.05) & (n[:, 2] < -0.9) & (R(x, y) < 33) & np.any([(x * c(q) + y * s(q) > 18.1) & (np.abs(y * c(q) - x * s(q)) < 7.4) for q in np.radians([225, 315])], axis=0)
+    ears = lambda x, y, z, n: (np.abs(z - 15.6) < 0.05) & (n[:, 2] > 0.9) & np.any([R(x - 22.34 * c(q), y - 22.34 * s(q)) < 4.4 for q in np.radians([36, 54, 126, 144])], axis=0)
+    C["plate"] = dict(h=1.5, spots=[((16 * c(hk), 16 * s(hk), 12), 4, 0.4), ((8, -16.6, 14.8), 3.0, 0.4), ((10.5, -14.5, 14.8), 3.0, 0.4), ((-8, 16.6, 14.8), 3.0, 0.4), ((8, 16.6, 14.8), 3.0, 0.4)], build=(0, 0, -1), cases=[
+        ("リングの軸：歯の力 26.7 N で傾くリング（電流制限）", "jam", [(arms, "xyz"), (shelf, "z"), (ears, "z")],
+         [(lambda x, y, z, n: sp7(x, y, z, n) & near_ang(x, y, tq + 180, 60) & (z < 13.6), F(ft_ * uq[0], ft_ * uq[1], 0)),
+          (lambda x, y, z, n: (np.abs(z - 14.1) < 0.05) & (n[:, 2] < -0.9) & (R(x, y) > 13.4) & (R(x, y) < 14.4) & near_ang(x, y, tq, 12), F(0, 0, TIP)),
+          (lambda x, y, z, n: (np.abs(z - 9.4) < 0.05) & (n[:, 2] > 0.9) & (R(x, y) < 15.3) & near_ang(x, y, 292.5, 8), F(0, 0, -TIP))]),
+        ("つめの先 5 N", "handling", [(arms, "xyz")], [(lambda x, y, z, n: lip(x, y, z, n) & near_ang(x, y, 22.5, 15), F(5 * c(hk), 5 * s(hk), 0))])])
     C["lock_pin"] = dict(h=0.4, build=Z, cases=[
         ("先の板 3 N（予約ばね 1.52 の 2倍）", "service", [(lambda x, y, z, n: (x < 15.5) & (np.abs(y) > 1.45), "xyz")], [(lambda x, y, z, n: (x > 17.4) & (n[:, 2] < -0.9), F(0, 0, 3))]),
         ("足 8.4 N（電流制限）", "jam", [(lambda x, y, z, n: (x < 15.5) & (np.abs(y) > 1.45), "xyz")], [(lambda x, y, z, n: (z > 9.7) & (np.abs(n[:, 2]) < 0.3), F(8.4, 0, 0))])])

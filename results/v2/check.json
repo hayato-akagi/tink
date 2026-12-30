@@ -115,7 +115,7 @@
   "guides": [
    {
     "what": "反映リング：隔壁の軸・受けのつめ",
-    "max_gap": 0.0584,
+    "max_gap": 0.0555,
     "limit": 0.12,
     "ok": true,
     "frame": 0

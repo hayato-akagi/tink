@@ -278,12 +278,12 @@ def _ang_near(x, y, angs, tol):
 
 def _ring_cove_region(V):
     """Where the ring's tooth walls may get their root fillet under the ring: not next to the plate's hooks
-    (their lips reach in under the ring's rim, 1° from the walls' -16° side)."""
+    (their lips reach in under the ring's rim, 1° from the walls' -12° side)."""
     hk = V.cm["hooks"]
     reg = Point(0, 0).buffer(30, 256)
     for m in V.angs:
         h = m + hk["deg_from_module"]
-        t = np.radians(np.linspace(h - 8, h + 8, 24))
+        t = np.radians(np.linspace(h - 8, h + 8 + hk["wider_deg"], 24))
         reg = reg.difference(Polygon(np.vstack([np.stack([30 * np.cos(t), 30 * np.sin(t)], 1),
                                                 np.stack([13.9 * np.cos(t[::-1]), 13.9 * np.sin(t[::-1])], 1)])))
     return reg
@@ -306,7 +306,7 @@ def _hook_cove_region(P):
     for m in V.angs:
         h = m + hk["deg_from_module"]
         t = np.radians(np.linspace(h - 12, h + hk["body_deg"] + 8, 32))
-        out.append(Polygon(np.vstack([np.stack([17.8 * np.cos(t), 17.8 * np.sin(t)], 1), np.stack([13.5 * np.cos(t[::-1]), 13.5 * np.sin(t[::-1])], 1)])))
+        out.append(Polygon(np.vstack([np.stack([17.8 * np.cos(t), 17.8 * np.sin(t)], 1), np.stack([12.9 * np.cos(t[::-1]), 12.9 * np.sin(t[::-1])], 1)])))
         a = math.radians(m)
         out[-1] = out[-1].difference(Point(V.Rm * math.cos(a), V.Rm * math.sin(a)).buffer(P.mo["case"]["r"][1] + 0.2, 128))
     return unary_union(out)
@@ -427,11 +427,15 @@ class Parts:
         cam, fk, rs = self.c["writer"]["cam"], rod["fork"], V.rs
         co = c["collar"]                                               # a collar round the slot's root, 45 degrees below
         rc, (zc0, zc1) = co["r"], co["z"]
-        w = tube(*c["r"], *c["z"]).union(cq.Workplane("XZ").polyline([(c["r"][0], zc0 - 1), (c["r"][1], zc0 - rc + c["r"][1]), (rc, zc0), (rc, zc1), (c["r"][0], zc1)])
+        rl, zl = co["r_low"], co["tie"][1]                             # wider under the rod and the buttons
+        w = tube(*c["r"], *c["z"]).union(cq.Workplane("XZ").polyline([(c["r"][0], zc0 - 1), (c["r"][1], zc0 - rl + c["r"][1]), (rl, zc0), (rl, zl), (rc, zl), (rc, zc1), (c["r"][0], zc1)])
                                           .close().revolve(360, (0, 0, 0), (0, 1, 0)))
         h, Rs = rod["width"] / 2 + 0.1, c["slot_R"]
         z_slot = cam["z"][0] - fk["gap"] - fk["t"] - 0.1 - c["slot_drop"]
-        sl = box(c["r"][0] - 0.5, rc + 0.5, -h, h, z_slot, c["z"][1] + 0.1).edges("|X and <Z").fillet(Rs)
+        # the fork's jaw needs the deep slot only to r tie[0]; outside it the collar closes the ring under the rod
+        rt_, zt_ = co["tie"]
+        sl = box(c["r"][0] - 0.5, rt_, -h, h, z_slot, c["z"][1] + 0.1).edges("|X and <Z").fillet(Rs)
+        sl = sl.union(box(rt_ - 0.5, rl + 0.5, -h, h, zt_, c["z"][1] + 0.1).edges("|X and <Z").fillet(co["tie_R"]))
         w = w.cut(sl)
         cp, zc = rs["cup_post"], c["z"][1]
         g = V.rs_geom()
@@ -441,16 +445,16 @@ class Parts:
         zu, zv, rt = cam["z"][1] + cp["cam_gap"], cp["z_v"], cp["r_out"]
         # section (r, z): the wall stands on the rim's whole width, leans in at 45 degrees (the ring's cone passes outside it),
         # and carries the tab over the cam; inside corners rounded root_R, outside ones R0.4
-        prof = Polygon([(cp["r_e"], z0), (r_hole_out, z0), (r_hole_out, zu), (ri, zu), (ri, zc - 3), (ro, zc - 3), (ro, zv),
-                        (rt, zv + ro - rt), (rt, z1), (cp["r_e"], z1)])
+        # the underside: a 45-degree rib along the wall, then flat from wall to wall (a bridge, no cantilever; the hook fits under it)
+        prof = Polygon([(0.5, z0), (r_hole_out + 0.2, z0), (r_hole_out + 0.2 + z0 - zu, zu), (ri, zu), (ri, zc - 3), (ro, zc - 3), (ro, zv),
+                        (rt, zv + ro - rt), (rt, z1), (0.5, z1)])
         prof = prof.buffer(cp["root_R"], quad_segs=8).buffer(-cp["root_R"] - 0.4, quad_segs=8).buffer(0.4, quad_segs=8).simplify(0.005)
         post = cq.Workplane("XZ").polyline([tuple(q) for q in np.array(prof.exterior.coords)[:-1]]).close().revolve(360, (0, 0, 0), (0, 1, 0))
-        # plan: the tab's lip (width) widening to the wall (+-half_deg on the rim)
-        h_, t = cp["width"] / 2, np.radians(np.linspace(180 - cp["half_deg"], 180 + cp["half_deg"], 24))
-        # the lip widens straight to the rim's inner edge, then the wall's ends are radial
-        k0, k1 = (ri * math.cos(t[0]), ri * math.sin(t[0])), (ri * math.cos(t[-1]), ri * math.sin(t[-1]))
-        plan = Polygon([(-cp["r_e"] + 1, h_), (-cp["r_e"], h_), k0, *[(1.3 * ro * math.cos(a), 1.3 * ro * math.sin(a)) for a in t], k1,
-                        (-cp["r_e"], -h_), (-cp["r_e"] + 1, -h_)])
+        # plan: everything outside the chord x = -r_e, between the wall's radial ends
+        t = np.radians(np.linspace(180 - cp["half_deg"], 180 + cp["half_deg"], 32))
+        ends = [(ri * math.cos(a), ri * math.sin(a)) for a in (t[-1], t[0])]
+        y_ch = 5.5                                                      # the lip's edge, then slanting to the wall's ends (no sharp corner there)
+        plan = Polygon([*[(1.3 * ro * math.cos(a), 1.3 * ro * math.sin(a)) for a in t], ends[0], (0.82 * ends[0][0], 0.82 * ends[0][1]), (-cp["r_e"], -y_ch), (-cp["r_e"], y_ch), (0.82 * ends[1][0], 0.82 * ends[1][1]), ends[1]]).buffer(0)
         post = post.intersect(shp(plan, zc - 2, z1 + 1))
         post = post.cut(cyl(g["hole_post"], 0, rs["hole_d"] / 2, z0 - 0.2, z1 + 0.2))
         # the wall's ends on the rim, rounded R end_R: slices 0.1 thick (finer than a printed layer), inside the wall's own outline
@@ -853,6 +857,12 @@ class Parts:
         rg = cm["ring"]
         z0, z1 = rg["z"]
         w = tube(*rg["r"], z0, z1)
+        # thick up to the plate's underside, but for a pocket round the pin's root (open to the bore: no thin edge)
+        tp, pn = rg["top"], cm["return_leaf"]["pin"]
+        (r0, r1), (c0, c1), zt = rg["r"], tp["chamfer"], tp["z"]
+        up = cq.Workplane("XZ").polyline([(r0, z1 - 0.01), (r1, z1 - 0.01), (r1, zt - c1), (r1 - c1, zt), (r0 + c0, zt), (r0, zt - c0)]).close().revolve(360, (0, 0, 0), (0, 1, 0))
+        pk = Point(pn["r"], 0).buffer(tp["pocket_r"], quad_segs=24).union(sbox(0, -tp["pocket_r"], pn["r"], tp["pocket_r"]))
+        w = w.union(up.cut(rotz(shp(pk, z1, zt + 1), pn["deg"])))
         # groove in the bottom face under each lock pin's peg
         gr = cm["groove"]
         ths = np.linspace(-0.6, V.theta(V.d_max()) + 0.6, 90)
@@ -864,7 +874,7 @@ class Parts:
         hk = cm["hooks"]
         for a in V.angs:
             c_ = a + hk["deg_from_module"] - hk["insert_deg"]
-            w = w.cut(sector(hk["notch_r"], rg["r"][1] + 0.5, c_ - hk["notch_half_deg"], c_ + hk["notch_half_deg"], z0 - 0.1, z1 + 0.1, 8))
+            w = w.cut(sector(hk["notch_r"], rg["r"][1] + 0.5, c_ - hk["notch_half_deg"], c_ + hk["notch_half_deg"] + hk["wider_deg"], z0 - 0.1, zt + 0.1, 8))
         # teeth and their posts
         for s in V.st_angs:
             w = w.union(rotz(self.tooth(), s))
@@ -905,6 +915,13 @@ class Parts:
         sec = Polygon(np.vstack([np.stack([ro * np.cos(t), ro * np.sin(t)], 1),
                                  np.stack([wb["r"][0] * np.cos(t[::-1]), wb["r"][0] * np.sin(t[::-1])], 1)]))
         sec = sec.buffer(-0.8, quad_segs=12).buffer(0.8, quad_segs=12).simplify(0.01)
+        # its inner part is wider (the hooks and the lock pins' guides stand further out)
+        wg = wb["wing"]
+        tw = np.radians(np.linspace(wg["deg"][0], wg["deg"][1], 80))
+        wing = Polygon(np.vstack([np.stack([wg["r_out"] * np.cos(tw), wg["r_out"] * np.sin(tw)], 1),
+                                  np.stack([wb["r"][0] * np.cos(tw[::-1]), wb["r"][0] * np.sin(tw[::-1])], 1)]))
+        sec = sec.union(wing.buffer(-0.8, quad_segs=12).buffer(0.8, quad_segs=12)).buffer(1.0, quad_segs=12).buffer(-1.0, quad_segs=12).simplify(0.01)
+        t = tw
         web = shp(sec, zr, zt + 0.1)
         cp = self.c["writer"]["cup"]                                        # clear the turret's cup (r to 11.5, z to 2.6): a 45-degree inner chamfer
         ri, zc = cp["r"][1] + wb["cup_gap"], wb["z_cone"]
@@ -924,10 +941,10 @@ class Parts:
             if band.area > 1e-4:
                 w = w.union(shp(band, zr + sa - 0.01, zr + sb))
         # the rib under the ring: 45 degrees from the web's inner face to r rib_r
-        h = wb["r"][0] - wb["rib_r"]
-        rib = cq.Workplane("XZ").polyline([(wb["r"][0] + 0.5, zt - h), (wb["r"][0] + 0.5, zt + 0.1), (wb["rib_r"], zt + 0.1),
-                                           (wb["r"][0], zt - h)]).close().revolve(360, (0, 0, 0), (0, 1, 0))
-        w = w.union(rib.intersect(shp(sec.buffer(3).intersection(Polygon(np.vstack([[0, 0], np.stack([30 * np.cos(t), 30 * np.sin(t)], 1)]))).buffer(-0.8, quad_segs=12).buffer(0.8, quad_segs=12), zt - h - 0.1, zt + 0.2)))
+        h, rd = wb["r"][0] - wb["rib_r"], wb["rib_drop"]
+        rib = cq.Workplane("XZ").polyline([(wb["r"][0] + 0.5, zt - h - rd), (wb["r"][0] + 0.5, zt + 0.1), (wb["rib_r"], zt + 0.1), (wb["rib_r"], zt - rd),
+                                           (wb["r"][0], zt - h - rd)]).close().revolve(360, (0, 0, 0), (0, 1, 0))
+        w = w.union(rib.intersect(shp(sec.buffer(3).intersection(Polygon(np.vstack([[0, 0], np.stack([30 * np.cos(t), 30 * np.sin(t)], 1)]))).buffer(-0.8, quad_segs=12).buffer(0.8, quad_segs=12), zt - h - rd - 0.1, zt + 0.2)))
         return w
 
     def plate(self):
@@ -942,8 +959,9 @@ class Parts:
             ha = math.degrees(hk["width"] / 2 / hk["r"][0])
             hb = hk["body_deg"]                                          # the body: wider than the lip on the station's side (the case is on the other)
             w = w.union(sector(hk["r"][0], hk["r"][1], ah - ha, ah + hb, hk["lip_z"][0], z1, 6))
+            w = w.union(sector(hk["r"][1] - 0.5, hk["body_r"], ah - 1, ah + hb, hk["lip_z"][0], z1, 6))   # thicker where the case is away
             w = w.union(sector(p["r"][1] - 0.5, hk["r"][0] + 0.01, ah - ha, ah + hb, z0, z1, 6))     # plate -> hook
-            w = w.union(sector(hk["lip_r"], hk["r"][1], ah - ha, ah + ha, *hk["lip_z"], 8))
+            w = w.union(sector(hk["lip_r"], hk["r"][1], ah - ha, ah + ha + hk["wider_deg"], *hk["lip_z"], 8))
         # the arms, the pads under the case ears and the outer ring (clamped between the tubes), one outline whose
         # inside corners are rounded R1.5 (2026-12-19)
         arm, hs = p["arm"], self.c["housing"]
@@ -953,6 +971,9 @@ class Parts:
         hw = arm["width"] / 2
         for s_ in V.st_angs:
             w = w.union(rotz(box(p["r"][1] - 0.5, hs["r"][0] + 0.5, -hw, hw, z0, z1), s_))
+            rt = arm["root"]                                             # as wide as the shelf from the hooks to the shelf's edge
+            w = w.union(rotz(box(*rt["x"], -rt["half"], rt["half"], z0, z1), s_))
+            g0 = g0.union(srot(sbox(rt["x"][0], -rt["half"], rt["x"][1], rt["half"]), s_, origin=(0, 0)))
             g0 = g0.union(srot(sbox(p["r"][1] - 0.5, -hw, hs["r"][0] + 0.5, hw), s_, origin=(0, 0)))
         pads = [pt for j in range(V.n) for pt in self._ear_points(j)]
         pr = hs["plate_pad"]["r"]
@@ -1389,6 +1410,9 @@ class Parts:
         rs = sp["d"] / 2 + lg["slot_clear"]
         slot = LineString(path).buffer(rs, quad_segs=12)
         lug2d = LineString(path).buffer(rs + lg["wall"], quad_segs=12)
+        # filled down to the bar's underside (printed on it: no cantilever), and a high root on the bar's side
+        lug2d = unary_union([lug2d, unary_union([stra(lug2d, 0, -dz) for dz in np.linspace(0.2, 9, 45)]).intersection(sbox(Rm - 20, -h, Rm + 20, 30)),
+                             sbox(Rm + lg["bridge_x"][1] - 0.5, -h, Rm + lg["brace"]["x1"], lg["brace"]["z1"])]).simplify(0.004)
         lugw = None
         for g, sgn in ((lug2d, 1), (slot, -1)):
             pts = np.array(g.exterior.coords)[:-1]
@@ -1809,8 +1833,8 @@ def b64f(a):
 
 
 NOTES = {
-    "ring": "反映リング（共通）。下面にロックピンの足の溝4本、反映の位置ごとに押し棒の先が押す歯（面は押し棒の先の通り道から削り出す）。歯とリングへの壁は1つのなめらかな塊（押し棒の上で歯の輪郭を 45° で絞って、角を丸めた −16〜+16° の扇形の壁へ。リングとの角に 45° のリブ。印刷で張り出しなし）。戻しの板ばねが押すピン（一体）。縁に、隔壁のつめを通す切り欠き ×4",
-    "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（リングの縁の切り欠きを合わせて入れ、40° 回してかける）、腕（幅 7.4）と外周の輪（r 36.75〜38.35：mid の筒の上の段にはまって中心が決まり、M2 × 6 ×4 で止める。穴 φ2.5）、ケースの耳の台 ×8（耳のボスがはまる穴 φ5.9：ケースの位置を決める）、リングのピンの円弧の穴（θ = 0 の止め。入れるときの 40° まで長い）、戻しの板ばねの根元のあご",
+    "ring": "反映リング（共通）。下面にロックピンの足の溝4本、反映の位置ごとに押し棒の先が押す歯（面は押し棒の先の通り道から削り出す）。歯とリングへの壁は1つのなめらかな塊（押し棒の上で歯の輪郭を 45° で絞って、角を丸めた −16〜+16° の扇形の壁へ。根元は内側を −28〜+19° まで広げ、リングとの角に 45° のリブ）。上面は隔壁の下面の近くまで厚い（詰まって傾くとき、隔壁の面とつめで受ける）。戻しの板ばねが押すピン（一体。リングを下にして印刷すると、ピンが先に台に着くので、リングの下にサポートが要る）。縁に、隔壁のつめを通す切り欠き ×4",
+    "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（リングの縁の切り欠きを合わせて入れ、44° 回してかける）、腕（幅 7.4、根元は棚の幅 14.4）と外周の輪（r 36.75〜38.35：mid の筒の上の段にはまって中心が決まり、M2 × 6 ×4 で止める。穴 φ2.5）、ケースの耳の台 ×8（耳のボスがはまる穴 φ5.9：ケースの位置を決める）、リングのピンの円弧の穴（θ = 0 の止め。入れるときの 44° まで長い）、戻しの板ばねの根元のあご",
     "lock_pin": "ロックピン ×4。本体 3×3、足 φ3（一体）、先は 1.6×3.2 の板",
     "case": "モジュールのケース ×4：肉厚 1.5、ケースの爪 10枚（一体）、ボタンの穴、ロックピンの案内（一体）。耳 ×2（z 15.6〜17.6、根元 R1.0）。耳の下のボス φ5.6 が隔壁（面2）の台の穴 φ5.9 にはまってケースの位置を決め（入力歯車とリングギアのかみ合い）、棚の上に直に乗る。ドラムの受けの柱と一緒に M2 × 25 で締める（穴 φ2.5）",
     "input": "入力歯車 ×4 と 動力のピニオン ×1（同じ部品）：12歯 m1.0・転位 +0.4・歯幅 9、軸、入力の爪 10枚が一体。下に中間軸 φ5 の穴（深さ 5.5。ピニオンで使い、入力歯車では支えの軸に使える）",
@@ -1823,9 +1847,9 @@ NOTES = {
     "c_spring": "予約の板ばね ×4（鋼 SUS301-CSP 0.25、C形：半径 6.6、幅 3.5、270°）。根元はスライダ、先はフォーク。スライダが 5 mm 動いてもフォークが止められている間はたわんで待つ",
     "ring_leaf": "反映リングの戻しの板ばね ×1（鋼 SUS301-CSP 0.2×3×18、縦に立てる）。隔壁の上で、リングのピンを押し戻す",
     "pulley": "腱のガイド滑車 ×8（玉軸受 681：1×3×1 をそのまま。軸はピアノ線 φ1。案1より 0.9 mm 外）",
-    "button": "ラッチのボタン ×4：角を R1.2 で丸めた棒、溝カムの耳（一体）。ハートカムは仕様（未作図）",
+    "button": "ラッチのボタン ×4：角を R1.2 で丸めた棒、溝カムの耳（一体。台まで埋めて、印刷で張り出しなし。根元は z 5.0 まで高い板）。ハートカムは仕様（未作図）",
     "bracket": "ドラムの軸の受け ×4：板（厚さ 3.3、z 31.0〜34.3）が滑車 2個のほお板の上と柱 2本まで1枚でつながり、腱は板の穴を通る。腱の側だけ開いた筒（厚さ 1.5）でケースの上に乗り、柱（φ5.5）とは縦の壁 4.0 でつながる。M2 × 25 が 受け・柱・ケースの耳 を通り、棚の溝のナットで締める。滑車の軸は鋼のピン φ1（穴のまわりは 1.5 mm）",
-    "cup": "ターレット（1部品）：カップ・筒・ゼネバの十字車（8溝、中心距離 24、z -34.3〜-30.3、中心軸 φ3 に穴 φ3.2 で乗る）。押し棒の切り欠きは z -5.1 まで（底の角 R0.8、まわりの帯 r 13）。反対側に戻しの引きばねをかける舌（カムの上・ロックピンの下、縦の穴 φ1.2。印刷はサポート）：カップの縁の全厚 1.5 に ±35° の幅で立つ壁から張り出し、根元 R0.5・両端 R1.0。十字車の角は R0.76 で丸めて 1.5 以上",
+    "cup": "ターレット（1部品）：カップ・筒・ゼネバの十字車（8溝、中心距離 24、z -34.3〜-30.3、中心軸 φ3 に穴 φ3.2 で乗る）。押し棒の切り欠きは z -5.1 まで（底の角 R0.8）。まわりの帯（z -2.2 より下は r 14.4、上は r 13）が、押し棒の下で切り欠きの外側をつなぐ。反対側に戻しの引きばねをかける舌（カムの上・ロックピンの下、縦の穴 φ1.2）：カップの縁の全厚 1.5 に ±64° の幅で立つ壁の端から端へ渡るブリッジ。壁側の下面は 45° のリブ。両端 R1.0。十字車の角は R0.76 で丸めて 1.5 以上",
     "cam": "カム（ワンウェイB 内蔵、基礎円 5.0）。ワンウェイB は幅 6 でカムより 1 長く、下へ 1 出る",
     "rod": "押し棒（1部品）：断面 6×3.8、先は半径 3 の半円、まわりの角は R1.2。内側の端はカムを上下のあご（厚さ 1.6、すきま 0.1）ではさみ（上下の止め）、引きばねをかける水平の舌（縦の穴 φ1.2）がある。横向きに印刷",
     "rod_spring": "押し棒の戻しの引張りコイルばね（購入品）：SUS304 線径 0.2・外径 3.0、自由長 7.5（フックの内側）、0.06 N/mm、初張力 0.05 N。カムの上で中心をまたぎ、押し棒の舌とカップの舌をつなぐ（z 3.0〜6.0、ロックピンの下）。力 0.18 N（静止）〜0.45 N（突き出し 4.5）",
