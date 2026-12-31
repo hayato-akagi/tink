@@ -1,0 +1,611 @@
+{
+ "cup": {
+  "up": [
+   [
+    "input_0",
+    0.3
+   ],
+   [
+    "button_0",
+    0.3
+   ],
+   [
+    "input_2",
+    0.3
+   ]
+  ],
+  "down": [
+   [
+    "g1",
+    0.3
+   ],
+   [
+    "g2",
+    0.3
+   ],
+   [
+    "cam",
+    0.33
+   ]
+  ],
+  "held": true
+ },
+ "cam": {
+  "up": [
+   [
+    "rod",
+    0.2
+   ],
+   [
+    "cup",
+    0.33
+   ],
+   [
+    "ring",
+    3.62
+   ]
+  ],
+  "down": [
+   [
+    "rod",
+    0.2
+   ]
+  ],
+  "held": true
+ },
+ "rod": {
+  "up": [
+   [
+    "cam",
+    0.2
+   ],
+   [
+    "ring",
+    2.31
+   ],
+   [
+    "plate",
+    4.2
+   ]
+  ],
+  "down": [
+   [
+    "cam",
+    0.2
+   ],
+   [
+    "cup",
+    0.56
+   ],
+   [
+    "oneway_b",
+    1.2
+   ]
+  ],
+  "held": true
+ },
+ "g1": {
+  "up": [
+   [
+    "g2",
+    0.3
+   ],
+   [
+    "cup",
+    0.3
+   ]
+  ],
+  "down": [
+   [
+    "coupling",
+    0.3
+   ]
+  ],
+  "held": true
+ },
+ "g2": {
+  "up": [
+   [
+    "ringgear",
+    0.3
+   ],
+   [
+    "cup",
+    0.3
+   ]
+  ],
+  "down": [
+   [
+    "wplate",
+    0.3
+   ],
+   [
+    "gpin",
+    0.3
+   ],
+   [
+    "g1",
+    0.3
+   ]
+  ],
+  "held": true
+ },
+ "coupling": {
+  "up": [
+   [
+    "oneway_a",
+    0.3
+   ],
+   [
+    "g1",
+    0.35
+   ],
+   [
+    "rod",
+    1.24
+   ]
+  ],
+  "down": [
+   [
+    "wmotor",
+    0.2
+   ],
+   [
+    "wplate",
+    0.2
+   ],
+   [
+    "screw_0",
+    0.47
+   ]
+  ],
+  "held": true
+ },
+ "ring": {
+  "up": [
+   [
+    "plate",
+    0.3
+   ]
+  ],
+  "down": [
+   [
+    "plate",
+    0.3
+   ],
+   [
+    "lockpin_0",
+    0.3
+   ],
+   [
+    "case_2",
+    0.3
+   ]
+  ],
+  "held": true
+ },
+ "ringgear": {
+  "up": [
+   [
+    "icollar_0",
+    0.3
+   ],
+   [
+    "icollar_2",
+    0.3
+   ],
+   [
+    "case_0",
+    2.0
+   ]
+  ],
+  "down": [
+   [
+    "hs_mid",
+    0.19
+   ],
+   [
+    "g2",
+    0.3
+   ]
+  ],
+  "held": true
+ },
+ "input_0": {
+  "up": [
+   [
+    "output_0",
+    0.29
+   ],
+   [
+    "icollar_0",
+    0.3
+   ],
+   [
+    "sleeve_0",
+    3.5
+   ]
+  ],
+  "down": [
+   [
+    "icollar_0",
+    0.3
+   ],
+   [
+    "cup",
+    0.3
+   ],
+   [
+    "ringgear",
+    4.3
+   ]
+  ],
+  "held": true
+ },
+ "pinion": {
+  "up": [
+   [
+    "pincollar",
+    0.3
+   ]
+  ],
+  "down": [
+   [
+    "layshaft",
+    0.1
+   ],
+   [
+    "cup",
+    0.3
+   ],
+   [
+    "pincollar",
+    0.67
+   ]
+  ],
+  "held": true
+ },
+ "layshaft": {
+  "up": [
+   [
+    "tr_lay",
+    0.05
+   ],
+   [
+    "pinion",
+    0.1
+   ]
+  ],
+  "down": [
+   [
+    "gplate",
+    0.3
+   ]
+  ],
+  "held": true
+ },
+ "tr_lay": {
+  "up": [
+   [
+    "laycollar",
+    0.3
+   ]
+  ],
+  "down": [
+   [
+    "layshaft",
+    0.05
+   ],
+   [
+    "gplate",
+    0.3
+   ],
+   [
+    "m3_2",
+    1.18
+   ]
+  ],
+  "held": true
+ },
+ "tr_center": {
+  "up": [
+   [
+    "laycollar",
+    0.3
+   ],
+   [
+    "wmotor",
+    1.5
+   ]
+  ],
+  "down": [
+   [
+    "gearhead",
+    0.3
+   ],
+   [
+    "gplate",
+    1.0
+   ],
+   [
+    "m3_0",
+    1.18
+   ]
+  ],
+  "held": true
+ },
+ "output_0": {
+  "up": [
+   [
+    "case_0",
+    0.3
+   ],
+   [
+    "bracket_0",
+    0.98
+   ]
+  ],
+  "down": [
+   [
+    "input_0",
+    0.29
+   ],
+   [
+    "slider_0",
+    1.09
+   ],
+   [
+    "sleeve_0",
+    1.19
+   ]
+  ],
+  "held": true
+ },
+ "sleeve_0": {
+  "up": [
+   [
+    "case_0",
+    0.0
+   ],
+   [
+    "shifter_0",
+    0.3
+   ],
+   [
+    "output_0",
+    1.19
+   ]
+  ],
+  "down": [
+   [
+    "shifter_0",
+    0.3
+   ],
+   [
+    "input_0",
+    3.5
+   ],
+   [
+    "icollar_0",
+    5.3
+   ]
+  ],
+  "held": true
+ },
+ "shifter_0": {
+  "up": [
+   [
+    "fork_0",
+    0.2
+   ],
+   [
+    "sleeve_0",
+    0.3
+   ],
+   [
+    "case_0",
+    1.8
+   ]
+  ],
+  "down": [
+   [
+    "fork_0",
+    0.2
+   ],
+   [
+    "sleeve_0",
+    0.3
+   ],
+   [
+    "input_0",
+    5.3
+   ]
+  ],
+  "held": true
+ },
+ "fork_0": {
+  "up": [
+   [
+    "lockpin_0",
+    0.15
+   ],
+   [
+    "shifter_0",
+    0.2
+   ],
+   [
+    "bracket_0",
+    0.84
+   ]
+  ],
+  "down": [
+   [
+    "lockpin_0",
+    0.15
+   ],
+   [
+    "shifter_0",
+    0.2
+   ],
+   [
+    "button_0",
+    3.6
+   ]
+  ],
+  "held": true
+ },
+ "slider_0": {
+  "up": [
+   [
+    "button_0",
+    0.19
+   ],
+   [
+    "output_0",
+    1.09
+   ],
+   [
+    "bracket_0",
+    4.85
+   ]
+  ],
+  "down": [
+   [
+    "button_0",
+    0.53
+   ],
+   [
+    "case_0",
+    5.23
+   ]
+  ],
+  "held": true
+ },
+ "button_0": {
+  "up": [
+   [
+    "case_0",
+    0.2
+   ],
+   [
+    "slider_0",
+    0.53
+   ],
+   [
+    "fork_0",
+    3.6
+   ]
+  ],
+  "down": [
+   [
+    "case_0",
+    0.17
+   ],
+   [
+    "slider_0",
+    0.19
+   ],
+   [
+    "cup",
+    0.3
+   ]
+  ],
+  "held": true
+ },
+ "lockpin_0": {
+  "up": [
+   [
+    "fork_0",
+    0.15
+   ],
+   [
+    "case_0",
+    0.3
+   ],
+   [
+    "ring",
+    0.3
+   ]
+  ],
+  "down": [
+   [
+    "fork_0",
+    0.15
+   ],
+   [
+    "case_0",
+    0.3
+   ],
+   [
+    "button_0",
+    4.5
+   ]
+  ],
+  "held": true
+ },
+ "icollar_0": {
+  "up": [
+   [
+    "case_0",
+    0.2
+   ],
+   [
+    "input_0",
+    0.3
+   ],
+   [
+    "output_0",
+    2.74
+   ]
+  ],
+  "down": [
+   [
+    "input_0",
+    0.3
+   ],
+   [
+    "ringgear",
+    0.3
+   ]
+  ],
+  "held": true
+ },
+ "laycollar": {
+  "up": [
+   [
+    "wplate",
+    0.2
+   ]
+  ],
+  "down": [
+   [
+    "tr_lay",
+    0.3
+   ],
+   [
+    "tr_center",
+    0.3
+   ]
+  ],
+  "held": true
+ },
+ "pincollar": {
+  "up": [
+   [
+    "case_2",
+    0.2
+   ],
+   [
+    "pinion",
+    0.67
+   ]
+  ],
+  "down": [
+   [
+    "pinion",
+    0.3
+   ]
+  ],
+  "held": true
+ }
+}

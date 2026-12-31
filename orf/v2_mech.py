@@ -422,6 +422,9 @@ def instance_list(V: V2):
           ("g1", "g1", [0.2, 0.62, 0.35], 1, "move"), ("g2", "g2", [0.15, 0.5, 0.3], 1, "move"),
           ("oneway_a", "oneway", [0.3, 0.3, 0.33], 1, "move"), ("oneway_b", "oneway", [0.3, 0.3, 0.33], 1, "move"),
           ("oneway_c", "oneway", [0.3, 0.3, 0.33], 1, "move")]
+    COLLAR = [0.35, 0.75, 0.45]
+    L += [(f"icollar_{j}", "input_collar", COLLAR, 1, "fixed") for j in range(V.n)]
+    L += [("laycollar", "lay_collar", COLLAR, 1, "fixed"), ("pincollar", "pinion_collar", COLLAR, 1, "fixed")]
     HOUSE, BOLT = [0.62, 0.66, 0.72], [0.3, 0.31, 0.34]
     L += [("hs_mid", "housing_mid", HOUSE, 0.18, "fixed"), ("hs_writer", "housing_writer", HOUSE, 0.18, "fixed"),
           ("hs_motor", "housing_motor", HOUSE, 0.18, "fixed"), ("gplate", "gear_plate", FRAME, 0.55, "fixed")]
@@ -570,6 +573,7 @@ def poses(V: V2, f: dict) -> dict:
         a = V.angs[j]
         P[f"case_{j}"] = _mpose(V, j)
         P[f"bracket_{j}"] = _mpose(V, j)
+        P[f"icollar_{j}"] = _mpose(V, j)
         P[f"input_{j}"] = [*_mpose(V, j)[:3], math.degrees(V.c_in[j]) + f["inp"]]
         P[f"output_{j}"] = _mpose(V, j, 0.0, f["out"][j])
         P[f"sleeve_{j}"] = _mpose(V, j, f["sleeve"][j], f["out"][j])
@@ -586,6 +590,7 @@ def poses(V: V2, f: dict) -> dict:
     P["ringgear"] = [0, 0, 0, f["inp"] * V.z_s / V.z_r]
     pa = math.radians(V.pin_ang)
     P["pinion"] = [V.Rm * math.cos(pa), V.Rm * math.sin(pa), 0, math.degrees(V.c_pin) + f["inp"]]
+    P["laycollar"] = P["pincollar"] = [V.Rm * math.cos(pa), V.Rm * math.sin(pa), 0, V.pin_ang]
     P["tr_lay"] = [V.Rm * math.cos(pa), V.Rm * math.sin(pa), 0, math.degrees(V.c_lay) + f["inp"]]
     P["layshaft"] = list(P["tr_lay"])
     P["tr_center"] = [0, 0, 0, -f["inp"] * V.z_tl / V.z_tc]

@@ -81,7 +81,7 @@ def cases():
     # ---- writer (face 2, face 1)
     tab = lambda x, y, z, n: (x < -5.5) & (x > -5.75) & (z > 3.6) & (np.abs(y) < 2.3)
     star = lambda x, y, z, n: (z < -30.35) & (n[:, 2] < -0.9) & (R(x, y) < 12)
-    slit = lambda x, y, z, n: (x > 9.5) & (np.abs(y - 3.1) < 0.05) & (np.abs(z) < 1.9) & (n[:, 1] < -0.9)
+    slit = lambda x, y, z, n: (x > 9.5) & (np.abs(y - 3.2) < 0.05) & (np.abs(z) < 1.9) & (n[:, 1] < -0.9)
     C["cup"] = dict(h=2.5, spots=[((-9.8, 0, 3), 3.0, 0.45), ((-8.3, 5.7, 2.6), 1.5, 0.35), ((-8.3, -5.7, 2.6), 1.5, 0.35), ((11, 3, -5), 2.5, 0.5), ((19, 8, -32), 4, 0.8)], build=Z, cases=[
         ("舌の先を上へ 5 N", "handling", [(star, "xyz")], [(tab, F(0, 0, 5))]),
         ("舌の先を横へ 5 N", "handling", [(star, "xyz")], [(tab, F(0, 5, 0))]),
@@ -91,21 +91,21 @@ def cases():
          [(lambda x, y, z, n: (R(x, y) > 17) & (z < -30.3) & near_ang(x, y, 22.5, 7) & (n[:, 1] * c(0.3927) - n[:, 0] * s(0.3927) > 0.8), F(-6 * s(0.3927), 6 * c(0.3927), 0))])])
     pn = math.radians(300)
     px, py = 9.5 * c(pn), 9.5 * s(pn)
-    # the tooth's push F (radial 16.5, tangential 21, at z 0.4) bears on the spigot's far side (z 11.6) and tips the ring onto the
+    # the tooth's push F (radial 16.5, tangential 21, at z 0.4) bears on the spigot's far side (z 11.75) and tips the ring onto the
     # plate's underside over its rim (near side) and hook under it (292.5 deg); the lock pins in the grooves stop it turning
     ft_, tq = math.hypot(16.5, 21), 45 + math.degrees(math.atan2(21, 16.5))
     uq = (c(math.radians(tq)), s(math.radians(tq)))
-    TIP = ft_ * 11.1 / 28.0
-    far = lambda x, y, z, n: (R(x, y) > 15.2) & near_ang(x, y, 240, 10) & (z > 9.6)     # the loads balance: this only keeps it from drifting
-    grooves = lambda x, y, z, n: (z > 9.6) & (z < 10.95) & (np.abs(n[:, 2]) < 0.3) & (R(x, y) > 9) & (R(x, y) < 15.25) & np.any([near_ang(x, y, m - 5, 14) for m in (0, 90, 180, 270)], axis=0)
+    TIP = ft_ * 11.35 / 28.0
+    far = lambda x, y, z, n: (R(x, y) > 15.0) & near_ang(x, y, 240, 10) & (z > 9.8)     # the loads balance: this only keeps it from drifting
+    grooves = lambda x, y, z, n: (z > 9.8) & (z < 11.15) & (np.abs(n[:, 2]) < 0.3) & (R(x, y) > 9) & (R(x, y) < 15.05) & np.any([near_ang(x, y, m - 5, 14) for m in (0, 90, 180, 270)], axis=0)
     C["ring"] = dict(h=1.8, spots=[((px, py, 12.7), 2.2, 0.4), ((14 * e45[0], 14 * e45[1], 3), 4, 0.6), ((11 * e45[0], 11 * e45[1], 9), 3, 0.6)], build=(0, 0, -1), cases=[
-        ("ピンの先 5 N", "handling", [(bore(5.1, z0=9.5, tol=0.05), "xyz")], [(lambda x, y, z, n: (R(x - px, y - py) < 1.6) & (z > 16) & (z < 18.9), F(5 * s(pn), -5 * c(pn), 0))]),
+        ("ピンの先 5 N", "handling", [(bore(5.3, z0=9.7, tol=0.05), "xyz")], [(lambda x, y, z, n: (R(x - px, y - py) < 1.6) & (z > 16) & (z < 18.9), F(5 * s(pn), -5 * c(pn), 0))]),
         ("歯：押し棒 半径 16.5・接線 21 N（電流制限）", "jam", [(far, "xyz")],
          [(lambda x, y, z, n: near_ang(x, y, 45, 25) & (z < 1.9) & (n[:, 0] * e45[0] + n[:, 1] * e45[1] < -0.3) & (R(x, y) < 17), F(16.5 * e45[0] - 21 * e45[1], 16.5 * e45[1] + 21 * e45[0], 0)),
           (grooves, ("torque", -267.0, (0, 0))),                       # the push's moment (at r 14.0)
-          (lambda x, y, z, n: bore(5.1, tol=0.05)(x, y, z, n) & near_ang(x, y, tq + 180, 60), F(-ft_ * uq[0], -ft_ * uq[1], 0)),
-          (lambda x, y, z, n: (z > 13.85) & (R(x, y) > 13.4) & near_ang(x, y, tq, 12) & (n[:, 2] > 0.9), F(0, 0, -TIP)),
-          (lambda x, y, z, n: (z < 9.55) & (z > 9.4) & (R(x, y) > 14.1) & near_ang(x, y, 292.5, 6) & (n[:, 2] < -0.9), F(0, 0, TIP))])])
+          (lambda x, y, z, n: bore(5.3, z0=9.7, tol=0.05)(x, y, z, n) & near_ang(x, y, tq + 180, 60), F(-ft_ * uq[0], -ft_ * uq[1], 0)),
+          (lambda x, y, z, n: (z > 13.75) & (R(x, y) > 13.2) & near_ang(x, y, tq, 12) & (n[:, 2] > 0.9), F(0, 0, -TIP)),
+          (lambda x, y, z, n: (z < 9.75) & (z > 9.65) & (R(x, y) > 14.0) & near_ang(x, y, 292.5, 6) & (n[:, 2] < -0.9), F(0, 0, TIP))])])
     C["cam"] = dict(h=0.8, build=Z, cases=[("押し棒 16.5 N（電流制限）", "jam", [(bore(3.25), "xyz")], [(lambda x, y, z, n: (x < -8) & (np.abs(n[:, 2]) < 0.3), F(JAM, 0, 0))])])
     C["rod"] = dict(h=0.6, build=(0, 1, 0), cases=[
         ("先に 軸 16.5・横 21 N（電流制限）", "jam", [(lambda x, y, z, n: (x < 5.05) & (x > 4.9) & (n[:, 0] < -0.9), "xz"), (lambda x, y, z, n: (x > 9.0) & (x < 10.2) & (np.abs(y) > 2.95), "y"), (lambda x, y, z, n: (x > 5.2) & (x < 6.2) & (np.abs(y) > 2.95), "y")],
@@ -127,7 +127,7 @@ def cases():
     # ---- commit ring's frame
     hk = math.radians(22.5)
 
-    lip = lambda x, y, z, n: (R(x, y) < 14.2) & (R(x, y) > 14.0) & (z < 9.35) & (np.abs(n[:, 2]) < 0.3)
+    lip = lambda x, y, z, n: (R(x, y) < 14.1) & (R(x, y) > 13.9) & (z < 9.35) & (np.abs(n[:, 2]) < 0.3)
     arms = lambda x, y, z, n: R(x, y) > 30
     sp7 = lambda x, y, z, n: (np.abs(R(x, y) - 5.0) < 0.05) & (np.abs(n[:, 2]) < 0.3)
     # on the mid tube's shelves (r 18.1 out, +-7.4) where it is pulled down (far side), under the case ears' feet (r 4.45) where it is pushed up
@@ -137,7 +137,7 @@ def cases():
         ("リングの軸：歯の力 26.7 N で傾くリング（電流制限）", "jam", [(arms, "xyz"), (shelf, "z"), (ears, "z")],
          [(lambda x, y, z, n: sp7(x, y, z, n) & near_ang(x, y, tq + 180, 60) & (z < 13.6), F(ft_ * uq[0], ft_ * uq[1], 0)),
           (lambda x, y, z, n: (np.abs(z - 14.1) < 0.05) & (n[:, 2] < -0.9) & (R(x, y) > 13.4) & (R(x, y) < 14.4) & near_ang(x, y, tq, 12), F(0, 0, TIP)),
-          (lambda x, y, z, n: (np.abs(z - 9.4) < 0.05) & (n[:, 2] > 0.9) & (R(x, y) < 15.3) & near_ang(x, y, 292.5, 8), F(0, 0, -TIP))]),
+          (lambda x, y, z, n: (np.abs(z - 9.4) < 0.05) & (n[:, 2] > 0.9) & (R(x, y) < 15.1) & near_ang(x, y, 292.5, 8), F(0, 0, -TIP))]),
         ("つめの先 5 N", "handling", [(arms, "xyz")], [(lambda x, y, z, n: lip(x, y, z, n) & near_ang(x, y, 22.5, 15), F(5 * c(hk), 5 * s(hk), 0))])])
     C["lock_pin"] = dict(h=0.4, build=Z, cases=[
         ("先の板 3 N（予約ばね 1.52 の 2倍）", "service", [(lambda x, y, z, n: (x < 15.5) & (np.abs(y) > 1.45), "xyz")], [(lambda x, y, z, n: (x > 17.4) & (n[:, 2] < -0.9), F(0, 0, 3))]),
@@ -147,9 +147,9 @@ def cases():
     ears = lambda x, y, z, n: (np.abs(y) > 11) & (x < -4) & (z > 14.0) & (z < 17.7) & (np.abs(n[:, 2]) > 0.9)
     C["case"] = dict(h=1.8, spots=[((0, 0, -3.5), 9.5, 0.65), ((-7, 10, 17), 3, 0.6), ((-7, -10, 17), 3, 0.6)], build=Z, cases=[
         ("OFF の保持 129 N·mm（爪 3枚）＋軸の横 7 N", "service", [(ears, "xyz")],
-         [(flank(10, 5.5, 7.5, -5.1, -3.65, three), ("torque", -T_DRUM, (0, 0))), (bore(3.1, z0=-3.6, z1=-2.1), F(0, -7, 0))])])
+         [(flank(10, 5.3, 7.1, -5.1, -3.65, three), ("torque", -T_DRUM, (0, 0))), (bore(3.15, z0=-3.6, z1=-2.1), F(0, -7, 0))])])
     C["input"] = dict(h=0.8, spots=[((6, 0, -25), 3, 0.35)], build=Z, cases=[
-        ("爪 129 N·mm（3枚）", "service", [(lambda x, y, z, n: (R(x, y) > 5) & (z < -21), "xyz")], [(flank(10, 5.5, 7.5, -14.7, -13.35, three), ("torque", -T_DRUM, (0, 0)))]),
+        ("爪 129 N·mm（3枚）", "service", [(lambda x, y, z, n: (R(x, y) > 5) & (z < -21), "xyz")], [(flank(10, 5.3, 7.1, -15.1, -13.75, three), ("torque", -T_DRUM, (0, 0)))]),
         ("ピニオンの歯 42.1 N（4関節が同時に最大）", "service", [(lambda x, y, z, n: (R(x, y) < 2.7) & (z < -22), "xyz")], [(flank(12, 6.1, 6.9, -29.9, -21.1), F(0, -42.1, 0))])])
     # the ring gear floats between its meshes: held on the four input gears' teeth, driven by the pinion at 225 deg
     pi_ = math.radians(225)
@@ -168,30 +168,39 @@ def cases():
          [(lambda x, y, z, n: (z < -8) & (z > -14) & (np.abs(n[:, 2]) < 0.3), "xyz")],                 # the two bearings as forces that balance the pull (drum z 26, disc -2.85, bracket 33)
          [(lambda x, y, z, n: (z > 31.7) & (z < 34.2) & (np.abs(n[:, 2]) < 0.3) & (R(x, y) < 2.55) & (y > 0.5), F(0, -25.5, 0)),
           (lambda x, y, z, n: (z > -3.6) & (z < -2.1) & (np.abs(n[:, 2]) < 0.3) & (y > 0.5), F(0, -6.2, 0)), (drum, F(0, STRAND + PRE, 0)), (lambda x, y, z, n: (np.abs(R(x, y) - 4.75) < 0.1) & (z > 24) & (z < 28), ("torque", T_DRUM, (0, 0)))])])
-    C["sleeve"] = dict(h=0.6, build=Z, cases=[("爪 129 N·mm（3枚）", "service", [(lambda x, y, z, n: R(x, y) < 3.7, "xyz")], [(flank(10, 5.5, 7.5, -11.2, -9.9, three), ("torque", T_DRUM, (0, 0)))])])
-    C["shifter"] = dict(h=0.35, build=Z, cases=[("軸 1.52 N（予約ばね）", "service", [(lambda x, y, z, n: (R(x, y) < 7.2) & (n[:, 2] < -0.9) & ~near_ang(x, y, 225, 14), "xyz")], [(lambda x, y, z, n: (R(x, y) > 7.6) & (n[:, 2] > 0.9), F(0, 0, -1.52))])])
+    C["sleeve"] = dict(h=0.6, build=Z, cases=[("爪 129 N·mm（3枚）", "service", [(lambda x, y, z, n: R(x, y) < 3.7, "xyz")], [(flank(10, 5.3, 7.1, -11.6, -10.3, three), ("torque", T_DRUM, (0, 0)))])])
+    C["shifter"] = dict(h=0.35, build=Z, cases=[("軸 1.52 N（予約ばね）", "service", [(lambda x, y, z, n: (R(x, y) < 7.0) & (n[:, 2] < -0.9) & ~near_ang(x, y, 225, 14), "xyz")], [(lambda x, y, z, n: (R(x, y) > 7.6) & (n[:, 2] > 0.9), F(0, 0, -1.52))])])
     notch = lambda x, y, z, n: (x > -8.7) & (x < -7.3) & (np.abs(y) < 1.75) & (z > 7) & (z < 12.4) & (R(x, y) < 8.7) & (np.abs(n[:, 2]) > 0.9)
     C["fork"] = dict(h=0.6, build=None, cases=[
         ("柱の上のあご 1.52 N（予約ばね）", "service", [(notch, "xyz")], [(lambda x, y, z, n: (z > 19.0) & (z < 19.7) & (n[:, 2] < -0.5), F(0, 0, 1.52))]),
-        ("シフタの窓 1.52 N（予約ばね）", "service", [(notch, "xyz")], [(lambda x, y, z, n: (z > -10.2) & (z < -9.5) & (n[:, 2] > 0.9), F(0, 0, -1.52))]),
-        ("シフタの窓 5 N", "handling", [(notch, "xyz")], [(lambda x, y, z, n: (z > -10.2) & (z < -9.5) & (n[:, 2] > 0.9), F(0, 0, -5))])])
-    C["slider"] = dict(h=0.6, build=None, cases=[(f"ピン {a} N（{b}）", k, [(lambda x, y, z, n: R(x, y) > 8.93, "xyz")], [(lambda x, y, z, n: (y < 5.0) & (np.abs(n[:, 1]) < 0.3), F(-a, 0, 0.2 * a))])
+        ("シフタの窓 1.52 N（予約ばね）", "service", [(notch, "xyz")], [(lambda x, y, z, n: (z > -8.75) & (z < -8.4) & (n[:, 2] > 0.9), F(0, 0, -1.52))]),
+        ("シフタの窓 5 N", "handling", [(notch, "xyz")], [(lambda x, y, z, n: (z > -8.75) & (z < -8.4) & (n[:, 2] > 0.9), F(0, 0, -5))])])
+    C["slider"] = dict(h=0.6, build=None, cases=[(f"ピン {a} N（{b}）", k, [(lambda x, y, z, n: R(x, y) > 8.73, "xyz")], [(lambda x, y, z, n: (y < 5.2) & (np.abs(n[:, 1]) < 0.3), F(-a, 0, 0.2 * a))])
                                                  for a, b, k in ((KNOCK, "ノック", "service"), (JAM, "電流制限", "jam"))])
 
     def slot(x, y, z, n):
         t = np.clip((6.6 - z) / 2.381, -0.1, 3.7)
         q = R(x - (26.5 - t), z - (6.6 - 2.381 * t))
         u = np.abs((x - 26.5) * 2.381 + (6.6 - z)) / math.hypot(2.381, 1)
-        return (y > 3.6) & (np.abs(n[:, 1]) < 0.3) & (np.minimum(q, u) < 1.68) & (z > -1.8) & (n[:, 0] < -0.6)
+        return (y > 3.6) & (np.abs(n[:, 1]) < 0.3) & (np.minimum(q, u) < 1.78) & (z > -1.8) & (n[:, 0] < -0.6)
     C["button"] = dict(h=0.45, build=None, cases=[(f"押し棒 {a} N（{b}）", k, [(slot, "xyz"), (lambda x, y, z, n: (x < 18.9) & (np.abs(y) > 2.4) & (y < 2.6), "y")], [(lambda x, y, z, n: (x < 13.55) & (n[:, 0] < -0.9), F(a, 0, 0))])
                                                  for a, b, k in ((KNOCK, "ノック", "service"), (JAM, "電流制限", "jam"))])
     from orf.v2_mech import V2, pulley_spots
     sp = pulley_spots(V2())
     pl = lambda i: (lambda x, y, z, n: (R(y - 8.4, z - sp[i][1]) < 0.56) & (np.abs(x - sp[i][0]) < 2.7) & (np.abs(n[:, 0]) < 0.3))
     pil = lambda x, y, z, n: (R(x + 7.93, np.abs(y) - 13.13) < 2.2) & (np.abs(n[:, 2]) > 0.9)
-    br = [(lambda x, y, z, n: (np.abs(R(x, y) - 2.6) < 0.1) & (y > 0) & (z > 31.7), F(0, 25, 0))]
+    br = [(lambda x, y, z, n: (np.abs(R(x, y) - 2.65) < 0.1) & (y > 0) & (z > 31.7), F(0, 25, 0))]
     C["bracket"] = dict(h=1.2, spots=[((q[0], 8.4, 31), 3.0, 0.4) for q in sp] + [((-8, 11, 32), 4, 0.6), ((-8, -11, 32), 4, 0.6)], build=(0, 0, -1), cases=[
         (f"滑車{'t' if i == 0 else 'b'}を 28.75 N の腱が引く", "service", [(pil, "xyz")], [(pl(i), F(0, -STRAND, STRAND)), (pl(1 - i), F(0, -PRE, PRE))] + br) for i in (0, 1)])
+    # ---- collars
+    C["input_collar"] = dict(h=0.8, build=Z, cases=[
+        ("入力歯車の軸の横の力 23.7 N（1関節の最大）", "service", [(lambda x, y, z, n: (np.abs(R(x, y) - 8.95) < 0.05) & (z > -19.1), "xyz")],
+         [(lambda x, y, z, n: (np.abs(y - 3.15) < 0.05) & (np.abs(x) < 1.5) & (np.abs(n[:, 2]) < 0.3), F(0, 21.5, 0)), (lambda x, y, z, n: bore(3.15, tol=0.05)(x, y, z, n) & near_ang(x, y, 180, 40), F(-10, 0, 0))]),
+        ("軸方向に 5 N", "handling", [(lambda x, y, z, n: (np.abs(z + 19.2) < 0.02) & (n[:, 2] > 0.9) & (R(x, y) > 9.1), "xyz")], [(lambda x, y, z, n: (z < -20.65) & (R(x, y) < 6.5), F(0, 0, 5))])])
+    C["pinion_collar"] = dict(h=0.7, build=Z, cases=[
+        ("ピニオンが上へ 5 N", "handling", [(lambda x, y, z, n: (np.abs(z + 19.2) < 0.02) & (n[:, 2] > 0.9) & (R(x + 7.615, np.abs(y) - 18.385) < 10.6), "xyz")], [(lambda x, y, z, n: (z < -20.65) & (R(x, y) < 6.5), F(0, 0, 5))])])
+    C["lay_collar"] = dict(h=1.0, build=Z, cases=[
+        ("中心の歯車が上へ 5 N（つばの縁）", "handling", [(lambda x, y, z, n: z > -57.25, "xyz")], [(lambda x, y, z, n: (z < -90.65) & (x > 8.0), F(0, 0, 5))])])
     # ---- tubes and bulkheads
     b0 = lambda zb: (lambda x, y, z, n: (z < zb) & (n[:, 2] < -0.9))
     C["housing_mid"] = dict(h=3.0, crop=((0, 0, -14), (41, 41, 16)), spots=[((22.3 * e45[0], 22.3 * e45[1], 12), 6, 0.8), ((34 * e45[0], 34 * e45[1], 12), 6, 0.8)], build=Z, cases=[

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import math
 import multiprocessing as mp
@@ -321,7 +322,7 @@ def round_rules(P, name):
         a = math.radians(pn["deg"])
         px, py, z1 = pn["r"] * math.cos(a), pn["r"] * math.sin(a), rg["z"][1]
         # the cove first: the pin fillet done first leaves the fused cove an invalid solid
-        return [("歯の壁とリングの根元 R0.6", ("cove", rg["z"][0], -1, _ring_cove_region(V)), 0.6, None),
+        return [("歯の壁とリングの根元 R0.8", ("cove", rg["z"][0], -1, _ring_cove_region(V)), 0.8, None),
                 ("リングのピンの根元 R1.2", lambda x, y, z: abs(z - z1) < 0.1 and math.hypot(x - px, y - py) < pn["d"] / 2 + 0.2, 1.2,
                  tube(rg["r"][0], 40, -20, 40))]
     if name == "plate":
@@ -339,7 +340,7 @@ def round_rules(P, name):
         pd = P.mo["fork_pad"]
         return [("レールと台の根元 R1.0", ("cove", pd["z"][0], -1, None), 1.0, None),
                 ("柱の根元 R0.8", lambda x, y, z: abs(z - pd["z"][1]) < 0.1, 0.8, None),
-                ("シフタの窓の角 R0.6", lambda x, y, z: z < 0 and 7.3 < R_(x, y) < 9.2, 0.6, None)]
+                ("シフタの窓の角 R0.25", lambda x, y, z: z < 0 and 7.1 < R_(x, y) < 9.0, 0.25, None)]
     if name == "lock_pin":
         lp = c["lock_pin"]
         xb = lp["tip_locked"] - lp["blade"]["length"]
@@ -350,8 +351,8 @@ def round_rules(P, name):
         return [
                 ("耳の根元 R1.0（下の面は隔壁の台に乗るので除く）", lambda x, y, z: abs(R_(x, y) - P.mo["case"]["r"][1]) < 0.15 and abs(y) > 4.0 and x < 0
                  and ea["z"][0] + 0.1 < z < ea["z"][1] + 0.1, ea["root_R"], None),
-                ("ロックピンの案内の根元 R0.6", lambda x, y, z: x < -9.9 and 2.9 < abs(y) < 3.5 and 5.5 < z < 8.5, 0.6, None),
-                ("ボタンの窓の角 R0.8", lambda x, y, z: -9.7 < x < -9.3 and 2.4 < abs(y) < 2.8 and 1.8 < abs(z) < 2.2, 0.8, None)]
+                ("ロックピンの案内の根元 R0.6", lambda x, y, z: x < -9.9 and 3.0 < abs(y) < 3.6 and 5.5 < z < 8.5, 0.6, None),
+                ("ボタンの窓の角 R0.8", lambda x, y, z: -9.7 < x < -9.3 and 2.6 < abs(y) < 3.0 and 1.9 < abs(z) < 2.3, 0.8, None)]
     if name == "input":
         f, idc = c["gears"]["small_face"], P.mo["input_disc"]
         return [("軸の根元（歯車の上）R0.8", lambda x, y, z: abs(R_(x, y) - idc["shaft_r"]) < 0.1 and abs(z - f[1]) < 0.1, 0.8, None),
@@ -380,6 +381,10 @@ def round_rules(P, name):
     if name == "g2":
         za = c["writer_drive"]["g2"]["arm"]["z"][1]
         return [("ピン・三日月の根元 R0.25（十字車の下 0.3 に収める）", ("cove", za, 1, None), 0.25, None)]
+    if name == "lay_collar":
+        c_ = c["collars"]["lay"]
+        zt = c_["z"][0] + c_["flange"]["t"]
+        return [("つばの根元 R1.0", lambda x, y, z: abs(R_(x, y) - c_["r"][1]) < 0.1 and abs(z - zt) < 0.1, 1.0, None)]
     if name == "transfer_center":
         hb = c["power"]["transfer"]["hub"]
         zt = c["power"]["transfer"]["z"][1]
@@ -430,7 +435,7 @@ class Parts:
         rl, zl = co["r_low"], co["tie"][1]                             # wider under the rod and the buttons
         w = tube(*c["r"], *c["z"]).union(cq.Workplane("XZ").polyline([(c["r"][0], zc0 - 1), (c["r"][1], zc0 - rl + c["r"][1]), (rl, zc0), (rl, zl), (rc, zl), (rc, zc1), (c["r"][0], zc1)])
                                           .close().revolve(360, (0, 0, 0), (0, 1, 0)))
-        h, Rs = rod["width"] / 2 + 0.1, c["slot_R"]
+        h, Rs = rod["width"] / 2 + c["rod_clear"], c["slot_R"]
         z_slot = cam["z"][0] - fk["gap"] - fk["t"] - 0.1 - c["slot_drop"]
         # the fork's jaw needs the deep slot only to r tie[0]; outside it the collar closes the ring under the rod
         rt_, zt_ = co["tie"]
@@ -745,7 +750,7 @@ class Parts:
         w = w.union(tube(0, g["hub"]["r"], *g["hub"]["z"]))
         h0 = g["hub"]["z"][0]
         w = w.cut(tube(0, o["d_out"] / 2, h0 - 0.1, h0 + o["L"]))            # one-way A, from below
-        return w.cut(tube(0, wd["shaft"]["d"] / 2 + 0.1, h0, g["hub"]["z"][1] + 0.1))
+        return w.cut(tube(0, wd["shaft"]["d"] / 2 + 0.15, h0, g["hub"]["z"][1] + 0.1))
 
     def g2(self):
         """G2 (12 teeth, the input gears' tooth form) + arm + lock crescent + driving pin: one part, in its own
@@ -759,7 +764,7 @@ class Parts:
         w = w.union(rotz(lk.union(pin), V.pin_loc))
         f0 = g["face"][0]
         w = w.cut(tube(0, o["d_out"] / 2, f0 - 0.1, f0 + o["L"]))                 # one-way C, from below
-        return w.cut(tube(0, wd["pin"]["d"] / 2 + 0.1, f0, wd["pin"]["z"][1] + 0.3))
+        return w.cut(tube(0, wd["pin"]["d"] / 2 + 0.15, f0, wd["pin"]["z"][1] + 0.3))
 
     def rod(self):
         """One rigid part: flat end on the cam, round nose (radius 3), every outline edge rounded. The inner
@@ -870,6 +875,8 @@ class Parts:
             path = np.array([rot(a - t) @ np.array([V.R_lock - V.drop(t), 0.0]) for t in ths])
             g = LineString(path).buffer(gr["width"] / 2, quad_segs=12)
             w = w.cut(shp(g, z0 - 0.1, z0 + gr["depth"]))
+        # a rim round the bore, down past the ribs' inner ends (inside the lock pins' reach, r 7.3)
+        w = w.union(tube(r0, rg["rim"]["r"], rg["rim"]["z"], z0 + 0.01))
         # notches in the rim: the plate's hooks pass through them when the ring goes in turned by insert_deg
         hk = cm["hooks"]
         for a in V.angs:
@@ -894,7 +901,7 @@ class Parts:
         tt, wb = cm["tooth"], cm["web"]
         r0, r1 = tt["r"]
         v0, v1 = tt["v"]
-        zb, zr, zt = tt["z"][0], V.rod["z"][1] + 0.05, wb["z"][1]
+        zb, zr, zt = tt["z"][0], V.rod["z"][1] + tt["rod_over"], wb["z"][1]
         blk = Polygon([(r0, v0), (r1, v0), (r1, v1), (r0, v1)])
         ann = Polygon(np.vstack([[(r1 * math.cos(a), r1 * math.sin(a)) for a in np.linspace(-0.3, 0.8, 60)],
                                  [(r0 * math.cos(a), r0 * math.sin(a)) for a in np.linspace(0.8, -0.3, 60)]]))
@@ -923,6 +930,15 @@ class Parts:
         sec = sec.union(wing.buffer(-0.8, quad_segs=12).buffer(0.8, quad_segs=12)).buffer(1.0, quad_segs=12).buffer(-1.0, quad_segs=12).simplify(0.01)
         t = tw
         web = shp(sec, zr, zt + 0.1)
+        # below the plate's hooks the web is thicker outward (the cases stand clear there), back in at 45 degrees (2026-12-31)
+        oo = wb["outer"]
+        to = np.radians(np.linspace(wb["deg"][0], wb["deg"][1], 64))
+        thick = Polygon(np.vstack([np.stack([oo["r"] * np.cos(to), oo["r"] * np.sin(to)], 1), np.stack([11.5 * np.cos(to[::-1]), 11.5 * np.sin(to[::-1])], 1)]))
+        thick = thick.buffer(-0.8, quad_segs=12).buffer(0.8, quad_segs=12).simplify(0.01)
+        lim = cq.Workplane("XZ").polyline([(0, zr), (oo["r"] + 0.1, zr), (oo["r"] + 0.1, oo["z"] - 0.1), (ro - 0.05, oo["z"] + oo["r"] - ro + 0.05),
+                                           (0, oo["z"] + oo["r"] - ro + 0.05)]).close().revolve(360, (0, 0, 0), (0, 1, 0))
+        web = web.union(shp(thick, zr, 9.0).intersect(lim))
+        sec = sec.union(thick)
         cp = self.c["writer"]["cup"]                                        # clear the turret's cup (r to 11.5, z to 2.6): a 45-degree inner chamfer
         ri, zc = cp["r"][1] + wb["cup_gap"], wb["z_cone"]
         cone = cq.Workplane("XZ").polyline([(0, zr - 1), (ri, zr - 1), (ri, zc), (wb["r"][0] - 0.3, zc + ri - wb["r"][0] + 0.3),
@@ -1030,7 +1046,7 @@ class Parts:
         cd = mo["case_disc"]
         disc = tube(*cd["r"], *cd["z"])
         fr = mo["fork_rail"]
-        disc = disc.cut(sector(fr["r"][0] - 0.1, cd["r"][1] + 0.1, *fr["cut_deg"], cd["z"][0] - 0.1, cd["z"][1] + 0.1))
+        disc = disc.cut(sector(fr["r"][0] - 0.3, cd["r"][1] + 0.1, *fr["cut_deg"], cd["z"][0] - 0.1, cd["z"][1] + 0.1))
         dg = mo["dogs"]
         disc = disc.union(dogs(dg["n"], dg["r"][0], dg["r"][1], dg["tooth_deg"], 0.0, cd["z"][0] - dg["height"], cd["z"][0] + 0.01))
         # the disc's roots on the wall, above and below: a turned fillet (2026-12-16); the fork rail's cut goes through it too
@@ -1040,14 +1056,14 @@ class Parts:
             arc = [(rw - Rf + Rf * math.sin(a), zc + sg * (Rf - Rf * math.cos(a))) for a in t]      # (rw - Rf, zc) .. (rw, zc + sg Rf)
             prof = [(rw + 0.03, zc - sg * 0.03)] + arc[::-1] + [(rw - Rf, zc - sg * 0.03)]
             fil = cq.Workplane("XZ").polyline(prof).close().revolve(360, (0, 0, 0), (0, 1, 0))
-            disc = disc.union(fil.cut(sector(fr["r"][0] - 0.1, c["r"][1] + 0.1, *fr["cut_deg"], zc - 2, zc + 2)))
+            disc = disc.union(fil.cut(sector(fr["r"][0] - 0.3, c["r"][1] + 0.1, *fr["cut_deg"], zc - 2, zc + 2)))
         w = w.union(disc)
         L = self.c["latch"]
-        hb, hz = L["width"] / 2 + 0.1, L["height"] / 2 + 0.1
+        hb, hz = L["width"] / 2 + L["window"][0], L["height"] / 2 + L["window"][1]
         w = w.cut(box(-c["r"][1] - 0.5, -c["r"][0] + 0.5, -hb, hb, -hz, hz))
         lp = self.c["lock_pin"]
         nz = mo["nose"]
-        w = w.cut(box(-c["r"][1] - 0.5, -c["r"][0] + 0.5, -nz["y_wall"][0], nz["y_wall"][0], lp["z"][0] - 0.1, lp["z"][1] + 0.1))
+        w = w.cut(box(-c["r"][1] - 0.5, -c["r"][0] + 0.5, -nz["y_wall"][0], nz["y_wall"][0], nz["floor_z"][1], lp["z"][1] + 0.3))
         # the lock pin's guide on the outside of the case (toward the forearm axis)
         x0, x1 = nz["x"]
         for sg in (1, -1):
@@ -1111,6 +1127,73 @@ class Parts:
         ls = self.c["power"]["layshaft"]                               # the layshaft's hole (the pinion); the input gears keep it empty
         rot = math.degrees(V.c_lay - V.c_pin)                          # the layshaft turns with the layshaft gear: its flats in this part's frame
         return w.cut(dd_bore(ls["d"] / 2 + ls["bore_clear"], ls["d"] / 2 - ls["flat"] + ls["bore_clear"], f[0] - 0.1, ls["z"][1] + 0.1, rot))
+
+    # ---- collars: what keeps the parts on the shafts from sliding along them (2026-12-31)
+    def _c_collar(self, out, boss_r, zt, top=True):
+        """A flange (outline out) and a boss on it, with the slot for a 6 mm shaft open to +x, bevelled below (and above:
+        top) for the shaft's rounded roots. The outlines are rounded after the slot is cut: no thin tips at its mouth."""
+        c = self.c["collars"]["input"]
+        (z0, z1), r, k = c["flange"]["z"], c["bore_r"], c["chamfer"]
+        axis = LineString([(0, 0), (20.0, 0)])
+
+        def cut(g, q):
+            g = g.difference(axis.buffer(q, quad_segs=32)).buffer(-0.8, quad_segs=12).buffer(0.8, quad_segs=12)
+            return max(getattr(g, "geoms", [g]), key=lambda t: t.area).simplify(0.004)
+        boss = Point(0, 0).buffer(boss_r, 128)
+        out = out.difference(sbox(math.sqrt(boss_r ** 2 - r ** 2) - 1.4, -r - 2.4, 20, r + 2.4))     # at the mouth no wider than the boss: the bevel needs its height
+        w = shp(cut(out, r), z0, z1).union(shp(cut(boss, r), z1 - 0.01, zt))
+        n = max(1, int(round(k / 0.1)))                                # slices 0.1 thick (finer than a printed layer)
+        for i in range(n):
+            s0, s1 = k * i / n, k * (i + 1) / n
+            o = axis.buffer(r + k - s0, quad_segs=32)
+            w = w.cut(shp(o, z0 + s0 - (1 if i == 0 else 0), z0 + s1))
+            if top:
+                w = w.cut(shp(o, zt - s1, zt - s0 + (1 if i == 0 else 0)))
+        return w
+
+    def _pinion_collar2d(self):
+        """Outline in the pinion's frame (x away from the forearm axis): a disc and two arms to the neighbouring modules'
+        collars, whose plugs they bear on."""
+        c, q = self.c["collars"]["pinion"], self.c["collars"]["input"]["plug"]["r"]
+        a = math.radians(180.0 / self.V.n)
+        m = [(self.V.Rm * (math.cos(a) - 1), sg * self.V.Rm * math.sin(a)) for sg in (1, -1)]
+        g = LineString([m[0], (0, 0), m[1]]).buffer(c["arm_half"], quad_segs=24).union(Point(0, 0).buffer(c["r"], 96))
+        for p in m:
+            g = g.difference(Point(p).buffer(q + c["clear"], 128))
+        g = max(getattr(g, "geoms", [g]), key=lambda t: t.area)
+        return g.buffer(-0.76, quad_segs=12).buffer(0.76, quad_segs=12).buffer(1.0, quad_segs=12).buffer(-1.0, quad_segs=12)
+
+    def input_collar(self):
+        """Between the case's bottom end and the ring gear / input gear (module frame): a C, slipped onto the input
+        gear's shaft from the side; its plug sits in the case and is the shaft's lower bearing."""
+        c, V = self.c["collars"]["input"], self.V
+        fl, pg, lb = c["flange"], c["plug"], c["lobe"]
+        g = [Point(0, 0).buffer(fl["r"], 128)]
+        for sg in (1, -1):
+            a = math.radians(sg * lb["deg"])
+            q = lb["r"] - lb["tip_r"]
+            g.append(LineString([(0.6 * q * math.cos(a), 0.6 * q * math.sin(a)), (q * math.cos(a), q * math.sin(a))]).buffer(lb["tip_r"], quad_segs=24))
+        out = unary_union(g).buffer(0.8, quad_segs=16).buffer(-0.8, quad_segs=16)
+        h = 180.0 / V.n                                                # room for the pinion's collar on either side (all four alike)
+        arm = self._pinion_collar2d().buffer(self.c["collars"]["pinion"]["clear"] - 0.02, quad_segs=12)
+        for sg in (1, -1):
+            t = math.radians(sg * h)
+            g_ = srot(arm, sg * h, origin=(0, 0))
+            out = out.difference(stra(g_, V.Rm * (math.cos(t) - 1), V.Rm * math.sin(t)))
+        out = out.union(Point(0, 0).buffer(pg["r"], 128)).buffer(-0.76, quad_segs=12).buffer(0.76, quad_segs=12)
+        return self._c_collar(out, pg["r"], pg["z_top"])
+
+    def pinion_collar(self):
+        """On the pinion's shaft, its arms under the two neighbouring cases' bottom ends: the pinion cannot rise off the layshaft."""
+        c = self.c["collars"]["pinion"]
+        return self._c_collar(self._pinion_collar2d(), c["boss_r"], c["boss_z"], top=False)
+
+    def lay_collar(self):
+        """On the layshaft, between its gear and the writer motor's bulkhead; the flange reaches over the centre gear's teeth."""
+        c = self.c["collars"]["lay"]
+        z0, z1 = c["z"]
+        w = tube(0, c["r"][1], z0, z1).union(tube(0, c["flange"]["r"], z0, z0 + c["flange"]["t"]))
+        return w.cut(tube(0, c["r"][0], z0 - 1, z1 + 1))
 
     # ---- the power train (motor, gearhead, transfer gears, layshaft) and the writer motor
     def _transfer(self, z, phase_deg, bore_r, flat_r, hub=None):
@@ -1301,7 +1384,7 @@ class Parts:
         mo, L, V = self.mo, self.c["latch"], self.V
         sl, cs = mo["slider"], mo["c_spring"]
         sp = L["slider_pin"]
-        lim = tube(0, mo["case"]["r"][0] - 0.1, -30, 40)
+        lim = tube(0, sl["y"][1], -30, 40)
         zr, ht = V.z_root0, cs["t"] / 2 + sl["clamp_gap"]
         x0, x1 = sl["x"]
         y0, y1 = sl["y"]
@@ -1457,7 +1540,7 @@ class Parts:
             if not low.is_empty:
                 w = w.union(shp(low, ea["z"][1] + 0.02, zb + 0.06))
             w = w.union(cyl(px, py, pl["r"], ea["z"][1] + 0.02, z1))
-        w = w.cut(cyl(0, 0, sh["top_journal_r"] + 0.1, z0 - 1, z1 + 1))
+        w = w.cut(cyl(0, 0, sh["top_journal_r"] + bk["journal_clear"], z0 - 1, z1 + 1))
         for sg in (1, -1):
             w = w.cut(cyl(ea["x"], sg * ea["y"], hs["bolt"]["hole"] / 2, ea["z"][1] - 1, z1 + 1))
         an, dr = mo["anchor"], mo["drum"]                                 # the tendon's end knot (on the drum's top) turns under here
@@ -1511,6 +1594,7 @@ PART_NAMES = ("plate", "ring", "lock_pin", "case", "input", "ring_gear", "output
               "button", "bracket", "cup", "cam", "rod", "c_spring", "ring_leaf", "rod_spring", "pulley",
               "transfer_center", "transfer_lay", "layshaft", "gearhead_shaft", "power_motor", "gearhead", "writer_motor",
               "writer_plate", "screw", "coupling", "writer_shaft", "g1", "g2", "g2_pin", "oneway",
+              "input_collar", "lay_collar", "pinion_collar",
               "housing_mid", "housing_writer", "housing_motor", "gear_plate", "bolt_m2x6", "bolt_m2x12", "bolt_m2x25", "nut_m2", "screw_m3")
 STEEL_SHEET = ("c_spring", "ring_leaf")                     # spring steel, not printed
 BOUGHT = ("pulley", "power_motor", "gearhead", "gearhead_shaft", "writer_motor", "layshaft", "rod_spring", "screw", "coupling", "writer_shaft", "g2_pin", "oneway",
@@ -1524,16 +1608,16 @@ def build_all(V):
 
 # ---------------------------------------------------------------------- check
 GUIDES = [  # (moving, guide, max gap, what)
-    ("ring", "plate", 0.12, "反映リング：隔壁の軸・受けのつめ"),
-    ("lockpin_{j}", "case_{j}", 0.25, "ロックピン：ケースの案内"),
-    ("lockpin_{j}", "ring", 0.07, "ロックピンの足：リングの溝"),
-    ("button_{j}", "case_{j}", 0.12, "ボタン：ケースの穴"),
-    ("slider_{j}", "case_{j}", 0.15, "予約スライダ：ケースの壁"),
-    ("slider_{j}", "button_{j}", 0.12, "予約スライダのピン：ボタンの溝カム"),
-    ("fork_{j}", "case_{j}", 0.15, "フォーク：ケースの壁"),
-    ("shifter_{j}", "sleeve_{j}", 0.12, "シフタ：スリーブの溝"),
+    ("ring", "plate", 0.32, "反映リング：隔壁の軸・受けのつめ"),
+    ("lockpin_{j}", "case_{j}", 0.32, "ロックピン：ケースの案内"),
+    ("lockpin_{j}", "ring", 0.32, "ロックピンの足：リングの溝"),
+    ("button_{j}", "case_{j}", 0.32, "ボタン：ケースの穴"),
+    ("slider_{j}", "case_{j}", 0.32, "予約スライダ：ケースの壁"),
+    ("slider_{j}", "button_{j}", 0.22, "予約スライダのピン：ボタンの溝カム"),
+    ("fork_{j}", "case_{j}", 0.32, "フォーク：ケースの壁"),
+    ("shifter_{j}", "sleeve_{j}", 0.32, "シフタ：スリーブの溝"),
     ("sleeve_{j}", "output_{j}", 0.12, "スリーブ：出力軸（円弧三角形）"),
-    ("output_{j}", "case_{j}", 0.12, "出力軸：ケースの爪の円板の穴"),
+    ("output_{j}", "case_{j}", 0.17, "出力軸：ケースの爪の円板の穴"),
     ("input_{j}", "ringgear", 0.15, "入力歯車：リングギア"),
     ("pinion", "ringgear", 0.15, "動力のピニオン：リングギア"),
     ("tr_lay", "tr_center", 0.15, "受け渡しの歯車：中間軸の歯車と中心の歯車"),
@@ -1543,15 +1627,26 @@ GUIDES = [  # (moving, guide, max gap, what)
     ("g1", "g2", 0.15, "G1・G2 の噛み合い"),
     ("coupling", "wshaft", 0.06, "カップリング：中心軸"),
     ("coupling", "wmotor", 0.06, "カップリング：モーターの軸"),
-    ("cup", "wshaft", 0.12, "ターレット（十字車の穴）：中心軸"),
+    ("cup", "wshaft", 0.17, "ターレット（十字車の穴）：中心軸"),
     ("oneway_a", "g1", 0.06, "ワンウェイA：G1 の穴"),
     ("oneway_c", "g2", 0.06, "ワンウェイC：G2 の穴"),
     ("oneway_c", "gpin", 0.06, "ワンウェイC：G2 のピン"),
     ("oneway_b", "cam", 0.06, "ワンウェイB：カムの穴"),
-    ("layshaft", "wplate", 0.06, "中間軸：書き込みモーターの隔壁の穴"),
-    ("tr_lay", "gplate", 0.12, "中間軸の歯車のハブ：ギアヘッドの隔壁の穴"),
-    ("rod", "cup", 0.15, "押し棒：ターレットのカップ（静止時は先の丸みの所で 0.14）"),
-    ("rod", "cam", 0.02, "押し棒：カム"),
+    ("layshaft", "wplate", 0.17, "中間軸：書き込みモーターの隔壁の穴"),
+    ("tr_lay", "gplate", 0.17, "中間軸の歯車のハブ：ギアヘッドの隔壁の穴"),
+    ("rod", "cup", 0.32, "押し棒：ターレットのカップ"),
+    ("rod", "cam", 0.22, "押し棒：カム"),
+    ("shifter_{j}", "fork_{j}", 0.12, "シフタの軸：フォークの窓（一緒に動く）"),
+    ("icollar_{j}", "ringgear", 0.32, "入力歯車のカラー：リングギア"),
+    ("icollar_{j}", "input_{j}", 0.17, "入力歯車のカラー：入力歯車の軸"),
+    ("icollar_{j}", "case_{j}", 0.22, "入力歯車のカラー：ケース"),
+    ("laycollar", "tr_lay", 0.32, "中間軸のカラー：中間軸の歯車"),
+    ("laycollar", "tr_center", 0.32, "中間軸のカラー：中心の歯車"),
+    ("laycollar", "wplate", 0.22, "中間軸のカラー：書き込みモーターの隔壁"),
+    ("pincollar", "pinion", 0.17, "ピニオンのカラー：ピニオンの軸"),
+    ("pincollar", "case_2", 0.22, "ピニオンのカラー：隣のケース（180°）"),
+    ("pincollar", "case_3", 0.22, "ピニオンのカラー：隣のケース（270°）"),
+    ("g1", "cup", 0.32, "G1 のハブ：十字車の下の面"),
     ("rspring", "rod", 0.25, "戻しの引きばね：押し棒の柱"),
     ("rspring", "cup", 0.25, "戻しの引きばね：カップの柱"),
     ("cspring_{j}", "slider_{j}", 0.06, "C形の板ばねの根元：スライダのあご"),
@@ -1652,9 +1747,11 @@ def check_frame(args):
     tend = tendon_check(S, f["out"])
     if abs((f.get("drv", math.pi) % (2 * math.pi)) - math.pi) < 1e-6:     # the driver at rest: its lock crescent holds the star
         gaps.append(["g2", "cup", round(S["g2"].distance(S["cup"]), 4), 0.35, "ゼネバのロック：止まっている間の三日月と十字車（すきま 0.3）"])
-    if f["th"] > 0.3:     # the nose stays on the tooth while it turns the ring (the first 0.3°: the tooth corner, R0.8 for printing)
+    # the nose stays on the tooth while it turns the ring, from where the pins start to drop (before that the tooth's inner
+    # corner, cut back to clear the rod at rest, lets the nose run up to 0.24 ahead: the ring only starts a little later)
+    if f["th"] >= V.cm["drop_deg"][0]:
         d = S["rod"].distance(S["ring"])
-        gaps.append(["rod", "ring", round(d, 4), 0.06, "押し棒の先：リングの歯（回している間）"])
+        gaps.append(["rod", "ring", round(d, 4), 0.06, "押し棒の先：リングの歯（ロックピンが下がり始める 3° から）"])
     return i, hits, gaps, tend
 
 
@@ -1773,6 +1870,20 @@ def run_check(FP, frames, every=3, keep=(), procs=None):
     pairs = [(names[x], names[y]) for x in range(len(names)) for y in range(x + 1, len(names))]
     gpairs = _guide_pairs(V)
     seen, gseen, args, dups, gdups = {}, {}, [], {}, {}
+    # results kept from run to run (cad/out/v2/check_cache.jsonl), by the two parts' shapes and poses: after a change
+    # only the pairs with a changed part are computed again, and a stopped run goes on where it was
+    part_of = {n: p for n, p, *_ in instance_list(V)}
+    sha = {p: hashlib.sha1((OUT / f"{p}.brep").read_bytes()).hexdigest()[:12] for p in set(part_of.values())}
+    lims = {(mv.format(j=j), gd.format(j=j)): (lim, what) for mv, gd, lim, what in GUIDES for j in range(V.n)}
+    cfile, cache, hit0, gap0, ck = OUT / "check_cache.jsonl", {}, {}, {}, {}
+    if cfile.exists():
+        for ln in cfile.read_text().splitlines():
+            try:
+                k, v = json.loads(ln)
+                cache[k] = v
+            except ValueError:                                         # a line cut short when a run was stopped
+                pass
+    ckey = lambda t, a, b, ka, kb, first=0: hashlib.sha1(repr((t, a, b, sha[part_of[a]], sha[part_of[b]], ka, kb, first)).encode()).hexdigest()[:20]
     n_all = n_new = 0
     for i in idx:
         dfl = deflections(V, frames[i])
@@ -1785,6 +1896,12 @@ def run_check(FP, frames, every=3, keep=(), procs=None):
                 dups.setdefault(i, {})[(a, b)] = seen[k]
             else:
                 seen[k] = i
+                c = ckey("v", a, b, key[a], key[b], int(i == 0))
+                if c in cache:
+                    if cache[c] is not None:
+                        hit0.setdefault(i, []).append([a, b, cache[c]])
+                    continue
+                ck[(i, "v", a, b)] = c
                 todo.add((a, b))
                 n_new += 1
         for a, b in gpairs:
@@ -1793,6 +1910,11 @@ def run_check(FP, frames, every=3, keep=(), procs=None):
                 gdups.setdefault(i, {})[(a, b)] = gseen[k]
             else:
                 gseen[k] = i
+                c = ckey("g", a, b, key[a], key[b])
+                if c in cache:
+                    gap0.setdefault(i, []).append([a, b, cache[c], *lims[(a, b)]])
+                    continue
+                ck[(i, "g", a, b)] = c
                 gtodo.add((a, b))
         args.append((i, FP[i], {"th": frames[i]["th"], "out": frames[i]["out"], "drv": frames[i]["drv"], "defl": dfl,
                                 "pairs": todo, "gpairs": gtodo}))
@@ -1800,7 +1922,19 @@ def run_check(FP, frames, every=3, keep=(), procs=None):
     args.sort(key=lambda t: -len(t[2]["pairs"]))                      # the big frames first
     ctx = mp.get_context("spawn")
     with ctx.Pool(procs or max(1, min(16, mp.cpu_count() - 2)), initializer=_init_worker) as pool:
-        res = pool.map(check_frame, args, chunksize=1)
+        res = []
+        with cfile.open("a") as fo:
+            for i, hs, gs, t in pool.imap_unordered(check_frame, args, chunksize=1):
+                vol = {(h[0], h[1]): h[2] for h in hs}
+                gd = {(g[0], g[1]): g[2] for g in gs if g[4] == lims.get((g[0], g[1]), (0, None))[1]}
+                for kind, got in (("v", vol), ("g", gd)):
+                    for a, b in next(q[2]["pairs" if kind == "v" else "gpairs"] for q in args if q[0] == i):
+                        if kind == "v" or (a, b) in got:
+                            fo.write(json.dumps([ck[(i, kind, a, b)], got.get((a, b))]) + "\n")
+                fo.flush()
+                res.append((i, hs + hit0.get(i, []), gs + gap0.get(i, []), t))
+                if len(res) % 20 == 0:
+                    print(f"  {len(res)} / {len(args)} frames", flush=True)
     hitmap = {(i, a, b): h for i, hs, _g, _t in res for h in hs for a, b in [tuple(h[:2])]}
     whats = {w for *_r, w in GUIDES}
     gidx = {}
@@ -1835,26 +1969,26 @@ def b64f(a):
 NOTES = {
     "ring": "反映リング（共通）。下面にロックピンの足の溝4本、反映の位置ごとに押し棒の先が押す歯（面は押し棒の先の通り道から削り出す）。歯とリングへの壁は1つのなめらかな塊（押し棒の上で歯の輪郭を 45° で絞って、角を丸めた −16〜+16° の扇形の壁へ。根元は内側を −28〜+19° まで広げ、リングとの角に 45° のリブ）。上面は隔壁の下面の近くまで厚い（詰まって傾くとき、隔壁の面とつめで受ける）。戻しの板ばねが押すピン（一体。リングを下にして印刷すると、ピンが先に台に着くので、リングの下にサポートが要る）。縁に、隔壁のつめを通す切り欠き ×4",
     "plate": "面2の隔壁（固定）：リングの軸、リングを受けるつめ（リングの縁の切り欠きを合わせて入れ、44° 回してかける）、腕（幅 7.4、根元は棚の幅 14.4）と外周の輪（r 36.75〜38.35：mid の筒の上の段にはまって中心が決まり、M2 × 6 ×4 で止める。穴 φ2.5）、ケースの耳の台 ×8（耳のボスがはまる穴 φ5.9：ケースの位置を決める）、リングのピンの円弧の穴（θ = 0 の止め。入れるときの 44° まで長い）、戻しの板ばねの根元のあご",
-    "lock_pin": "ロックピン ×4。本体 3×3、足 φ3（一体）、先は 1.6×3.2 の板",
+    "lock_pin": "ロックピン ×4。本体 3×3、足 φ3（一体）、先は 1.6×2.8 の板",
     "case": "モジュールのケース ×4：肉厚 1.5、ケースの爪 10枚（一体）、ボタンの穴、ロックピンの案内（一体）。耳 ×2（z 15.6〜17.6、根元 R1.0）。耳の下のボス φ5.6 が隔壁（面2）の台の穴 φ5.9 にはまってケースの位置を決め（入力歯車とリングギアのかみ合い）、棚の上に直に乗る。ドラムの受けの柱と一緒に M2 × 25 で締める（穴 φ2.5）",
-    "input": "入力歯車 ×4 と 動力のピニオン ×1（同じ部品）：12歯 m1.0・転位 +0.4・歯幅 9、軸、入力の爪 10枚が一体。下に中間軸 φ5 の穴（深さ 5.5。ピニオンで使い、入力歯車では支えの軸に使える）",
+    "input": "入力歯車 ×4 と 動力のピニオン ×1（同じ部品）：12歯 m1.0・転位 +0.4・歯幅 9、軸、入力の爪 10枚が一体。下に中間軸 φ5 の穴（ピニオンで使う）。軸の下の軸受はカラー（input_collar）",
     "ring_gear": "動力のリングギア：内歯 64、m1.0・転位 +0.4・歯幅 9（歯はピッチ円で 1.15：例外として認めた。根元へ太くなり約 2.2）",
     "output": "出力軸とドラム（一体）：スリーブが乗る所は円弧三角形の断面（キーなし）。N2 = 1。腱の止めの穴 2本（φ0.9：巻き終わりから内向きに入り、上のつばの上面へ。上面で腱の端を結び目にして止める）",
     "sleeve": "スリーブ ×4：円弧三角形の穴、両端に爪 10枚、シフタの溝",
     "shifter": "シフタ ×4：スリーブの溝に入る半円と、フォークの窓を通る軸",
     "fork": "シフトフォーク ×4：ケースの壁に沿うレール（-y 側、シフタの窓）、ロックの台（溝2つ）、C形の板ばねの先をはさむ柱（上下の山）",
-    "slider": "予約スライダ ×4：ケースの壁に沿う厚い板（2.2〜3.7）と丸いピン（一体）。ピンがボタンの溝カムに入り、上のあごで C形の板ばねの根元をはさむ",
+    "slider": "予約スライダ ×4：ケースの壁に沿う厚い板（2.5〜3.3）と丸いピン（一体）。ピンがボタンの溝カムに入り、上のあごで C形の板ばねの根元をはさむ",
     "c_spring": "予約の板ばね ×4（鋼 SUS301-CSP 0.25、C形：半径 6.6、幅 3.5、270°）。根元はスライダ、先はフォーク。スライダが 5 mm 動いてもフォークが止められている間はたわんで待つ",
     "ring_leaf": "反映リングの戻しの板ばね ×1（鋼 SUS301-CSP 0.2×3×18、縦に立てる）。隔壁の上で、リングのピンを押し戻す",
     "pulley": "腱のガイド滑車 ×8（玉軸受 681：1×3×1 をそのまま。軸はピアノ線 φ1。案1より 0.9 mm 外）",
     "button": "ラッチのボタン ×4：角を R1.2 で丸めた棒、溝カムの耳（一体。台まで埋めて、印刷で張り出しなし。根元は z 5.0 まで高い板）。ハートカムは仕様（未作図）",
     "bracket": "ドラムの軸の受け ×4：板（厚さ 3.3、z 31.0〜34.3）が滑車 2個のほお板の上と柱 2本まで1枚でつながり、腱は板の穴を通る。腱の側だけ開いた筒（厚さ 1.5）でケースの上に乗り、柱（φ5.5）とは縦の壁 4.0 でつながる。M2 × 25 が 受け・柱・ケースの耳 を通り、棚の溝のナットで締める。滑車の軸は鋼のピン φ1（穴のまわりは 1.5 mm）",
-    "cup": "ターレット（1部品）：カップ・筒・ゼネバの十字車（8溝、中心距離 24、z -34.3〜-30.3、中心軸 φ3 に穴 φ3.2 で乗る）。押し棒の切り欠きは z -5.1 まで（底の角 R0.8）。まわりの帯（z -2.2 より下は r 14.4、上は r 13）が、押し棒の下で切り欠きの外側をつなぐ。反対側に戻しの引きばねをかける舌（カムの上・ロックピンの下、縦の穴 φ1.2）：カップの縁の全厚 1.5 に ±64° の幅で立つ壁の端から端へ渡るブリッジ。壁側の下面は 45° のリブ。両端 R1.0。十字車の角は R0.76 で丸めて 1.5 以上",
+    "cup": "ターレット（1部品）：カップ・筒・ゼネバの十字車（8溝、中心距離 24、z -34.3〜-30.3、中心軸 φ3 に穴 φ3.3 で乗る）。押し棒の切り欠きは z -5.1 まで（底の角 R0.8）。まわりの帯（z -2.2 より下は r 14.4、上は r 13）が、押し棒の下で切り欠きの外側をつなぐ。反対側に戻しの引きばねをかける舌（カムの上・ロックピンの下、縦の穴 φ1.2）：カップの縁の全厚 1.5 に ±64° の幅で立つ壁の端から端へ渡るブリッジ。壁側の下面は 45° のリブ。両端 R1.0。十字車の角は R0.76 で丸めて 1.5 以上",
     "cam": "カム（ワンウェイB 内蔵、基礎円 5.0）。ワンウェイB は幅 6 でカムより 1 長く、下へ 1 出る",
-    "rod": "押し棒（1部品）：断面 6×3.8、先は半径 3 の半円、まわりの角は R1.2。内側の端はカムを上下のあご（厚さ 1.6、すきま 0.1）ではさみ（上下の止め）、引きばねをかける水平の舌（縦の穴 φ1.2）がある。横向きに印刷",
+    "rod": "押し棒（1部品）：断面 6×3.8、先は半径 3 の半円、まわりの角は R1.2。内側の端はカムを上下のあご（厚さ 1.6、すきま 0.2）ではさみ（上下の止め）、引きばねをかける水平の舌（縦の穴 φ1.2）がある。横向きに印刷",
     "rod_spring": "押し棒の戻しの引張りコイルばね（購入品）：SUS304 線径 0.2・外径 3.0、自由長 7.5（フックの内側）、0.06 N/mm、初張力 0.05 N。カムの上で中心をまたぎ、押し棒の舌とカップの舌をつなぐ（z 3.0〜6.0、ロックピンの下）。力 0.18 N（静止）〜0.45 N（突き出し 4.5）",
-    "transfer_center": "受け渡しの歯車（中心）：34歯 m1.0・歯幅 7。ギアヘッドの出力軸 φ6 に D 形の穴（両側、すきま 0.05）で付ける。ハブは下へ -100.8 まで（ギアヘッドの隔壁の穴の中）、かかる長さ 9.5・面圧 14.0 MPa",
-    "transfer_lay": "受け渡しの歯車（中間軸）：18歯 m1.0・歯幅 7。中間軸の M5 ボルトの頭（二面幅 8）がハブの六角の穴に入って歯車を回す（面圧 6.8 MPa）。ハブはギアヘッドの隔壁の穴の中で回る（中間軸の下の軸受、すきま 0.1）。34/18 で 1.89 倍に増速",
+    "transfer_center": "受け渡しの歯車（中心）：34歯 m1.0・歯幅 7。ギアヘッドの出力軸 φ6 に D 形の穴（両側、すきま 0.05）で付ける。ハブは下へ -100.7 まで（ギアヘッドの隔壁の穴の中）、かかる長さ 9.4・面圧 14.1 MPa",
+    "transfer_lay": "受け渡しの歯車（中間軸）：18歯 m1.0・歯幅 7。中間軸の M5 ボルトの頭（二面幅 8）がハブの六角の穴に入って歯車を回す（面圧 6.8 MPa）。ハブはギアヘッドの隔壁の穴の中で回る（中間軸の下の軸受、すきま 0.15）。34/18 で 1.89 倍に増速",
     "layshaft": "中間軸 = 市販の六角ボルト M5 × 75（半ねじ、ねじ部 16）：頭を下にして受け渡しの歯車の六角の穴へ、上の端（ねじ部）はピニオンの中で両側 D に削る（片側 1.0）。225°・r 26。軸受は書き込みモーターの隔壁の穴（ねじのない軸部）",
     "power_motor": "動力モーター（購入品）：マブチ RS-540SH（φ35.8 × 50、軸 φ3.17）。形はデータシートの外形を簡単にしたもの",
     "gearhead": "遊星ギアヘッド（購入品）：540 用 φ36 × 30、約 1:100。出力の面をギアヘッドの隔壁に M3 ×4 で止める。出力軸 φ6 × 12、M3 の穴（PCD 28）、出力の面の段 φ12 × 2 は型番が決まるまでの仮の値",
@@ -1864,10 +1998,13 @@ NOTES = {
     "screw": "なべ小ねじ M1.6 × 3（購入品）×2：書き込みモーターを隔壁に止める。ギアボックスの面のねじ穴に 1.2 入る（Pololu の上限 1.3）",
     "coupling": "固定カップリング φ3–φ3（購入品）：外径 7、長さ 10、止めねじ M2 ×2。モーターの軸（D形）5.8、中心軸 4.0 が入る",
     "writer_shaft": "書き込み係の中心軸（焼入れ軸 φ3 × 50.3）：カップリングから G1（ワンウェイA）・十字車の穴を通り、カム（ワンウェイB）まで。上の端はカムの上面",
-    "g1": "G1（36歯、m1.0）：ハブにワンウェイA（下から）。正転で中心軸に回され、逆転では空回り",
+    "g1": "G1（36歯、m1.0）：ハブにワンウェイA（下から）。ハブの上の端は十字車の下 0.3 まで伸び、ターレットを下から支える。正転で中心軸に回され、逆転では空回り",
     "g2": "G2（12歯、入力歯車と同じ大きさ。転位なし）＋ゼネバの駆動車（腕、ロックの三日月 r 5.5、ピン φ3）：1部品。鋼のピンにワンウェイC で乗る（逆に回らない＝逆転止め）。G1:G2 = 3：モーター 1/3 回転で1駅",
     "g2_pin": "G2 の軸（鋼の平行ピン φ3 × 16、購入品）：根元を片側 0.3 平らに削る（Dカット、長さ 10.4）。柱の D 形の穴にすきまばめ＝回らない。下は穴の底、上は G2 の腕がふさいで抜けない（圧入しない）",
     "oneway": "ワンウェイクラッチ INA HF0306（3 × 6.5 × 6、購入品）×3：A は G1、B はカム、C は G2",
+    "input_collar": "入力歯車のカラー ×4：ケースの下の端とリングギアの間（2.0）をうめる C 形。入力歯車の軸へ横からはめて、一緒にケースへ入れる。リングギアと入力歯車が軸方向に動くのを止め、上の筒が入力歯車の軸の下の軸受になる。外筒に当たる張り出し ×2 で回らない（切り口は外向き）",
+    "lay_collar": "中間軸のカラー ×1：受け渡しの歯車と書き込みモーターの隔壁の間（34）をうめるつば付きの筒。つばが中心の歯車の歯の上にもかかり、2つの歯車と中間軸のボルトが上へ抜けない。つばを下にして印刷",
+    "pinion_collar": "ピニオンのカラー ×1：ピニオンの軸へ横からはめる C 形。左右の腕が両隣のケースの下の端の下に入り、ピニオンが中間軸から上へ抜けるのを止める。軸の上の軸受にもなる",
     "housing_mid": "外筒（中）：r 37〜40、z -54〜14.1（両端の外側の縁 r 38.5〜40 は隔壁の厚さだけ伸びる：位置決めの段）。上の端の棚 ×4（45° おき、穴は周の向きに 1.5 長い長穴、ナットは溝の中でずれる）と下の端の台 ×4 に M2 のナットを横から入れる溝。内側にリングギアを下から受ける段（r 34.5〜37、z -30.2、下は 45° の斜面）。台の根元 R1.0、台の下は 45° の斜面（印刷でサポートなし）",
     "housing_writer": "外筒（書き込みモーター）：r 37〜40、z -99〜-57（両端に位置決めの段）。上の端はねじの頭の台、下の端の台に M2 のナットの溝",
     "housing_motor": "外筒（動力モーター）：r 37〜40、z -187〜-103（上の端に位置決めの段）。上の端にねじの頭の台。下の端（肘の側）は開いている",
@@ -1926,8 +2063,9 @@ def main():
     a = ap.parse_args()
     t0 = time.time()
     V = V2()
-    W = build_all(V)
-    save_breps(W)
+    W = load_or_build(V)                                              # cad.prebuild makes them in parallel
+    if not _brep_cache_ok():
+        save_breps(W)
     print(f"built {len(W)} parts {time.time() - t0:6.1f} s", flush=True)
     for d in (OUT, WEB, RES):
         d.mkdir(parents=True, exist_ok=True)

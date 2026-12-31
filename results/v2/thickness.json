@@ -9,7 +9,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 4283.78,
+   "volume_mm3": 4433.95,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -18,7 +18,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.08,
-   "volume_mm3": 3279.82,
+   "volume_mm3": 3277.4,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -27,7 +27,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 86.07,
+   "volume_mm3": 84.75,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -36,7 +36,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.08,
-   "volume_mm3": 4410.65,
+   "volume_mm3": 4391.61,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -45,7 +45,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 1409.38,
+   "volume_mm3": 1362.92,
    "ok": true,
    "thin": [],
    "teeth_excluded": true
@@ -54,7 +54,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.08,
-   "volume_mm3": 1859.27,
+   "volume_mm3": 1873.41,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -63,7 +63,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 635.38,
+   "volume_mm3": 568.54,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -72,7 +72,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 52.17,
+   "volume_mm3": 50.52,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -81,7 +81,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 614.89,
+   "volume_mm3": 588.59,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -90,7 +90,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 476.1,
+   "volume_mm3": 421.24,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -99,7 +99,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 242.56,
+   "volume_mm3": 244.57,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -108,7 +108,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 2983.19,
+   "volume_mm3": 2980.98,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -117,7 +117,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.08,
-   "volume_mm3": 9367.23,
+   "volume_mm3": 9359.92,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -135,7 +135,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 230.88,
+   "volume_mm3": 232.02,
    "ok": true,
    "thin": [],
    "teeth_excluded": false
@@ -144,7 +144,7 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 6429.76,
+   "volume_mm3": 6420.66,
    "ok": true,
    "thin": [],
    "teeth_excluded": true
@@ -153,16 +153,43 @@
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.05,
-   "volume_mm3": 1714.21,
+   "volume_mm3": 1707.89,
    "ok": true,
    "thin": [],
    "teeth_excluded": true
+  },
+  "input_collar": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 735.29,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "pinion_collar": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 355.14,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
+  },
+  "lay_collar": {
+   "kind": "printed",
+   "t_min": 1.5,
+   "voxel_mm": 0.05,
+   "volume_mm3": 1791.6,
+   "ok": true,
+   "thin": [],
+   "teeth_excluded": false
   },
   "g1": {
    "kind": "printed",
    "t_min": 1.5,
    "voxel_mm": 0.08,
-   "volume_mm3": 4968.09,
+   "volume_mm3": 5058.85,
    "ok": true,
    "thin": [],
    "teeth_excluded": true

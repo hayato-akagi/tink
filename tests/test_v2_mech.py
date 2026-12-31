@@ -75,3 +75,37 @@ def test_ring_goes_in_past_the_hooks():
     assert hk["notch_half_deg"] >= lip + 0.5 and hk["notch_r"] < hk["lip_r"]
     notch = -hk["insert_deg"] + V.theta(V.d_max())                        # its centre, from the hook, at the most turned
     assert notch + hk["notch_half_deg"] + hk["wider_deg"] < -lip - 5
+
+
+def test_sliding_gaps():
+    """Printed faces that slide on each other stand about 0.3 apart; the play they add leaves the lock pins clear."""
+    V = V2()
+    c, cm, mo = V.c, V.cm, V.mo
+    rg, pl, hk, lp = cm["ring"], c["plate"], cm["hooks"], c["lock_pin"]
+    near = lambda a: 0.299 <= a <= 0.45
+    assert near(rg["r"][0] - pl["spigot"]["r"][1]) and near(pl["z"][0] - rg["top"]["z"]) and near(rg["z"][0] - hk["lip_z"][1])
+    assert near(V.Rm - mo["case"]["r"][1] - rg["r"][1])                                            # ring : case
+    assert near(rg["z"][0] - lp["z"][1]) and near(lp["z"][0] - mo["nose"]["floor_z"][1]) and near(mo["nose"]["y_wall"][0] - lp["size"] / 2)
+    assert near(mo["case"]["r"][0] - mo["fork_rail"]["r"][1]) and near(mo["fork_rail"]["r"][0] - mo["sleeve"]["r"])
+    assert near(mo["sleeve"]["groove"]["half"] - mo["shifter"]["half"]) and near(mo["case"]["r"][0] - mo["slider"]["y"][1])
+    # the ring's and the fork's radial play and the peg's in its groove, together, against the pins' spare drop
+    play = [rg["r"][0] - pl["spigot"]["r"][1], (cm["groove"]["width"] - lp["peg"]["d"]) / 2]
+    assert V.drop_max - mo["fork_notch"]["depth"] > sum(play) + 0.2
+
+
+def test_sleeve_follows_the_fork():
+    """The fork's window and the sleeve's groove leave the dogs well engaged: travel minus the play, past the gap between the dogs."""
+    mo = V2().mo
+    lost = (mo["fork_rail"]["window_half"] - mo["shifter"]["half"]) + (mo["sleeve"]["groove"]["half"] - mo["shifter"]["half"])
+    gap = mo["s_travel"] - mo["dogs"]["height"]
+    assert mo["s_travel"] - lost - gap >= 0.6 * mo["dogs"]["height"]
+
+
+def test_collars_fill_the_shafts():
+    c = V2().c
+    ic, idc, f = c["collars"]["input"], c["module"]["input_disc"], c["gears"]["small_face"]
+    assert 0.2 <= ic["flange"]["z"][0] - f[1] <= 0.4 and 0.15 <= c["module"]["case"]["z"][0] - ic["flange"]["z"][1] <= 0.4
+    assert 0.2 <= idc["z"][0] - ic["plug"]["z_top"] <= 0.4
+    la, wd = c["collars"]["lay"], c["writer_drive"]
+    assert 0.2 <= la["z"][0] - c["power"]["transfer"]["z"][1] <= 0.4 and 0.15 <= wd["plate"]["z"][0] - la["z"][1] <= 0.4
+    assert 0.2 <= wd["geneva"]["z"][0] - wd["g1"]["hub"]["z"][1] <= 0.4

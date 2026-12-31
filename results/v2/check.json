@@ -6,16 +6,16 @@
   "bottom": 17.0,
   "knock_ok": true,
   "ring_deg": [
-   8.999999910000001,
-   9.9999999,
-   10.99999989
+   10.666666560000001,
+   11.66666655,
+   12.66666654
   ],
   "drop_deg": [
-   4.0,
+   3.0,
    8.0
   ],
   "commit_ok": true,
-  "clear_at_min": 0.30000000000000004,
+  "clear_at_min": 0.7,
   "ratio": 2.3809523809523814,
   "s_travel": 3.5,
   "s_slider": 5.0,
@@ -35,14 +35,14 @@
   "return_leaf": {
    "k": 0.19855967078189304,
    "F": [
-    0.19963102508733102,
-    0.5756544536644987
+    0.16954889624181038,
+    0.6036944340044903
    ],
    "torque": [
-    1.8964947383296447,
-    5.468717309812738
+    1.6107145142971986,
+    5.7350971230426575
    ],
-   "stress_max": 518.0890082980487,
+   "stress_max": 543.3249906040412,
    "L": 18.0,
    "b": 3.0,
    "t": 0.2
@@ -69,103 +69,70 @@
  "check": {
   "frames_checked": 272,
   "frames_total": 731,
-  "frames_with_overlap": 3,
-  "overlaps": [
-   {
-    "frame": 192,
-    "t": 6.4,
-    "pairs": [
-     [
-      "cam",
-      "rod",
-      0.001
-     ]
-    ]
-   },
-   {
-    "frame": 393,
-    "t": 13.1,
-    "pairs": [
-     [
-      "cam",
-      "rod",
-      0.001
-     ]
-    ]
-   },
-   {
-    "frame": 591,
-    "t": 19.7,
-    "pairs": [
-     [
-      "cam",
-      "rod",
-      0.001
-     ]
-    ]
-   }
-  ],
-  "overlap_pairs": {
-   "cam / rod": {
-    "max_mm3": 0.001,
-    "frames": 3,
-    "first": 192
-   }
-  },
+  "frames_with_overlap": 0,
+  "overlaps": [],
+  "overlap_pairs": {},
   "guides": [
    {
-    "what": "反映リング：隔壁の軸・受けのつめ",
-    "max_gap": 0.0555,
-    "limit": 0.12,
+    "what": "ゼネバのロック：止まっている間の三日月と十字車（すきま 0.3）",
+    "max_gap": 0.2921,
+    "limit": 0.35,
     "ok": true,
-    "frame": 0
+    "frame": 390
+   },
+   {
+    "what": "反映リング：隔壁の軸・受けのつめ",
+    "max_gap": 0.2379,
+    "limit": 0.32,
+    "ok": true,
+    "frame": 147
    },
    {
     "what": "ロックピン：ケースの案内",
-    "max_gap": 0.1,
-    "limit": 0.25,
+    "max_gap": 0.3,
+    "limit": 0.32,
     "ok": true,
     "frame": 0
    },
    {
     "what": "ロックピンの足：リングの溝",
-    "max_gap": 0.05,
-    "limit": 0.07,
+    "max_gap": 0.15,
+    "limit": 0.32,
     "ok": true,
     "frame": 0
    },
    {
     "what": "ボタン：ケースの穴",
-    "max_gap": 0.1,
-    "limit": 0.12,
+    "max_gap": 0.1633,
+    "limit": 0.32,
     "ok": true,
-    "frame": 39
+    "frame": 42
    },
    {
     "what": "予約スライダ：ケースの壁",
-    "max_gap": 0.1,
-    "limit": 0.15,
+    "max_gap": 0.3,
+    "limit": 0.32,
     "ok": true,
     "frame": 0
    },
    {
     "what": "予約スライダのピン：ボタンの溝カム",
-    "max_gap": 0.1,
-    "limit": 0.12,
+    "max_gap": 0.2,
+    "limit": 0.22,
     "ok": true,
     "frame": 39
    },
    {
     "what": "フォーク：ケースの壁",
-    "max_gap": 0.0997,
-    "limit": 0.15,
+    "max_gap": 0.2548,
+    "limit": 0.32,
     "ok": true,
-    "frame": 162
+    "frame": 164
    },
    {
     "what": "シフタ：スリーブの溝",
-    "max_gap": 0.0968,
-    "limit": 0.12,
+    "max_gap": 0.2469,
+    "limit": 0.32,
     "ok": true,
     "frame": 0
    },
@@ -178,8 +145,8 @@
    },
    {
     "what": "出力軸：ケースの爪の円板の穴",
-    "max_gap": 0.1,
-    "limit": 0.12,
+    "max_gap": 0.15,
+    "limit": 0.17,
     "ok": true,
     "frame": 0
    },
@@ -248,8 +215,8 @@
    },
    {
     "what": "ターレット（十字車の穴）：中心軸",
-    "max_gap": 0.098,
-    "limit": 0.12,
+    "max_gap": 0.148,
+    "limit": 0.17,
     "ok": true,
     "frame": 0
    },
@@ -283,29 +250,106 @@
    },
    {
     "what": "中間軸：書き込みモーターの隔壁の穴",
-    "max_gap": 0.05,
-    "limit": 0.06,
+    "max_gap": 0.15,
+    "limit": 0.17,
     "ok": true,
     "frame": 0
    },
    {
     "what": "中間軸の歯車のハブ：ギアヘッドの隔壁の穴",
-    "max_gap": 0.1,
-    "limit": 0.12,
+    "max_gap": 0.15,
+    "limit": 0.17,
     "ok": true,
     "frame": 0
    },
    {
-    "what": "押し棒：ターレットのカップ（静止時は先の丸みの所で 0.14）",
-    "max_gap": 0.1412,
-    "limit": 0.15,
+    "what": "押し棒：ターレットのカップ",
+    "max_gap": 0.1623,
+    "limit": 0.32,
     "ok": true,
     "frame": 0
    },
    {
     "what": "押し棒：カム",
     "max_gap": 0.0,
-    "limit": 0.02,
+    "limit": 0.22,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "シフタの軸：フォークの窓（一緒に動く）",
+    "max_gap": 0.0767,
+    "limit": 0.12,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "入力歯車のカラー：リングギア",
+    "max_gap": 0.3,
+    "limit": 0.32,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "入力歯車のカラー：入力歯車の軸",
+    "max_gap": 0.146,
+    "limit": 0.17,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "入力歯車のカラー：ケース",
+    "max_gap": 0.15,
+    "limit": 0.22,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "中間軸のカラー：中間軸の歯車",
+    "max_gap": 0.3,
+    "limit": 0.32,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "中間軸のカラー：中心の歯車",
+    "max_gap": 0.3,
+    "limit": 0.32,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "中間軸のカラー：書き込みモーターの隔壁",
+    "max_gap": 0.2,
+    "limit": 0.22,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ピニオンのカラー：ピニオンの軸",
+    "max_gap": 0.146,
+    "limit": 0.17,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ピニオンのカラー：隣のケース（180°）",
+    "max_gap": 0.2,
+    "limit": 0.22,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "ピニオンのカラー：隣のケース（270°）",
+    "max_gap": 0.2,
+    "limit": 0.22,
+    "ok": true,
+    "frame": 0
+   },
+   {
+    "what": "G1 のハブ：十字車の下の面",
+    "max_gap": 0.3,
+    "limit": 0.32,
     "ok": true,
     "frame": 0
    },
@@ -346,27 +390,20 @@
    },
    {
     "what": "戻しの板ばねの根元：隔壁のあご",
-    "max_gap": 0.0386,
+    "max_gap": 0.0388,
     "limit": 0.06,
     "ok": true,
     "frame": 0
    },
    {
-    "what": "ゼネバのロック：止まっている間の三日月と十字車（すきま 0.3）",
-    "max_gap": 0.2921,
-    "limit": 0.35,
-    "ok": true,
-    "frame": 390
-   },
-   {
-    "what": "押し棒の先：リングの歯（回している間）",
-    "max_gap": 0.05,
+    "what": "押し棒の先：リングの歯（ロックピンが下がり始める 3° から）",
+    "max_gap": 0.0328,
     "limit": 0.06,
     "ok": true,
-    "frame": 141
+    "frame": 186
    }
   ],
-  "ok": false,
+  "ok": true,
   "tendons": {
    "frames": [
     {

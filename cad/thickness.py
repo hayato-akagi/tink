@@ -14,6 +14,8 @@ Steel pins (bought, not printed) are checked against their own minimum diameter.
 from __future__ import annotations
 
 import json
+import multiprocessing as mp
+import types
 import pathlib
 
 import numpy as np
@@ -141,6 +143,7 @@ V2_PARTS = {
     "shifter": ("printed", None), "fork": ("printed", None), "slider": ("printed", None), "button": ("printed", None),
     "bracket": ("printed", None), "cup": ("printed", None), "cam": ("printed", None), "rod": ("printed", None),
     "transfer_center": ("printed", (15.6, 18.1, -98.1, -90.9)), "transfer_lay": ("printed", (7.6, 10.1, -98.1, -90.9)),
+    "input_collar": ("printed", None), "pinion_collar": ("printed", None), "lay_collar": ("printed", None),
     "g1": ("printed", (16.6, 19.1, -41.6, -36.4)), "g2": ("printed", (4.6, 7.1, -42.6, -36.2)),
 }
 SKIP_V2 = {"ring_gear": "内歯64・m1.0・転位 +0.4：ピッチ円の歯の厚さ 1.15（例外として認めた：根元へ太くなり約 2.2、曲げ 12.8 MPa ≤ 15）、歯底から外周まで 2.75（大きいのでボクセルにしない）",
@@ -153,8 +156,11 @@ SKIP_V2 = {"ring_gear": "内歯64・m1.0・転位 +0.4：ピッチ円の歯の�
 
 def _builder(design):
     if design == "v2":
-        from cad.build_v2 import Parts
+        from cad.build_v2 import OUT, Parts, _brep_cache_ok
         from orf.v2_mech import V2
+        if _brep_cache_ok():                                          # as built (cad.prebuild, cad.build_v2)
+            import cadquery as cq
+            return types.SimpleNamespace(get=lambda k: cq.Workplane("XY").newObject([cq.Shape.importBrep(str(OUT / f"{k}.brep"))])), V2_PARTS
         return Parts(V2()), V2_PARTS
     from cad.build_preselect import Parts
     from orf.params import load_config
@@ -210,10 +216,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("parts", nargs="*")
     ap.add_argument("--h", type=float, default=0.05)
+    ap.add_argument("-j", type=int, default=1, help="parts at the same time")
     ap.add_argument("--v2", action="store_true", help="design 2 (cad/build_v2.py)")
     a = ap.parse_args()
     design = "v2" if a.v2 else "v1"
-    res, pts = run(a.parts or None, a.h, design)
+    if a.j > 1:
+        names = a.parts or list(V2_PARTS if a.v2 else MECH_PARTS)
+        with mp.get_context("spawn").Pool(a.j) as pool:
+            got = pool.starmap(run, [([n], a.h, design) for n in names], chunksize=1)
+        res = {k: v for r, _p in got for k, v in r.items()}
+        pts = {k: v for _r, p in got for k, v in p.items()}
+    else:
+        res, pts = run(a.parts or None, a.h, design)
     if not a.parts:
         res_dir, web_dir = (ROOT / "results" / "v2", ROOT / "viz" / "web" / "v2") if a.v2 else (RES, WEB)
         res_dir.mkdir(parents=True, exist_ok=True)

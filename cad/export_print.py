@@ -32,6 +32,7 @@ V2_ALL = ("plate", "ring", "lock_pin", "case", "input", "ring_gear", "output", "
           "button", "bracket", "cup", "cam", "rod", "c_spring", "ring_leaf", "rod_spring", "pulley",
           "transfer_center", "transfer_lay", "layshaft", "power_motor", "gearhead", "writer_motor",
           "writer_plate", "screw", "coupling", "writer_shaft", "g1", "g2", "g2_pin", "oneway",
+          "input_collar", "lay_collar", "pinion_collar",
           "housing_mid", "housing_writer", "housing_motor", "gear_plate", "bolt_m2x6", "bolt_m2x12", "bolt_m2x25", "nut_m2", "screw_m3")
 V2_NOT_PRINTED = ("c_spring", "ring_leaf",                                       # spring steel
                   "pulley", "power_motor", "gearhead", "writer_motor", "layshaft", "rod_spring", "screw",
@@ -166,7 +167,7 @@ def main() -> None:
 **STEP と STL のファイルは git に入れていません。** GitHub の Releases から、次の2つをダウンロードしてください。
 
 - `print_parts.zip`：この一覧と、部品ごとの STEP・STL（`v2/`、`finger/`）
-- `assembly_v2.step.zip`：組み立てた位置の STEP です。購入品と指を含む全部の部品が入っていて、展開すると約 110 MB あります。位置は `viz/web/v2.html` の最初のコマ（全部のクラッチが OFF、指はまっすぐ）です。板ばねは曲げる前の形です。
+- `assembly_v2.step.zip`：組み立てた位置の STEP です。購入品と指を含む全部の部品が入っていて、展開すると約 160 MB あります。位置は `viz/web/v2.html` の最初のコマ（全部のクラッチが OFF、指はまっすぐ）です。板ばねは曲げる前の形です。
 
 コードから作るときは、`cad.build_v2` と `cad.build_finger` のあとに `python -m cad.export_print --release` を実行します。`dist/` に2つの zip ができます（約2分）。
 
